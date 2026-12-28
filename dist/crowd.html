@@ -16,35 +16,46 @@
   button[aria-pressed=true]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
   :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   input{width:200px;accent-color:var(--ink)}
+  .row{flex-wrap:wrap}
+  .file{border:1px dashed var(--line);border-radius:6px;min-height:40px;padding:0 14px;cursor:pointer}
+  .file:hover{border-color:var(--ink)}
+  .file:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+  .file input{position:absolute;opacity:0;width:1px;height:1px}
+  #wrong{flex-basis:100%;margin:0;white-space:pre-line;user-select:text}
+  #wrong:empty{display:none}
   output{min-width:3.5em;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
 <form onsubmit="return false">
   <div class="row" id="kinds"></div>
+  <label class="row file"><input id="file" type="file" accept=".json" multiple>导入模型</label>
   <label class="row">数量 <input id="count" type="range" min="1" max="30"><output id="countOut"></output></label>
   <label class="row">大小 <input id="size" type="range" min="80" max="240" step="10"><output id="sizeOut"></output></label>
+  <label class="row">转几圈会晕 <input id="dizzy" type="range" min="0" max="8" step="0.5"><output id="dizzyOut"></output></label>
+  <p id="wrong" role="alert"></p>
 </form>
 <script src="kitty.js"></script>
-<script>const Mochi = StickerCat</script>
 <script src="kitty-classic.js"></script>
 <script>
-  const Classic = StickerCat, $ = (id) => document.getElementById(id)
+  const $ = (id) => document.getElementById(id)
   const KINDS = {
-    mix: ['黑、白、黑白混合', Classic, ['black', 'white', 'tuxedo']],
-    mochi: ['蓝白', Mochi],
-    black: ['黑', Classic, ['black']],
-    white: ['白', Classic, ['white']],
-    tuxedo: ['黑白', Classic, ['tuxedo']],
+    all: ['混合', ['shorthair', 'mochi', 'black', 'white', 'tuxedo']],
+    shorthair: ['美短', ['shorthair']],
+    mix: ['黑、白、黑白混合', ['black', 'white', 'tuxedo']],
+    mochi: ['蓝白', ['mochi']],
+    black: ['黑', ['black']],
+    white: ['白', ['white']],
+    tuxedo: ['黑白', ['tuxedo']],
   }
-  const now = { kind: 'mix', count: 9, size: 140, ...JSON.parse(localStorage.getItem('crowd') || '{}') }
+  const now = { kind: 'all', count: 9, size: 140, dizzy: 2, ...JSON.parse(localStorage.getItem('crowd') || '{}') }
   let cats = null, x = innerWidth / 2, y = innerHeight / 2
   addEventListener('pointermove', (e) => { x = e.clientX; y = e.clientY })
   async function start() {
-    const [, Cat, coats] = KINDS[now.kind] || KINDS.mix
-    await Cat.ready
+    const [, coats] = KINDS[now.kind] || KINDS.all
+    await StickerCat.ready
     cats?.stop()
-    cats = Cat.start({ count: now.count, size: now.size, coats, force: true })
+    cats = StickerCat.start({ count: now.count, size: now.size, coats, dizzyAfter: now.dizzy, force: true })
     dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse' }))
   }
   function show() {
@@ -53,16 +64,38 @@
     $('size').value = now.size
     $('countOut').textContent = `${now.count} 只`
     $('sizeOut').textContent = `${now.size} px`
+    $('dizzy').value = now.dizzy
+    $('dizzyOut').textContent = now.dizzy ? `${now.dizzy} 圈` : '不会晕'
     localStorage.setItem('crowd', JSON.stringify(now))
   }
-  for (const [value, [name]] of Object.entries(KINDS)) {
+  function offer(value) {
+    const [name] = KINDS[value]
     const b = Object.assign(document.createElement('button'), { type: 'button', value, textContent: name })
     b.onclick = () => { now.kind = value; show(); start() }
     $('kinds').append(b)
   }
+  Object.keys(KINDS).forEach(offer)
+  // A model of one's own: picked here, or dropped anywhere on the page.
+  async function take(files) {
+    $('wrong').textContent = ''
+    for (const file of files) {
+      try {
+        const name = await StickerCat.load(file), known = name in KINDS
+        KINDS[name] = [StickerCat.clan[name].title, [name]]
+        if (!known) { offer(name); KINDS.all[1].push(name) }
+        now.kind = name
+      } catch (e) { $('wrong').textContent += `${file.name}：${e.message}\n` }
+    }
+    show()
+    start()
+  }
+  $('file').onchange = (e) => { take([...e.target.files]); e.target.value = '' }
+  addEventListener('dragover', (e) => e.preventDefault())
+  addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) take([...e.dataTransfer.files]) })
   $('count').oninput = (e) => { now.count = +e.target.value; show(); if (cats) cats.count = now.count }
   $('size').oninput = (e) => { now.size = +e.target.value; show() }
   $('size').onchange = start
+  $('dizzy').oninput = (e) => { now.dizzy = +e.target.value; show(); if (cats) cats.dizzyAfter = now.dizzy }
   show()
   start()
 </script>

@@ -129,11 +129,21 @@
     g.restore()
   }
 
+  /** Stars going round the crown of the head, whichever way it points. */
+  function halo(g, { x, y, mouth }, t) {
+    const [ux, uy] = [x - mouth.x, y - mouth.y], l = Math.hypot(ux, uy) || 1
+    const [dx, dy] = [ux / l, uy / l]
+    for (let i = 0; i < 4; i++) {
+      const a = t * 5 + (i / 4) * TAU, c = Math.cos(a) * 19, s = Math.sin(a) * 6
+      cut(g, shape(x * FINE + dx * 17 + dy * c - dx * s, y * FINE + dy * 17 - dx * c - dy * s, 3.3 + Math.sin(a), STAR), GOLD)
+    }
+  }
+
   /** Draw what surrounds the cat. (0, 0) is its floor point, `head` the top of its head, u the progress of the clip. */
   function effects(g, clip, heading, u, t, head, loading) {
-    const flat = clip === 'side' || clip === 'belly' // lying down, the top of the head is off to one side
+    const flat = clip === 'side' || clip === 'belly' || clip === 'fall' // lying down, the top of the head is off to one side
     const hx = (flat ? head.mouth.x : head.x) * FINE, hy = (flat ? head.mouth.y - 0.5 : head.y) * FINE
-    const side = Math.cos(heading) < 0 && clip !== 'fall' ? -1 : 1
+    const side = Math.cos(heading) < 0 ? -1 : 1
     if (clip === 'sleep' || clip === 'side' || clip === 'belly') {
       for (let i = 0; i < 3; i++) {
         const v = (t / 3.2 + i / 3) % 1
@@ -156,10 +166,7 @@
         }
       }
     } else if (clip === 'fall' && u > 0.6 && u < 0.9) {
-      for (let i = 0; i < 4; i++) {
-        const a = t * 5 + (i / 4) * TAU
-        cut(g, shape(hx - side * 31 + Math.cos(a) * 19, hy - 23 + Math.sin(a) * 6, 3.3 + Math.sin(a), STAR), GOLD)
-      }
+      halo(g, head, t)
     } else if (clip === 'meow') {
       const s = clamp(Math.min(u / 0.14, (1 - u) / 0.12), 0, 1)
       if (s > 0.02) {

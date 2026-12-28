@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib'
 const dir = process.argv[2] || 'build/mochi'
 const name = process.argv[3] || 'mochi'
 const out = process.argv[4] || 'dist/kitty.js'
+const STANDARD = 'shorthair' // built from models/, by the same means as anyone's own cat
 const about = name === 'kitty'
   ? 'Cat: "Cute Little Kitty" by Diskette96, CC BY 4.0, changed. See CREDITS.md.'
   : 'Cat: "Mochi", built from its own primitives for this project.'
@@ -14,15 +15,19 @@ const js = `/* ${about}
    Runtime: flat sticker look, live gait and interactions.
    const cat = StickerCat.start({ size: 200 }); cat.stop() */
 ;(() => {
-  const DATA = ${read(`${dir}/${name}.json`)}
-  const SKIN = ${skin}
+  const CLAN = window.StickerCat?.clan || {} // every coat there is on the page, and the engine that draws it
+  /** The engine around one model. Each model has an engine of its own; they find each other through the clan. */
+  const breed = (DATA, SKIN) => {
+${['model', 'gait', 'blend', 'effects', 'flock', 'cat'].map((f) => read(`src/3d/${f}.js`)).join('\n')}  }
 
-${read('src/3d/model.js')}
-${read('src/3d/gait.js')}
-${read('src/3d/blend.js')}
-${read('src/3d/effects.js')}
-${read('src/3d/flock.js')}
-${read('src/3d/cat.js')}})()
+${read('src/3d/breed.js')}
+  const DATA = ${read(`${dir}/${name}.json`)}
+  const { kind, ...engine } = breed(DATA, ${skin})
+  const bases = { ...window.StickerCat?.bases, ${name}: DATA }
+${name === 'mochi' ? `  adopt(${read(`models/${STANDARD}.json`).trim()}, DATA)\n` : ''}  /** The standard cat, unless another coat is asked for. */
+  const start = (options = {}) => engine.start({ ...options, coat: options.coat ?? (engine.clan.${STANDARD} && '${STANDARD}') })
+  window.StickerCat = { ...engine, start, bases, load, check: (file) => check(file, bases.mochi) }
+})()
 `
 writeFileSync(out, js)
 console.log(`${out} ${Math.round(js.length / 1024)} KB, ${Math.round(gzipSync(js).length / 1024)} KB gzipped`)

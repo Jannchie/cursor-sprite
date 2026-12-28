@@ -12,12 +12,16 @@
 
   const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
   const shorts = (s) => new Int16Array(bytes(s).buffer)
-  const floats = (s, k = 8192) => Float32Array.from(shorts(s), (v) => v / k)
+  const floats = (s, k = 8192) => (typeof s === 'string' ? Float32Array.from(shorts(s), (v) => v / k) : s)
 
   const BONES = DATA.parents.length
+  const CALM = { step: 0.82, beat: 0.93, bounce: 0.72, lean: 0.85, tail: 1.4, ears: 0.8, tempo: 0.88, moves: ['groom', 'groom', 'stretch', 'meow'] } // the sleek cats glide
   const LENGTH = BONES * 12
   const BIND = floats(DATA.bind), HOME = floats(DATA.home), CLOSED = floats(DATA.closed), STREAM = floats(DATA.stream)
-  const CLIPS = DATA.clips
+  // How this one carries itself, next to an ordinary cat: how high and how often it steps, how much it bounces,
+  // leans into things, swings its tail and ears, how briskly it does its moves, and which it does when bored.
+  const STYLE = { step: 1, beat: 1, bounce: 1, lean: 1, tail: 1, ears: 1, tempo: 1, moves: ['groom', 'stretch', 'meow'], ...(DATA.style || (DATA.paint ? null : CALM)) }
+  const CLIPS = Object.fromEntries(Object.entries(DATA.clips).map(([n, c]) => [n, c.seconds ? { ...c, seconds: c.seconds / STYLE.tempo } : c]))
   const ON_HEAD = DATA.parents.map((p, i) => { while (i >= 0 && i !== DATA.head) i = DATA.parents[i]; return i === DATA.head })
 
   /** out = a * b for 3x4 matrices stored by rows. */
@@ -42,6 +46,29 @@
     }
     return c.turn ? ((c.turn[i] + (c.turn[j] - c.turn[i]) * f) * Math.PI) / 180 : 0
   }
+
+  /** Left and right swapped: each bone does what its twin across the body did, in a mirror. */
+  const mirror = (() => {
+    const FLIP = [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], rest = [], twin = [], turn = [], back = []
+    const times = (a, b) => { const o = Array(12); mul(o, 0, a, 0, b, 0); return o }
+    const undo = (m, i) => { const o = Array(12); invert(o, Float64Array.from(m), i); return o }
+    for (let b = 0; b < BONES; b++) rest.push(undo(BIND, b * 12))
+    // The twin hangs from the twin of the parent, where the mirror puts it, and points the same way there.
+    const across = (b, o) => [3, 7, 11, 1, 5, 9].reduce((sum, i) => sum + Math.abs(rest[b][i] * (i < 4 ? -1 : 1) - rest[o][i]), 0)
+    for (let b = 0; b < BONES; b++) {
+      const p = DATA.parents[b]
+      let best = b
+      for (let o = 0; o < BONES; o++) if (DATA.parents[o] === (p < 0 ? p : twin[p]) && across(b, o) < across(b, best) - 1e-3) best = o
+      twin.push(best)
+      turn.push(times(times(BIND.subarray(best * 12, best * 12 + 12), FLIP), rest[b]))
+      back.push(p < 0 ? FLIP : undo(turn[p], 0))
+    }
+    const was = new Float32Array(LENGTH), half = new Float32Array(12)
+    return (pose) => {
+      was.set(pose)
+      for (let b = 0; b < BONES; b++) { mul(half, 0, back[b], 0, was, twin[b] * 12); mul(pose, b * 12, half, 0, turn[b], 0) }
+    }
+  })()
 
   function shutEyes(out, k) {
     DATA.lids.forEach((bone, n) => {
@@ -116,11 +143,18 @@
     }
     return pts.slice(1).map((b, i) => `hair = min(hair, stroke(e, ${vec(pts[i])}, ${vec(b)}) - PEN * ${num(from + ((to - from) * (i + 0.5)) / (pts.length - 1))});`)
   }
+  /** A patch of colour as GLSL: whatever skin lies inside an ellipsoid, on both sides unless told otherwise. */
+  const patch = ({ colour, at, size, turn = [0, 0, 0], mirror = true }) => {
+    const [[a, b], [c, d], [e, f]] = turn.map((v) => [Math.cos((v * Math.PI) / 180), Math.sin((v * Math.PI) / 180)])
+    // Its axes: turned about x, then y, then z.
+    const axes = [[c * e, c * f, -d], [b * d * e - a * f, b * d * f + a * e, b * c], [a * d * e + b * f, a * d * f - b * e, a * c]]
+    return `{ vec3 q = ${mirror ? 'vec3(abs(at.x), at.yz)' : 'at'} - ${vec(at)}; if (length(vec3(${axes.map((v) => `dot(q, ${vec(v)})`).join(', ')}) / ${vec(size)}) < 1.0) c = ${vec(colour)}; }`
+  }
   const INKED = !LOOK ? 'vec4 inked() { return vec4(vcol, 1.0); }' : `
   const vec3 INK = ${vec(DATA.ink)};
   const float PEN = 0.0075; // half the width of a stroke
   float capEdge(float a) {
-    ${capEdge(LOOK.cap)}
+    ${LOOK.cap ? capEdge(LOOK.cap) : 'return 1e3;'}
   }
   float stroke(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, l = b - a; return length(q - l * clamp(dot(q, l) / dot(l, l), 0.0, 1.0)); }
   float oval(vec2 p, vec2 r) { float k = length(p / r); return k * (k - 1.0) / max(length(p / (r * r)), 1e-4); }
@@ -148,17 +182,38 @@
     float bare = clamp(-side * gaze.x / ${num(GLANCE)} * p.x / size.x, 0.0, 1.0);
     size.y *= (1.0 - shut) * (p.y < 0.0 ? 0.88 : 1.0) * (1.0 - 0.30 * bare * bare);
     // The upper lid hangs a touch lower towards the nose: a sly look. Fright and dizziness lift it.
-    float lid = (0.067 + 0.13 * p.x - 2.0 * p.x * p.x) * (1.0 - shut) + 0.08 * max(smoothstep(16.0, 11.0, iris.x), iris.y);
+    float lid = (${num(0.067 + 0.03 * (1 - (LOOK.sly ?? 1)))} + ${num(0.13 * (LOOK.sly ?? 1))} * p.x - 2.0 * p.x * p.x) * (1.0 - shut) + 0.08 * max(smoothstep(16.0, 11.0, iris.x), iris.y);
     float a = oval(p, size), b = p.y - lid, h = max(0.020 - abs(a - b), 0.0) / 0.020;
     float edge = max(a, b) + h * h * 0.005;
     if (edge < 0.0) {
       c = vec3(0.995, 0.99, 0.98);
-      if (scrawl(vec2(p.x * side - gaze.x, p.y - gaze.y + 0.003), min(iris.x * 0.0030, 0.084))) c = INK;
+      vec2 q = vec2(p.x * side - gaze.x, p.y - gaze.y + 0.003);
+      ${LOOK.iris
+    ? `if (length(q) < 0.080) c = ${vec(LOOK.iris)};
+      if (length(q) < min(iris.x * 0.0022, 0.070)) c = INK;
+      if (length(q - vec2(-0.024, 0.030)) < 0.018) c = vec3(1.0);`
+    : 'if (scrawl(q, min(iris.x * 0.0030, 0.084))) c = INK;'}
       float coil = fract(atan(p.y, p.x) / 6.2832 + length(p) / 0.036 - iris.z);
       if (length(p / size) < iris.y) c = coil < 0.42 ? INK : vec3(1.0);
     }
     bool gap = bare > 0.66 && bare < 0.84 && p.y < 0.0; // the pen lifts under the white
     return !gap && abs(edge) < PEN * (p.y > 0.0 ? 1.4 : 0.95) ? INK : c;
+  }
+  /** A small nose and a mouth that is closed. */
+  vec3 muzzle(vec3 c, vec2 f) {
+    vec2 p = vec2(abs(f.x), f.y - ${num(LOOK.mouth)});
+    float side = p.x - 0.030 * clamp((p.y - 0.004) / 0.020, 0.0, 1.0);
+    float nose = max(max(side, p.y - 0.030), 0.004 - p.y);
+    if (nose < 0.0) c = ${vec(LOOK.nose || LOOK.tongue)};
+    if (abs(nose) < PEN * 0.6 || stroke(p, vec2(0.0, 0.004), vec2(0.0, -0.014)) < PEN * 0.7) c = INK;
+    vec2 q = p - vec2(0.026, -0.012);
+    return q.y < 0.0 && abs(length(q) - 0.026) < PEN * 0.75 ? INK : c;
+  }
+  /** Lines between the toes, at the front of each paw. */
+  vec3 toes(vec3 c) {
+    if (at.z > 0.13 || up.y > 0.0 || at.y > 0.2) return c;
+    vec2 p = vec2(abs(abs(at.x) - (at.y < 0.0 ? 0.175 : 0.205)), at.z);
+    return stroke(p, vec2(0.042, 0.0), vec2(0.030, 0.112)) < PEN * 0.8 ? INK : c;
   }
   vec3 mouth(vec3 c, vec2 f) {
     f.y -= 0.07 * f.x; // a slightly lopsided grin
@@ -178,28 +233,35 @@
     float chin = p.y + 0.112 - 9.0 * p.x * p.x;
     return p.x < 0.022 && abs(chin) < PEN * 0.7 ? INK : c;
   }
+  vec3 marked(vec3 c) {
+    ${(LOOK.patches || []).map(patch).join('\n    ')}
+    return c;
+  }
   vec4 inked() { // colour, and in alpha which area this is: a line is drawn where areas meet
     if (uv.y > 0.1) return vec4(vcol, 0.95 - 0.1 * floor(uv.y * 4.0 + 0.5));
     float turned = atan(at.x, ${num(LOOK.axis)} - at.y), a = abs(turned);
     float fray = 0.13 * abs(fract(atan(at.x, at.z - 0.44) * 1.6) * 2.0 - 1.0);
-    if (uv.x > 0.42 + fray) return vec4(${vec(LOOK.blue)}, 0.95);
+    if (uv.x > 0.42 + fray) return vec4(marked(${vec(LOOK.mark)}), 0.95);
     if (uv.x < -0.4 && at.z > 1.08 || at.z > 0.80 && atan(at.z - ${num(LOOK.capMiddle)}, length(vec2(at.x, at.y - ${num(LOOK.axis)}))) > radians(capEdge(a))) {
-      vec3 c = ${vec(LOOK.blue)};
+      vec3 c = marked(${vec(LOOK.mark)});
+      ${LOOK.inner ? `if (uv.x < -0.5 && up.y < -0.35 ) { vec2 q = vec2(abs(at.x), at.z) - ${vec(LOOK.inner.at)}; q.x -= q.y * ${num(LOOK.inner.lean || 0)}; if (length(q / ${vec(LOOK.inner.size)}) < 1.0) c = ${vec(LOOK.inner.colour)}; }` : ''}
       vec2 e = vec2(abs(at.x), at.z);
-      float fold = min(${LOOK.folds.map(([a, b, c, d]) => `stroke(e, ${vec([a, b])}, ${vec([c, d])})`).reduce((a, b) => `min(${a}, ${b})`)}, 1.0);
+      float fold = min(${[[9, 9, 9, 10], ...(LOOK.folds || [])].map(([a, b, c, d]) => `stroke(e, ${vec([a, b])}, ${vec([c, d])})`).reduce((a, b) => `min(${a}, ${b})`)}, 1.0);
       return vec4(up.y < -0.5 && fold < PEN ? INK : c, 0.95);
     }
-    vec3 c = ${vec(LOOK.fur)};
+    vec3 c = vcol;
+    c = marked(c);
+    ${LOOK.toes ? 'c = toes(c);' : ''}
     if (at.z > 0.70 && a < 1.2) {
       vec2 f = vec2(turned * ${num(LOOK.round)}, at.z), g = vec2(abs(f.x), f.y);
-      c = mouth(eyes(c, f), f);
+      c = ${LOOK.muzzle === 'small' ? 'muzzle' : 'mouth'}(eyes(c, f), f);
       float marks = min(stroke(g, vec2(0.090, 1.106), vec2(0.108, 1.115)), min(stroke(g, vec2(0.272, 0.888), vec2(0.306, 0.896)), stroke(g, vec2(0.278, 0.864), vec2(0.308, 0.870))));
       if (marks < PEN * 0.85) c = INK;
     }
     if (at.y < -0.12 && at.z > 0.35 && at.z < 0.60) {
       vec2 e = at.xz;
       float hair = 1.0;
-      ${LOOK.chest.flatMap(penLine).join('\n      ')}
+      ${(LOOK.chest || []).flatMap(penLine).join('\n      ')}
       if (hair < 0.0) c = INK;
     }
     return vec4(c, 1.0);
@@ -327,6 +389,8 @@
     tuxedo: { fur: DATA.ink, marks: [0.985, 0.975, 0.945], line: DATA.line, lash: DATA.lash, ink: DATA.ink, iris: [0.42, 0.86, 0.62] },
   }
 
+  if (DATA.foreign) COATS[DATA.defaultCoat] = { ...COATS.mochi, line: DATA.line, lash: DATA.lash, ink: DATA.ink }
+
   /** The texture in another coat: flat colours are swapped one for one. */
   function dye(coat) {
     const c = document.createElement('canvas')
@@ -353,14 +417,22 @@
   }
 
   /** A canvas that can draw the cat. `unit` is the length of one floor unit in CSS pixels. */
-  function createView(unit, ratio = Math.min(2, window.devicePixelRatio || 1), coatName = DATA.defaultCoat || 'black') {
+  /** A length of at least `v` CSS pixels that is whole both in those and in pixels of the screen, so nothing is resampled. */
+  const whole = (v, ratio) => {
+    let best = Math.ceil(v), off = 1
+    for (let n = best; n < best + 20 && off > 0.01; n++) { const e = Math.abs(n * ratio - Math.round(n * ratio)); if (e < off - 0.01) { best = n; off = e } }
+    return best
+  }
+  const density = () => Math.min(3, window.devicePixelRatio || 1)
+  function createView(unit, ratio = density(), coatName = DATA.defaultCoat || 'black') {
     let coat = COATS[coatName] || COATS[DATA.defaultCoat] || COATS.black
     const canvas = document.createElement('canvas')
     const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true })
     if (!gl) return null
-    const w = (canvas.width = Math.round(VIEW.w * unit * ratio)), h = (canvas.height = Math.round(VIEW.h * unit * ratio))
-    canvas.style.width = `${VIEW.w * unit}px`
-    canvas.style.height = `${VIEW.h * unit}px`
+    const [wide, high] = [whole(VIEW.w * unit, ratio), whole(VIEW.h * unit, ratio)]
+    const w = (canvas.width = Math.round(wide * ratio)), h = (canvas.height = Math.round(high * ratio))
+    canvas.style.width = `${wide}px`
+    canvas.style.height = `${high}px`
     const ss = w > 460 ? 2 : 3
     const [W, H] = [w * ss, h * ss]
 
@@ -484,7 +556,7 @@
       gl.bindVertexArray(mesh)
       gl.uniform4fv(surface.at('B'), skinning)
       gl.uniform2f(surface.at('turn'), ch, sh)
-      gl.uniform4f(surface.at('view'), VIEW.x, VIEW.y, VIEW.w, VIEW.h)
+      gl.uniform4f(surface.at('view'), VIEW.x, VIEW.y, wide / unit, high / unit)
       gl.uniform1f(surface.at('pivot'), DATA.pivot)
       gl.uniform3fv(surface.at('tint'), coat.iris)
       gl.uniform1f(surface.at('shut'), mood.shut || 0)
@@ -513,7 +585,7 @@
       gl.uniform1f(finish.at('px'), detail)
       gl.uniform1f(finish.at('shut'), mood.shut || 0)
       gl.uniform2f(finish.at('rim'), 4.6 * detail, 17 * detail)
-      gl.uniform3f(finish.at('bristle'), (VIEW.x / VIEW.w) * W, (1 - (VIEW.y - 0.6) / VIEW.h) * H, 8 * detail * (mood.puff || 0))
+      gl.uniform3f(finish.at('bristle'), ((VIEW.x * unit) / wide) * W, (1 - ((VIEW.y - 0.6) * unit) / high) * H, 8 * detail * (mood.puff || 0))
       gl.uniform3fv(finish.at('line'), coat.line)
       gl.uniform3fv(finish.at('ink'), coat.ink)
       gl.uniform3fv(finish.at('lash'), coat.lash)

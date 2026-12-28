@@ -7,6 +7,8 @@
   const ROOM = 1.35 // between two spots side by side
   const DEEP = 0.62 // seen from above depth looks shorter, so one behind the other they stand further apart
   const BODY = 0.95 // closer than this and two cats are in each other's way
+  const CLEAR = 0.62 // from the pointer to the middle of a cat that stands beside it
+  const LOW = 2.9 // far enough in front of the pointer to be all below it
   const AHEAD = 0.9 // seconds they look ahead
   const TURNS = [0, 0.22, -0.22, 0.45, -0.45, 0.75, -0.75, 1.1, -1.1, 1.5, -1.5, 2, -2]
 
@@ -20,10 +22,11 @@
       this.count = 0 // cats so far, so that each one differs
     }
 
-    add(cat) {
+    /** `reach`: from its middle to the spot its paw pats, which differs between models. */
+    add(cat, reach = this.reach) {
       const k = this.count++, luck = (n) => { const v = Math.sin((k + 1) * n) * 43758.5; return v - Math.floor(v) }
       const a = k * 2.399963 // the golden angle spreads any number of them
-      const m = { cat, late: k ? 0.04 + 0.2 * luck(12.9) : 0, room: ROOM * (0.92 + 0.22 * luck(78.2)), ox: Math.cos(a) * 1.5, oz: Math.sin(a) * 1.5, bend: 0, there: false, aim: null, locked: false }
+      const m = { cat, reach, late: k ? 0.04 + 0.2 * luck(12.9) : 0, room: ROOM * (0.92 + 0.22 * luck(78.2)), ox: Math.cos(a) * 1.5, oz: Math.sin(a) * 1.5, bend: 0, there: false, aim: null, locked: false }
       this.members.push(m)
       this.leader ??= m
       return m
@@ -98,7 +101,7 @@
     /** Let the spots find their places. They are kept as offsets, so they travel with the pointer. */
     spread(dt, x, z, w, h) {
       const L = this.leader, others = this.members.filter((m) => m !== L)
-      const ld = Math.max(Math.hypot(L.cat.x - x, L.cat.z - z), 0.01), near = Math.min(ld, this.reach)
+      const ld = Math.max(Math.hypot(L.cat.x - x, L.cat.z - z), 0.01), near = Math.min(ld, L.reach)
       L.ox = ((L.cat.x - x) / ld) * near
       L.oz = ((L.cat.z - z) / ld) * near
       // With the pointer at rest, whoever has arrived has found its place: no shuffling about after that.
@@ -130,6 +133,10 @@
           if (d < inner) { const k = d > 0.01 ? inner / d : 0; if (k) { a.ox *= k; a.oz *= k } else a.ox = inner }
           a.ox = clamp(a.ox, Math.min(0.6, w / 2) - x, Math.max(w - 0.6, w / 2) - x) // inside the window
           a.oz = clamp(a.oz, Math.min(1.5, h / 2) - z, Math.max(h - 0.2, h / 2) - z)
+          if (a.oz > -0.2 && a.oz < LOW && Math.abs(a.ox) < CLEAR) { // not in front of the pointer: beside it, or all of it below
+            if (a.oz > LOW * 0.6 && z + LOW < h - 0.2) a.oz = LOW
+            else a.ox = a.ox < 0 ? -CLEAR : CLEAR
+          }
         }
       }
     }
@@ -154,15 +161,15 @@
       const { cat } = m, first = m === this.leader
       const [px, pz] = first ? [x, z] : this.past(m.late)
       let gx = px + m.ox - cat.x, gz = pz + m.oz - cat.z
-      if (first) { gx = x - cat.x; gz = z - cat.z }
-      const gap = Math.max(0, Math.hypot(gx, gz) - (first ? this.reach : 0))
+      if (first) { gx = (m.goal?.x ?? x) - cat.x; gz = (m.goal?.z ?? z) - cat.z }
+      const gap = Math.max(0, Math.hypot(gx, gz) - (first && !m.goal ? m.reach : 0))
       if (!first) {
         // Near enough is there, and then it stays put until its spot has moved well away.
         m.there = gap < (m.there ? 0.5 : 0.14)
         if (m.there) {
           const to = Math.atan2(z - cat.z, x - cat.x)
           m.bend = 0
-          m.aim = { x: cat.x + Math.cos(to) * this.reach, z: cat.z + Math.sin(to) * this.reach }
+          m.aim = { x: cat.x + Math.cos(to) * m.reach, z: cat.z + Math.sin(to) * m.reach }
           return
         }
       }
@@ -191,7 +198,7 @@
       m.bend += (best - m.bend) * (1 - Math.exp(-12 * dt))
       if (first && Math.abs(m.bend) < 0.05) { m.aim = null; return }
       // With no way through it holds back rather than push.
-      const go = way + m.bend, far = this.reach + gap * (0.35 + 0.65 * clear)
+      const go = way + m.bend, far = m.reach + gap * (0.35 + 0.65 * clear)
       m.aim = { x: cat.x + Math.cos(go) * far, z: cat.z + Math.sin(go) * far }
     }
   }

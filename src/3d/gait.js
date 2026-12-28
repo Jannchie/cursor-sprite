@@ -9,7 +9,7 @@
   const PUSH = 44, BRAKE = 60, GRIP = 90 // hardest speeding up, braking and cornering
   const FLIGHT = 30 // the longest leaps are faster still
   const JERK = 900 // how fast the push itself can change
-  const HEFT = 0.42 // how much of all that shows in the body: it leans, it does not topple
+  const HEFT = 0.42 * STYLE.lean // how much of all that shows in the body: it leans, it does not topple
   const LEGS = ['HL', 'HR', 'FL', 'FR']
 
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
@@ -189,7 +189,7 @@
       else if (far) {
         // How fast the point runs away along the line to it; behind a fast one it leaves room to brake.
         const away = flow ? clamp((flow[0] * dx + flow[1] * dz) / Math.max(dist, 0.01), -8, TOP) : 0
-        const spare = away > 0 ? (0.8 * away * away) / (2 * BRAKE) : 0
+        const spare = away > 0 ? (0.8 * away * away) / (2 * BRAKE) + Math.min(0.06 * away, 0.4) : 0 // it notices a stop a little late
         const left = dist - short - spare
         // Room to stop in, less what it still covers while the brakes come on.
         const room = Math.max(0, left - Math.max(0, this.speed - away) * 0.03)
@@ -311,7 +311,7 @@
       this.run += (smooth(4.8, 7.2, s) - this.run) * soft
       const { trot, run } = this
 
-      const beat = 1.25 + 1.05 * effort ** 0.6 // strides per second
+      const beat = (1.25 + 1.05 * effort ** 0.6) * STYLE.beat // strides per second
       // Share of a stride a paw is down: never so long that the body would outrun the leg.
       const duty = Math.min(lerp(lerp(0.66, 0.46, trot), 0.23, run), (0.42 * beat) / Math.max(s, 0.1))
       const late = {
@@ -401,7 +401,7 @@
         p.z = this.z + lerp(p.from.rz, rz, e) + flow * cz * bend
         p.to = p.to + wrap(turned - p.to) // unbroken, even through half a turn
         p.yaw = lerp(p.from.yaw, p.to, e)
-        const high = (0.05 + 0.014 * Math.min(s, 8)) * (LEG[n].hind ? 0.9 : 1.1)
+        const high = STYLE.step * (0.05 + 0.014 * Math.min(s, 8)) * (LEG[n].hind ? 0.9 : 1.1)
         p.h = high * Math.sin(Math.PI * q ** 0.82) ** 1.15 * (p.fixed ? 0.5 : 1) + lerp(p.from.h, hold?.[2] || 0, e)
         p.tip = (0.75 * Math.sin(Math.PI * Math.min(1, q * 1.5)) * (1 - q) - 0.22 * Math.sin(Math.PI * q) * q) * smooth(0, 1.5, s + 0.5)
         if (q >= 1) {
@@ -486,9 +486,9 @@
       for (const k in this.want) this.mood[k].to(this.want[k], dt)
       this.long.to(this.air?.far ? 1.7 : smooth(5.5, 9.5, s) + 0.45 * smooth(10, 18, s), dt)
       this.arc.to(this.air?.far ? clamp(this.air.v / this.air.up, -1, 1) : 0, dt)
-      this.ears.to(clamp(-0.035 * s - push * 0.012, -0.42, 0.3), dt)
-      let yaw = clamp(w * 0.075, -0.42, 0.42), lift = clamp(-pull * 0.011 - 0.018 * Math.min(s, 14), -0.36, 0.3)
-      const sway = Math.sin(this.phase * TAU) * 0.055 * smooth(0.2, 1, s) * (1 - 0.6 * run)
+      this.ears.to(clamp(-0.035 * s - push * 0.012, -0.42, 0.3) * STYLE.ears, dt)
+      let yaw = clamp(w * 0.075, -0.42, 0.42) * STYLE.tail, lift = clamp(-pull * 0.011 - 0.018 * Math.min(s, 14), -0.36, 0.3)
+      const sway = STYLE.tail * Math.sin(this.phase * TAU) * 0.055 * smooth(0.2, 1, s) * (1 - 0.6 * run)
       this.tail.forEach((t, i) => {
         yaw = t.yaw.to(yaw + sway * (i ? 0.25 : 1), dt)
         lift = t.lift.to(lift * (i ? 0.86 : 1), dt)
@@ -503,7 +503,7 @@
       const busy = this.moving && !this.air ? smooth(0.1, 0.9, s) : 0
       this.stir = lerp(this.stir ?? 0, busy, 1 - Math.exp(-14 * dt))
       const m = Object.fromEntries(Object.entries(this.mood).map(([n, v]) => [n, v.x]))
-      const k = this.stir * (1 - run), g = this.stir * run
+      const k = this.stir * (1 - run) * STYLE.bounce, g = this.stir * run * STYLE.bounce
       const gallop = g * (1 + 0.45 * smooth(10, 18, s)) * Math.sin(a + 0.5)
       const bob = k * (0.011 * Math.cos(a * 2 + 0.6) * (1 - trot) + 0.022 * Math.sin(a * 2 - 0.4) * trot) + g * 0.05 * (0.5 + 0.5 * Math.sin(a * 2 - 1.9))
       // Each hip and shoulder reaches forward with its own paw.

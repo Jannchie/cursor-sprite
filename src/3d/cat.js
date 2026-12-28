@@ -8,21 +8,27 @@
   const EYE = 0.15 // further than this and the iris slides out of sight
   const TEXT = 'input,textarea,[contenteditable]'
 
+  // Every cat adds the coats it has to those of the page, so that a crowd can be made of cats from several files.
+  const kind = { single, createView, sample, shutness, reach: DATA.reach }
+  if (!DATA.foreign) for (const c of PAINT ? [DATA.defaultCoat] : ['black', 'white', 'tuxedo']) CLAN[c] = kind
+
   /** One cat, or with `count` a crowd of them; see crowd below. */
-  const start = (options = {}) => (options.count === undefined ? single(options) : crowd(options))
+  const start = (options = {}) => (options.count === undefined ? (CLAN[options.coat]?.single || single)(options) : crowd(options))
 
   /** `stage` is what a cat in a crowd shares with the others. */
   function single(options, stage = null) {
-    const { size = 200, coat = DATA.defaultCoat || 'black', sleepAfter = 20000, fidgets = false, drift: skid = false, hideCursor = false, contextMenu = false, force = false } = options
+    const { size = 200, coat = DATA.defaultCoat || 'black', sleepAfter = 20000, dizzyAfter = 2, fidgets = false, drift: skid = false, hideCursor = false, contextMenu = false, force = false } = options
     const none = { active: false, play() {}, loading() {}, stop() {} }
     const fits = matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!force && !fits) return none
     const unit = size / 2.45 // one floor unit on screen
-    const view = stage ? stage.view(coat) : createView(unit, undefined, coat)
+    let ratio = density()
+    let view = stage ? stage.view(coat) : createView(unit, ratio, coat)
     if (!view) return none
     const R = DATA.reach
     const cat = new Walker(), blend = new Blend()
     cat.drift = skid
+    let giddy = dizzyAfter > 0 ? dizzyAfter : Infinity // circles round it until it topples; never at 0
     let pace = 1, worn = COATS[coat] ? coat : DATA.defaultCoat || 'black'
 
     // ------------------------------------------------------------ the page
@@ -30,14 +36,11 @@
     root.setAttribute('aria-hidden', 'true')
     root.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2147483647;visibility:hidden'
     const fx = document.createElement('canvas')
-    const ratio = Math.min(2, window.devicePixelRatio || 1)
     const pad = 0.5 // floor units of extra room for hearts and bubbles
-    fx.width = (VIEW.w + pad * 2) * unit * ratio
-    fx.height = (VIEW.h + pad * 2) * unit * ratio
-    fx.style.width = `${(VIEW.w + pad * 2) * unit}px`
     const dot = document.createElement('div') // a disc lying on the floor
     dot.style.cssText = `position:absolute;left:-8px;top:${-8 * SIN}px;width:16px;height:${16 * SIN}px;box-sizing:border-box;border-radius:50%;background:${CORAL};border:2px solid ${PAPER};outline:1.5px solid ${INK};will-change:transform`
-    for (const el of [view.canvas, fx]) el.style.cssText += ';position:absolute;left:0;top:0;will-change:transform'
+    const LAID = ';position:absolute;left:0;top:0;will-change:transform'
+    for (const el of [view.canvas, fx]) el.style.cssText += LAID
     const shade = document.createElement('div') // where it will come down, seen only while it is in the air
     shade.style.cssText = `position:absolute;left:${-0.42 * unit}px;top:${-0.42 * SIN * unit}px;width:${0.84 * unit}px;height:${0.84 * SIN * unit}px;border-radius:50%;background:${INK};opacity:0;will-change:transform`
     // Marks on the floor: under the cat, and left where they were made when it goes, so each has a small
@@ -45,13 +48,33 @@
     const MARK = { w: 2.4, h: 2, life: 0.3 }
     const marks = Array.from({ length: stage ? 3 : 6 }, () => {
       const c = document.createElement('canvas')
-      c.width = MARK.w * unit * ratio
-      c.height = MARK.h * unit * ratio
-      c.style.cssText = `position:absolute;left:0;top:0;width:${MARK.w * unit}px;display:none`
+      c.style.cssText = 'position:absolute;left:0;top:0;display:none'
       root.append(c)
       return { c, age: 9 }
     })
     root.append(shade, view.canvas, dot, fx)
+    function cut() { // the canvases, to the pixels of the screen
+      for (const [c, w, h] of [[fx, VIEW.w + pad * 2, VIEW.h + pad * 2], ...marks.map((k) => [k.c, MARK.w, MARK.h])]) {
+        const [wide, high] = [whole(w * unit, ratio), whole(h * unit, ratio)]
+        c.width = Math.round(wide * ratio)
+        c.height = Math.round(high * ratio)
+        c.style.width = `${wide}px`
+        c.style.height = `${high}px`
+      }
+    }
+    cut()
+    /** The page was zoomed or moved to another screen: draw at the new size instead of stretching the old. */
+    function refit() {
+      const was = view, next = stage ? stage.view(worn) : createView(unit, density(), worn)
+      if (!next) return
+      ratio = density()
+      view = next
+      view.canvas.style.cssText += LAID
+      was.canvas.replaceWith(view.canvas)
+      if (!stage) was.dispose()
+      cut()
+      dirty = true
+    }
     const style = document.createElement('style')
     // Text fields keep the native caret cursor.
     if (stage && !stage.first) dot.style.display = 'none'
@@ -123,7 +146,8 @@
       still = 0
       if (!mine()) return
       if (!inText(e)) mark('tap', hx / unit, hy / SIN / unit)
-      const now = performance.now()
+      const now = tapped = performance.now()
+      spot = { x: hx, y: hy }
       if (e.button === 0) { strike = now - lastClick < 350 ? 'paws' : 'pawL'; lastClick = now }
       else strike = e.button === 2 ? 'pawR' : e.button === 1 ? 'paws' : ''
       if (left && right) strike = ''
@@ -156,7 +180,7 @@
 
     // ------------------------------------------------------------ the mind
     let mode = 'free', since = 0 // what it is up to, and for how long
-    let clip = null, time = 0, phase = 0, back = false, spun = 0
+    let clip = null, time = 0, phase = 0, back = false, spun = 0, mirrored = false
     let strike = '', wish = '', busy = false
     let chasing = false, hunt = false, leaping = false, gather = 0, ram = false, recoil = 0, rested = 0, fidget = 4, charge = 0, caught = 0
     let edge = null, scratch = 0, kick = 0
@@ -183,7 +207,7 @@
         const g = k.c.getContext('2d'), s = (unit * ratio) / FINE
         g.setTransform(1, 0, 0, 1, 0, 0)
         g.clearRect(0, 0, k.c.width, k.c.height)
-        g.setTransform(s, 0, 0, s, k.c.width / 2, k.c.height * 0.55)
+        g.setTransform(s, 0, 0, s, (MARK.w / 2) * unit * ratio, MARK.h * 0.55 * unit * ratio)
         ground(g, k.kind, k.heading, k.power, k.age / MARK.life)
         k.age += dt
         k.c.style.display = k.age < MARK.life ? '' : 'none'
@@ -208,7 +232,7 @@
       blend.cut(seconds)
       clip = name
       time = phase = 0
-      patted = false
+      patted = mirrored = false
       back = reverse
     }
     /** Have the walker do something this frame. */
@@ -225,7 +249,7 @@
       sinceWheel += dt
       if (left) left += dt
       if (right) right += dt
-      whirl *= Math.exp(-0.5 * dt)
+      whirl *= Math.exp(-dt / Math.min(giddy, 20))
       const speed = Math.hypot(hx - px, hy - py) / dt
       const ease = 1 - Math.exp(-24 * dt)
       vx += ((hx - px) / unit / dt - vx) * ease
@@ -238,7 +262,7 @@
       fast += (speed - fast) * (1 - Math.exp(-18 * dt))
       peak = Math.max(fast, peak * Math.exp(-4 * dt))
       const now = performance.now()
-      swings = swings.filter((t) => now - t < 1100)
+      swings = swings.filter((t) => now - t < 550 * clamp(giddy, 1, 6))
 
       const dx = mx / unit - cat.x, dz = my / SIN / unit - cat.z
       const dist = Math.hypot(dx, dz), toDot = Math.atan2(dz, dx), off = wrap(toDot - cat.heading)
@@ -260,15 +284,25 @@
       if (clip === 'fall' && !done()) {
         feel.attention = 0
         feel.swirl = time > 1 ? 1 : 0
-        cat.heading = wrap(cat.heading + clamp(wrap(FRONT - cat.heading), -2.6 * dt, 2.6 * dt)) // land belly to the viewer
+        const front = mirrored ? Math.PI - FRONT : FRONT
+        cat.heading = wrap(cat.heading + clamp(wrap(front - cat.heading), -2.6 * dt, 2.6 * dt)) // land belly to the viewer
         still = 0
         return
       }
       if (/^paw/.test(clip || '') && !done() && !grabbed && !(clip === 'pawL' && left > 0.24) && !(time > 0.26 && dist > R * 1.6)) return
 
       // --- being played with
-      if (Math.abs(whirl) > TAU * 2) { whirl = 0; swings = []; strike = ''; enter('free'); return play('fall', 0.3) }
-      if (swings.length >= 7) { swings = []; whirl = 0; strike = ''; enter('dizzy'); return dizzy(dt) }
+      if (Math.abs(whirl) > TAU * giddy) { // it spins and topples the way it was stirred; the clip goes anticlockwise
+        const clockwise = whirl > 0
+        whirl = 0
+        swings = []
+        strike = ''
+        enter('free')
+        play('fall', 0.3)
+        mirrored = clockwise
+        return
+      }
+      if (swings.length >= Math.max(4, 3.5 * giddy)) { swings = []; whirl = 0; strike = ''; enter('dizzy'); return dizzy(dt) }
       if (swings.length >= 3 && now - swings[swings.length - 1] > 260) { swings = []; if (dist < R * 3) wish = 'purr' }
       if (sinceWheel < 1e8 && !grabbed) return roll(dt)
       if (clip === 'curl' && back && !done() && dist < 3) { feel.attention = feel.glance = 0; return }
@@ -293,11 +327,60 @@
       free(dt, dist, toDot, off)
     }
 
+    /** Whether it is drawn over the pointer: the body stands up from the floor, the paws reach round its middle. */
+    const hides = (dist) => { const x = hx / unit - cat.x, y = hy / unit - cat.z * SIN; return dist < R * 0.84 || (y > -LOW * SIN && y < 0 && Math.abs(x) < (y < -0.25 ? 0.58 : 0.42)) }
+    let seat = null, below = false, backing = false
+    let patting = false, tapped = -1e9, wary = null // a pat to back off from, the last press, and where it backed off from
+    let spot = null // where that press was
+    /** What to run at: a point just past the seat, so as to come to a stop on it. */
+    function past() {
+      const x = mx / unit, z = my / SIN / unit
+      if (!seat) return [x, z]
+      const gap = Math.max(Math.hypot(seat.x - cat.x, seat.z - cat.z), 0.01), k = below ? 1 : smooth(0, 0.3, gap)
+      return [lerp(x, seat.x + ((seat.x - cat.x) / gap) * R, k), lerp(z, seat.z + ((seat.z - cat.z) / gap) * R, k)]
+    }
+    /** After a pat it hops back, so that what was clicked is in plain sight. */
+    function hopBack() {
+      const x = cat.x - Math.cos(cat.heading) * 0.8, y = (cat.z - Math.sin(cat.heading) * 0.8) * SIN
+      if (x < 0.3 || x > innerWidth / unit - 0.3 || y < 0.5 || y > innerHeight / unit) return false
+      play(null, 0.16)
+      cat.leap(1.9, -2.9)
+      cat.push = 0
+      wary = { x: hx, y: hy }
+      return true
+    }
+    /** A click further off is answered with a hop towards it. */
+    function hopTo(s) {
+      const x = (seat ? seat.x : mx / unit) - cat.x, z = (seat ? seat.z : my / SIN / unit) - cat.z
+      const gap = Math.hypot(x, z) - (seat ? 0 : R)
+      if (gap < 0.3 || gap > 2.6 || s > 4 || Math.abs(wrap(Math.atan2(z, x) - cat.heading)) > 0.3) return
+      if (gap > 1) cat.bound(gap)
+      else { cat.leap(1.9, gap / 0.28); cat.push = 0 }
+    }
+    /**
+     * Where to sit so that what is being pointed at stays in sight: an arm's length off, on the side it comes
+     * from. Coming from beside it goes a little behind; coming from the front it keeps well clear, all of it
+     * below the pointer. To pat it has to be near, so then it goes beside in any case.
+     */
+    function choose() {
+      const px = mx / unit, pz = my / SIN / unit
+      if (Math.hypot(mx - hx, my - hy) > 1) return null // one of a crowd: its spot is chosen already
+      const a = Math.atan2(cat.z - pz, cat.x - px), c = Math.cos(a), s = Math.sin(a)
+      below = !strike && s > (below ? 0.5 : 0.7) && hy / unit + LOW * SIN < innerHeight / unit
+      if (below) return { x: px + clamp(cat.x - px, -0.4, 0.4), z: pz + LOW }
+      const t = s > -0.5 ? (c < 0 ? -Math.PI * 5 / 6 : -Math.PI / 6) : a
+      return { x: px + Math.cos(t) * R, z: pz + Math.sin(t) * R }
+    }
+
     function free(dt, dist, toDot, off) {
       const w = cat.want, s = Math.abs(cat.speed)
       w.plane = smooth(7, 14, s)
       feel.pupil = 23 + 4 * smooth(3, 8, s)
-      if (cat.air) return go(dt, cat.air.far ? { short: R, flow: [vx, vz] } : {})
+      if (cat.air) {
+        if (!cat.air.far) return go(dt, {})
+        const [x, z] = past()
+        return go(dt, { x, z, short: R, flow: [vx, vz] })
+      }
       if (recoil > 0) { recoil -= dt; return hold(dt) }
 
       const calm = !cat.moving && s < 0.1
@@ -308,16 +391,30 @@
       // Near enough, it only follows with its eyes and head; after a while it shuffles into place.
       const lazy = still > 1.1
       const drawn = chasing && Math.hypot(vx, vz) > 0.5 && dist > R * 0.9 // keep walking beside a slow pointer, no stop and go
-      const far = drawn || dist > R * (chasing || strike ? 1.05 : lazy ? 1.25 : 1.4)
+      // The pointer has gone on: what was clicked is behind it, and there is nothing to pat at the new place.
+      if (spot && !left && !right && Math.hypot(hx - spot.x, hy - spot.y) > 0.3 * unit) { spot = null; strike = ''; patting = false }
+      seat = choose()
+      if (wary && (strike || Math.hypot(hx - wary.x, hy - wary.y) > 0.4 * unit)) wary = null
+      if (stage) stage.goal(wary ? { x: cat.x, z: cat.z } : seat)
+      const gap = seat ? Math.hypot(seat.x - cat.x, seat.z - cat.z) : 0
+      const inWay = !!seat && !strike && (chasing || still > 0.12) && still < 3 && hides(dist)
+      // Only just too near: a step back, while the pointer is still where it came to rest.
+      backing = inWay && dist < R * (backing ? 1 : 0.84) && Math.abs(off) < 1.2 && s < 1
+      if (backing) return go(dt, { far: false, reverse: true })
+      const round = strike && gap > 0.3 && performance.now() - tapped < 900 // first out of the way of what it is to pat
+      const far = wary ? dist > R + 1.3 || inWay : below ? gap > (chasing ? 0.12 : 0.45) : drawn || round || inWay || dist > R * (strike ? 1.14 : chasing ? 1.05 : lazy ? 1.25 : 1.4)
       chasing = far
       if (far) {
         rested = 0
+        patting = false
+        if (strike && cat.landed > 0.1) hopTo(s)
         // The pointer stopped dead in front of a cat at full tilt.
         if (hideCursor && !ram && still > 0.05 && still < 0.4 && s > 5.2 && dist < 2 && Math.abs(off) < 0.35) ram = true
         if (still < 0.03 || Math.abs(off) > 0.8) ram = false
         // It keeps pace with the pointer, and cuts across to where a far one is going.
         const lead = Math.min(0.16, (0.35 * dist) / Math.max(Math.hypot(vx, vz), 0.01)) * smooth(1.2, 3, dist)
-        const how = { x: mx / unit + vx * lead, z: my / SIN / unit + vz * lead, short: R, bold: ram, flow: [vx, vz] }
+        const [tx, tz] = past()
+        const how = { x: tx + vx * lead, z: tz + vz * lead, short: R, bold: ram, flow: [vx, vz] }
         w.crouch = 0.14 * smooth(6, 12, s)
         if (bound(dt, dist, off, s)) w.crouch = 1
         return go(dt, how)
@@ -337,13 +434,19 @@
       }
 
       if (strike) {
-        if (dist < R * 0.88) return go(dt, { far: false, reverse: true })
+        if (dist < R * 0.6) return go(dt, { far: false, reverse: true })
         if (Math.abs(off) > 0.08 && s < 1) return go(dt, { far: false, face: toDot })
         if (s > 1) return hold(dt)
         rested = 0
         const name = strike
         strike = ''
+        patting = mine()
         return play(name, 0.16)
+      }
+
+      if (patting && performance.now() - tapped > 420 && !left && !right) {
+        patting = false
+        if (dist < R * 1.6 && s < 0.5 && hopBack()) return go(dt, {})
       }
 
       const middle = clip && length() && !CLIPS[clip].loop && !done() // part way through a one-off move
@@ -374,7 +477,7 @@
       if (clip !== 'sit') return play('settle')
       if (!busy && fidgets && still > fidget) {
         fidget = still + 4 + Math.random() * 4
-        return play(['groom', 'stretch', 'meow'][Math.floor(Math.random() * 3)])
+        return play(STYLE.moves[Math.floor(Math.random() * STYLE.moves.length)])
       }
       if (still > fidget) fidget = still + 4
     }
@@ -513,13 +616,32 @@
       return Math.abs(spin(0, 2)) > Math.abs(spin(2, 1))
     })()
     /** Rolled up and facing the viewer, it goes head over heels as the floor goes by underneath. */
+    const rolling = { x: 0, z: 0, on: false } // how fast the ball travels over the floor
+    /** Even as a ball it stays with the pointer. Returns its speed. */
+    function follow(dt) {
+      seat = choose()
+      if (stage) stage.goal(seat)
+      const x = (seat ? seat.x : mx / unit) - cat.x, z = (seat ? seat.z : my / SIN / unit) - cat.z
+      const gap = Math.max(Math.hypot(x, z), 0.01), left = Math.max(0, gap - (seat ? 0 : R))
+      rolling.on = left > (rolling.on ? 0.06 : 0.4)
+      const v = rolling.on ? Math.min(12, left * 7) : 0
+      const ax = (x / gap) * v - rolling.x, az = (z / gap) * v - rolling.z, k = Math.min(1, (60 * dt) / Math.max(Math.hypot(ax, az), 0.01))
+      rolling.x += ax * k
+      rolling.z += az * k
+      cat.x += rolling.x * dt
+      cat.z += rolling.z * dt
+      return Math.hypot(rolling.x, rolling.z)
+    }
+
     function roll(dt) {
       feel.attention = feel.glance = 0
       if (!clip && Math.abs(cat.speed) > 2.5) return hold(dt)
-      if (clip !== 'curl' && clip !== 'ball') { cat.grip = null; enter('free'); play('curl', 0.16) }
+      if (clip !== 'curl' && clip !== 'ball') { rolling.x = Math.cos(cat.heading) * cat.speed; rolling.z = Math.sin(cat.heading) * cat.speed; cat.grip = null; enter('free'); play('curl', 0.16) }
       const round = CLIPS.ball.round * unit
+      const travel = follow(dt)
       const side = sideways && Math.cos(cat.heading) < 0 ? -1 : 1, lie = !sideways ? Math.PI / 2 : side < 0 ? Math.PI : 0
-      cat.heading = wrap(cat.heading + clamp(wrap(lie - cat.heading) * 16, -14, 14) * dt)
+      const way = travel > 0.8 ? Math.atan2(rolling.z, rolling.x) : lie
+      cat.heading = wrap(cat.heading + clamp(wrap(way - cat.heading) * 16, -14, 14) * dt)
       if (clip === 'curl') {
         if (back) { back = false; time = Math.max(0, length() - time) }
         if (!done()) return
@@ -529,7 +651,8 @@
       let part = clamp(toRoll * (1 - Math.exp(-14 * dt)), -most, most)
       toRoll -= part
       part *= side / (SIN * round)
-      if (sinceWheel > 0.2 && Math.abs(toRoll) < 6) { // out of push: on to the next time its feet are down, then up it gets
+      if (travel > 0.8) part = Math.max(Math.abs(part), (travel * dt) / CLIPS.ball.round) // it rolls the way it goes
+      if (sinceWheel > 0.2 && Math.abs(toRoll) < 6 && travel < 0.8) { // out of push: on to the next time its feet are down, then up it gets
         toRoll = 0
         const way = tumble < 0 ? -1 : 1, rest = way * ((((-way * phase) % 1) + 1) % 1)
         const goal = Math.abs(rest) > 0.93 ? rest - way : rest // only just past it
@@ -607,6 +730,7 @@
       const dt = clamp((now - last) / 1000, 0, 0.05) * pace
       last = now
       if (!seen || !dt) return
+      if (density() !== ratio) refit()
       step(dt)
 
       let u = 0
@@ -614,8 +738,9 @@
         const c = CLIPS[clip]
         u = !c.seconds ? phase : c.loop ? (time / c.seconds) % 1 : clamp(time / c.seconds, 0, 1)
         if (back) u = 1 - u
-        const lean = Math.cos(cat.heading) < 0 && clip !== 'fall' ? -1 : 1
+        const lean = clip === 'fall' ? (mirrored ? -1 : 1) : Math.cos(cat.heading) < 0 ? -1 : 1
         spun = sample(pose, clip, u) * lean
+        if (mirrored) mirror(pose)
         cat.soften(dt, 0, 0) // its springs go on settling meanwhile
         blend.apply(pose, dt)
         if (/^paw/.test(clip) && !patted && u > (clip === 'paws' ? 0.52 : 0.42)) { patted = true; mark(clip === 'paws' ? 'pats' : 'pat', ...ahead(R)) }
@@ -643,7 +768,8 @@
       })
       if (!head) return
       const [ox, oy] = [cat.x * unit, cat.z * unit * SIN]
-      const [l, t] = [ox - VIEW.x * unit, oy - VIEW.y * unit]
+      let [l, t] = [ox - VIEW.x * unit, oy - VIEW.y * unit]
+      if (Math.abs(cat.speed) < 0.05 && !cat.air) [l, t] = [Math.round(l * ratio) / ratio, Math.round(t * ratio) / ratio] // standing, it stands on whole pixels
       view.canvas.style.transform = `translate(${l}px,${t}px)`
       if (stage) view.canvas.style.zIndex = 10 + Math.max(0, Math.round(cat.z * 50)) // whoever is nearer hides those behind
       const up = cat.air ? cat.air.z : 0
@@ -699,6 +825,9 @@
       /** Whether sharp turns at speed are taken as a skid. */
       get drift() { return cat.drift },
       set drift(v) { cat.drift = !!v },
+      /** How many circles round it make it dizzy; shaking the pointer goes by it too. 0: it never is. */
+      get dizzyAfter() { return giddy === Infinity ? 0 : giddy },
+      set dizzyAfter(v) { giddy = v > 0 ? v : Infinity },
       /** 1 is real time; smaller is slow motion. */
       get pace() { return pace },
       set pace(v) { pace = clamp(v, 0, 2) },
@@ -724,11 +853,12 @@
     const unit = size / 2.45, most = 30
     const root = document.createElement('div'), views = {}, cats = []
     const flock = new Flock(DATA.reach)
-    let x = 0, y = 0, seen = false, raf = 0, last = performance.now(), pace = 1, busy = false
+    const kin = (coat) => CLAN[coat] || CLAN[DATA.defaultCoat || 'black']
+    let x = 0, y = 0, seen = false, raf = 0, last = performance.now(), pace = 1, busy = false, ratio = density()
 
     /** The picture is drawn on a shared view, then copied to the cat's own canvas. */
     function view(coat) {
-      const shared = (views[coat] ??= createView(unit, undefined, coat))
+      const shared = (views[coat] ??= kin(coat).createView(unit, undefined, coat))
       if (!shared) return null
       const canvas = document.createElement('canvas')
       canvas.width = shared.canvas.width
@@ -751,13 +881,15 @@
       const stage = {
         root, view, first: i === 0,
         leads: () => flock.leader === m,
-        aim(held) { m.locked = !!held; return m.aim },
+        aim(held) { m.locked = !!held; m.goal = null; return m.aim },
+        goal(at) { m.goal = at },
         // The first is there already; the others come running in from the sides.
         entry: (px, pz) => (i === 0 ? null : [i % 2 ? -0.8 - i * 0.45 : innerWidth / unit + 0.8 + i * 0.45, pz + ((i * 0.618) % 1 - 0.5) * 5, i % 2 ? 0 : Math.PI]),
       }
-      const one = single({ ...options, coat: coats[i % coats.length], sleepAfter: sleepAfter * (1 + 0.5 * ((i * 0.618) % 1)) }, stage)
+      const worn = coats[i % coats.length]
+      const one = kin(worn).single({ ...options, coat: worn, sleepAfter: sleepAfter * (1 + 0.5 * ((i * 0.618) % 1)) }, stage)
       if (!one.active) return false
-      m = flock.add(one.walker)
+      m = flock.add(one.walker, kin(worn).reach)
       one.m = m
       one.pace = pace * (1 - 0.1 * ((i * 0.382) % 1))
       if (busy) one.loading(true)
@@ -775,6 +907,10 @@
       raf = requestAnimationFrame(tick)
       const dt = clamp((now - last) / 1000, 0, 0.05) * pace
       last = now
+      if (density() !== ratio) { // the cats ask for views of the new size themselves
+        ratio = density()
+        for (const k in views) { views[k]?.dispose(); delete views[k] }
+      }
       if (seen && dt) flock.update(dt, x / unit, y / SIN / unit, innerWidth / unit, innerHeight / SIN / unit)
       for (const one of cats) one.tick(now)
     }
@@ -797,6 +933,8 @@
       get cats() { return cats.map((one) => one.state) },
       get pace() { return pace },
       set pace(v) { pace = clamp(v, 0, 2); cats.forEach((one, i) => { one.pace = pace * (1 - 0.1 * ((i * 0.382) % 1)) }) },
+      get dizzyAfter() { return cats[0].dizzyAfter },
+      set dizzyAfter(v) { options = { ...options, dizzyAfter: v }; for (const one of cats) one.dizzyAfter = v },
       play(name) { leader().play(name) },
       loading(on = true) { busy = !!on; for (const one of cats) one.loading(on) },
       stop() {
@@ -809,4 +947,4 @@
     }
   }
 
-  window.StickerCat = { start, coats: Object.keys(COATS), createView, sample, effects, shutness, clips: CLIPS, size: LENGTH, ready: skinReady, Walker, Blend, VIEW, SIN, FINE, ground }
+  return { kind, start, clan: CLAN, coats: Object.keys(COATS), createView, sample, effects, shutness, clips: CLIPS, size: LENGTH, ready: skinReady, Walker, Blend, VIEW, SIN, FINE, ground }
