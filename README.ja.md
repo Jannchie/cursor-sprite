@@ -43,15 +43,22 @@
 | オプション | 既定値 | |
 |---|---|---|
 | `size` | `200` | 猫の大きさ（CSS ピクセル） |
+| `coat` | `shorthair` | 猫の外見：`shorthair`（アメリカンショートヘア）または `mochi` |
 | `count` | なし | 猫の数（最大 30 匹）。互いに間隔を保ち、移動中は避け合う。実行中も `cat.count` で変更できる |
+| `coats` | なし | 混成の群れに順に割り当てる外見。例：`['shorthair', 'mochi']` |
 | `sleepAfter` | `20000` | 静止してから眠るまでのミリ秒数 |
+| `dizzyAfter` | `2` | ポインターが猫の周りを何周すると目を回すか。`0` では目を回さない |
 | `hideCursor` | `false` | システムのポインターを隠し、点で置き換える |
 | `contextMenu` | `false` | ページの右クリックメニューを残す。無効時、右ボタンは猫のもう一方の前足の操作に使う。入力欄のメニューは維持され、Shift + 右クリックでは常にメニューが開く |
 | `force` | `false` | タッチ端末や視差効果を減らす設定でも起動する |
 
-[`dist/kitty-classic.js`](dist/kitty-classic.js) は初期版の猫で、API は共通である。毛色を選ぶ `coat` オプション（`black`、`white`、`tuxedo`）を備える。
+[`dist/kitty-classic.js`](dist/kitty-classic.js) は初期版の猫 `black`、`white`、`tuxedo` を収め、API は共通である。両方のファイルを読み込むと、すべての外見を一つの群れに混在させられる。
 
 `cat.play(name)` で動作を指定する：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` は猫の頭上に読み込み表示を出す。
+
+### 自作モデル
+
+`StickerCat.load(file)` はモデルファイルを読み込み、`coat` や `coats` に指定する名前を返す。[モデル形式](docs/model-format.md)（英語）に、ファイルの仕様と、3D ソフトを使わずレシピから作成する方法を記載している。[make-cat-model](.claude/skills/make-cat-model/SKILL.md) スキルを使うと、Claude Code が説明文からモデルを作成できる。[`dist/crowd.html`](dist/crowd.html) は猫の表示とモデルファイルの読み込みを試すページである。
 
 ## 外部リソース
 
@@ -70,5 +77,5 @@
 
 コードは [MIT ライセンス](LICENSE)で公開する。ただし、次の 2 点を除く。
 
-- **猫のキャラクター**：キャラクターデザイン、`assets/mochi/`、`docs/hero.webp`、および `dist/kitty.js` に埋め込まれたモデルデータは MIT ライセンスの対象外であり、利用は許諾されない。
+- **猫のキャラクター**：キャラクターデザイン、`assets/mochi/`、`models/`、`docs/hero.webp`、および `dist/kitty.js` に埋め込まれたモデルデータは MIT ライセンスの対象外であり、利用は許諾されない。
 - **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/kitty-classic.js` 内のモデル、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` は、Diskette96 氏の [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) またはその派生物であり、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) に従う。詳細は [CREDITS](assets/cute-little-kitty/CREDITS.md) を参照。

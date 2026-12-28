@@ -43,15 +43,22 @@
 | 选项 | 默认值 | |
 |---|---|---|
 | `size` | `200` | 猫的尺寸，单位为 CSS 像素 |
+| `coat` | `shorthair` | 猫的外形：`shorthair`（美国短毛猫）或 `mochi` |
 | `count` | 无 | 猫的数量，最多 30 只。各自保持间距，移动时相互避让；运行中可通过 `cat.count` 增减 |
+| `coats` | 无 | 混合猫群的外形列表，依次分配，例如 `['shorthair', 'mochi']` |
 | `sleepAfter` | `20000` | 指针静止多少毫秒后入睡 |
+| `dizzyAfter` | `2` | 指针绕猫转多少圈后猫会眩晕；`0` 表示不会眩晕 |
 | `hideCursor` | `false` | 隐藏系统指针，以圆点代替 |
 | `contextMenu` | `false` | 保留页面的右键菜单。关闭时右键用于控制猫的另一只前爪；输入框的菜单不受影响，Shift + 右键始终可打开菜单 |
 | `force` | `false` | 在触屏设备上或要求减少动态效果时仍然启动 |
 
-[`dist/kitty-classic.js`](dist/kitty-classic.js) 为早期版本的猫，接口相同，另有毛色选项 `coat`：`black`、`white`、`tuxedo`。
+[`dist/kitty-classic.js`](dist/kitty-classic.js) 包含早期版本的猫 `black`、`white`、`tuxedo`，接口相同。同时加载两个文件后，所有外形均可混合成群。
 
 `cat.play(name)` 播放指定动作：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` 在猫头顶显示加载指示。
+
+### 自制模型
+
+`StickerCat.load(file)` 载入模型文件并返回名称，用于 `coat` 或 `coats`。[模型格式](docs/model-format.md)说明文件规范，以及无需三维软件、由配方生成模型的方法；[make-cat-model](.claude/skills/make-cat-model/SKILL.md) skill 可让 Claude Code 根据描述制作模型。[`dist/crowd.html`](dist/crowd.html) 为试用页面，可预览各种猫并导入模型文件。
 
 ## 外部资源
 
@@ -70,5 +77,5 @@
 
 代码采用 [MIT 许可证](LICENSE)，以下两项除外：
 
-- **猫的形象**：角色设计、`assets/mochi/`、`docs/hero.webp` 以及 `dist/kitty.js` 中内嵌的模型数据不在 MIT 许可范围内，未授予使用许可。
+- **猫的形象**：角色设计、`assets/mochi/`、`models/`、`docs/hero.webp` 以及 `dist/kitty.js` 中内嵌的模型数据不在 MIT 许可范围内，未授予使用许可。
 - **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/kitty-classic.js` 中的模型、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` 为 Diskette96 的 [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) 或其衍生内容，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，详见 [CREDITS](assets/cute-little-kitty/CREDITS.md)。

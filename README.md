@@ -43,15 +43,22 @@ Copy [`dist/kitty.js`](dist/kitty.js) into the site and start it:
 | Option | Default | |
 |---|---|---|
 | `size` | `200` | Size of the cat in CSS pixels |
+| `coat` | `shorthair` | The cat: `shorthair` (American Shorthair) or `mochi` |
 | `count` | none | Number of cats, up to 30. They keep their distance and avoid one another on the way; `cat.count` can be changed at any time |
+| `coats` | none | Cats for a mixed flock, dealt in turn, such as `['shorthair', 'mochi']` |
 | `sleepAfter` | `20000` | Milliseconds of rest before it falls asleep |
+| `dizzyAfter` | `2` | Turns of the pointer around the cat that make it dizzy; `0` never does |
 | `hideCursor` | `false` | Replace the system pointer with a dot |
 | `contextMenu` | `false` | Keep the page's right-click menu. When off, the right button is the cat's other paw; text fields keep their menu, and Shift + right-click always opens it |
 | `force` | `false` | Start even on touch devices or with reduced motion |
 
-[`dist/kitty-classic.js`](dist/kitty-classic.js) is the earlier cat with the same API, plus a `coat` option: `black`, `white` or `tuxedo`.
+[`dist/kitty-classic.js`](dist/kitty-classic.js) holds the earlier cats, `black`, `white` and `tuxedo`, with the same API. When both files are loaded, all coats can share a flock.
 
 `cat.play(name)` requests a move: `groom`, `stretch`, `meow`, `purr` or `fall`. `cat.loading(true)` shows a spinner above the cat.
+
+### Your own cat
+
+`StickerCat.load(file)` takes in a model file and returns its name for `coat` or `coats`. [Model format](docs/model-format.md) describes the file and how to make one from a recipe without 3D software; the [make-cat-model](.claude/skills/make-cat-model/SKILL.md) skill lets Claude Code do it from a description. [`dist/crowd.html`](dist/crowd.html) is a page for trying out cats and model files.
 
 ## External resources
 
@@ -70,5 +77,5 @@ The interactions and their implementation draw heavily on [Cat cursor](https://w
 
 The code is released under the [MIT License](LICENSE), with two exceptions:
 
-- **The cat's likeness**: the character design, `assets/mochi/`, `docs/hero.webp` and the model data embedded in `dist/kitty.js` are not covered by the MIT License, and no permission to reuse them is granted.
+- **The cat's likeness**: the character design, `assets/mochi/`, `models/`, `docs/hero.webp` and the model data embedded in `dist/kitty.js` are not covered by the MIT License, and no permission to reuse them is granted.
 - **Cute Little Kitty**: `assets/cute-little-kitty/`, the model in `dist/kitty-classic.js`, `dist/sticker-cat.*`, `orig_texture.png`, `uv.json` are, or derive from, [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) by Diskette96, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [CREDITS](assets/cute-little-kitty/CREDITS.md).
