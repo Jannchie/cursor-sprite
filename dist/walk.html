@@ -38,7 +38,7 @@
     toggle.setAttribute('aria-pressed', show)
   }
   sync()
-  const GAIT = { stand: '站', walk: '走', trot: '小跑', run: '跑' }
+  const GAIT = { stand: '站', walk: '走', trot: '小跑', run: '跑', leap: '跳' }
   function frame(now) {
     const r = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight
     if (floor.width !== Math.round(w * r) || floor.height !== Math.round(h * r)) { floor.width = Math.round(w * r); floor.height = Math.round(h * r) }

@@ -62,12 +62,13 @@
     return clamp(near / far, 0, 1)
   }
 
+  const PAINT = !!DATA.paint
   const VERTEX = `#version 300 es
   precision highp float;
   layout(location=0) in vec3 pos; layout(location=1) in vec3 nor; layout(location=2) in vec2 tex;
   layout(location=3) in vec4 bone; layout(location=4) in vec4 weight; layout(location=5) in float lid; layout(location=6) in vec3 paint;
-  uniform vec4 B[${BONES * 3}]; uniform vec2 turn; uniform vec4 view; uniform float pivot, puff;
-  out vec2 uv; out vec3 n; out float d; out float eye; out vec3 vcol;
+  uniform vec4 B[${BONES * 3}]; uniform vec2 turn; uniform vec4 view; uniform float pivot;
+  out vec2 uv; out vec3 n; out float d; out float eye; out vec3 vcol, at, up;
   const float S = ${SIN.toFixed(6)}, C = ${COS.toFixed(6)};
   vec3 seen(vec3 p) { // x right, y down the screen, z towards the camera
     vec2 f = vec2(-p.y, -p.x);
@@ -75,10 +76,7 @@
     return vec3(g.x, g.y * S - p.z * C, g.y * C + p.z * S);
   }
   void main() {
-    // Hair on end: every bit of skin juts out by its own amount.
-    float hair = fract(sin(dot(floor(pos * 41.0), vec3(12.9, 78.2, 37.7))) * 43758.5);
-    float face = smoothstep(0.62, 0.72, pos.z) * smoothstep(-0.26, -0.40, pos.y); // not the face
-    vec4 p = vec4(pos + nor * puff * (1.0 - face) * (0.012 + 0.05 * hair * hair), 1.0), q = vec4(nor, 0.0); vec3 a = vec3(0.0), m = vec3(0.0);
+    vec4 p = vec4(pos, 1.0), q = vec4(nor, 0.0); vec3 a = vec3(0.0), m = vec3(0.0);
     for (int i = 0; i < 4; i++) {
       int b = int(bone[i] + 0.5) * 3; float w = weight[i];
       a += w * vec3(dot(B[b], p), dot(B[b + 1], p), dot(B[b + 2], p));
@@ -86,39 +84,148 @@
     }
     a.y -= pivot;
     vec3 s = seen(a);
-    n = seen(m); uv = tex; d = s.z; eye = lid; vcol = paint;
+    n = seen(m); uv = tex; d = s.z; eye = lid; vcol = paint; at = pos; up = nor;
     gl_Position = vec4((s.x + view.x) / view.z * 2.0 - 1.0, 1.0 - (s.y + view.y) / view.w * 2.0, -s.z * 0.25, 1.0);
+  }`
+  // The painted cat has no texture: cap, face and ear folds are inked from the place each bit of
+  // skin had when the model was built, so their edges stay sharp at any size.
+  const LOOK = DATA.look
+  const GLANCE = 0.034 // how far the pupils can slide to a side
+  const num = (v) => v.toFixed(5), vec = (a) => `vec${a.length}(${a.map(num).join(', ')})`
+  /** The cap's edge as GLSL: a smooth curve through the knots, cut into short straight pieces. */
+  const capEdge = (knots) => {
+    const at = (i) => knots[clamp(i, 0, knots.length - 1)]
+    const pts = [knots[0]]
+    for (let i = 0; i < knots.length - 1; i++) {
+      const [p, a, b, q] = [i ? at(i - 1) : at(0), at(i), at(i + 1), at(i + 2)]
+      const h = b[0] - a[0], ma = (b[1] - p[1]) / (b[0] - p[0]), mb = (q[1] - a[1]) / (q[0] - a[0])
+      for (let k = 1; k <= 4; k++) {
+        const t = k / 4, t2 = t * t, t3 = t2 * t
+        pts.push([a[0] + h * t, (2 * t3 - 3 * t2 + 1) * a[1] + (t3 - 2 * t2 + t) * h * ma + (3 * t2 - 2 * t3) * b[1] + (t3 - t2) * h * mb])
+      }
+    }
+    return pts.slice(1).map((b, i) => `if (a < ${num(b[0])}) return mix(${num(pts[i][1])}, ${num(b[1])}, (a - ${num(pts[i][0])}) / ${num(b[0] - pts[i][0])});`).join('\n    ') + `\n    return ${num(pts.at(-1)[1])};`
+  }
+  /** A pen line as GLSL: smooth through its points, its width running from one end to the other. */
+  const penLine = ([from, to, knots]) => {
+    const at = (i) => knots[clamp(i, 0, knots.length - 1)], cuts = 3, pts = []
+    for (let i = 0; i < (knots.length - 1) * cuts + 1; i++) {
+      const k = Math.min(Math.floor(i / cuts), knots.length - 2), t = i / cuts - k
+      const [p, a, b, q] = [at(k - 1), at(k), at(k + 1), at(k + 2)]
+      pts.push([0, 1].map((j) => 0.5 * (2 * a[j] + (b[j] - p[j]) * t + (2 * p[j] - 5 * a[j] + 4 * b[j] - q[j]) * t * t + (3 * a[j] - p[j] - 3 * b[j] + q[j]) * t * t * t)))
+    }
+    return pts.slice(1).map((b, i) => `hair = min(hair, stroke(e, ${vec(pts[i])}, ${vec(b)}) - PEN * ${num(from + ((to - from) * (i + 0.5)) / (pts.length - 1))});`)
+  }
+  const INKED = !LOOK ? 'vec4 inked() { return vec4(vcol, 1.0); }' : `
+  const vec3 INK = ${vec(DATA.ink)};
+  const float PEN = 0.0075; // half the width of a stroke
+  float capEdge(float a) {
+    ${capEdge(LOOK.cap)}
+  }
+  float stroke(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, l = b - a; return length(q - l * clamp(dot(q, l) / dot(l, l), 0.0, 1.0)); }
+  float oval(vec2 p, vec2 r) { float k = length(p / r); return k * (k - 1.0) / max(length(p / (r * r)), 1e-4); }
+  /** A pupil scrawled round and round with a black pen: wobbly loops, with slivers of white left between. */
+  bool scrawl(vec2 q, float size) {
+    if (length(q) < size * 0.30) return length(q - size * vec2(-0.10, 0.12)) > size * 0.07;
+    for (int i = 0; i < 7; i++) {
+      float k = float(i), way = k * 2.4;
+      vec2 o = q / size - 0.085 * vec2(cos(way), sin(way * 1.3)); // every loop has its own middle
+      float a = atan(o.y, o.x), r = 0.98 - k * 0.125;
+      float loop = r * (1.0 + 0.085 * sin(2.0 * a + way) + 0.03 * sin(5.0 * a - way * 2.0));
+      if (abs(length(o) - loop) < (i == 2 ? 0.062 : 0.090)) return true;
+    }
+    return false;
+  }
+  vec3 eyes(vec3 c, vec2 f) {
+    float side = sign(f.x);
+    vec2 p = vec2(abs(f.x), f.y) - ${vec(LOOK.eye)};
+    vec2 size = ${vec(LOOK.eyeSize)};
+    if (shut > 0.72) { // a contented curve
+      float y = 11.0 * p.x * p.x - 0.040;
+      return abs(p.x) < 0.072 && abs(p.y - y) < PEN * 1.25 * sqrt(1.0 + 484.0 * p.x * p.x) ? INK : c;
+    }
+    // Round above, flatter below. When the pupil slides to one side, the lids draw together on the other.
+    float bare = clamp(-side * gaze.x / ${num(GLANCE)} * p.x / size.x, 0.0, 1.0);
+    size.y *= (1.0 - shut) * (p.y < 0.0 ? 0.88 : 1.0) * (1.0 - 0.30 * bare * bare);
+    // The upper lid hangs a touch lower towards the nose: a sly look. Fright and dizziness lift it.
+    float lid = (0.067 + 0.13 * p.x - 2.0 * p.x * p.x) * (1.0 - shut) + 0.08 * max(smoothstep(16.0, 11.0, iris.x), iris.y);
+    float a = oval(p, size), b = p.y - lid, h = max(0.020 - abs(a - b), 0.0) / 0.020;
+    float edge = max(a, b) + h * h * 0.005;
+    if (edge < 0.0) {
+      c = vec3(0.995, 0.99, 0.98);
+      if (scrawl(vec2(p.x * side - gaze.x, p.y - gaze.y + 0.003), min(iris.x * 0.0030, 0.084))) c = INK;
+      float coil = fract(atan(p.y, p.x) / 6.2832 + length(p) / 0.036 - iris.z);
+      if (length(p / size) < iris.y) c = coil < 0.42 ? INK : vec3(1.0);
+    }
+    bool gap = bare > 0.66 && bare < 0.84 && p.y < 0.0; // the pen lifts under the white
+    return !gap && abs(edge) < PEN * (p.y > 0.0 ? 1.4 : 0.95) ? INK : c;
+  }
+  vec3 mouth(vec3 c, vec2 f) {
+    f.y -= 0.07 * f.x; // a slightly lopsided grin
+    vec2 p = vec2(abs(f.x), f.y - ${num(LOOK.mouth)}) / vec2(1.0, 1.18);
+    float lip = length(p - vec2(0.024, 0.010)) - 0.024;
+    vec2 j = abs(p - vec2(0.0, -0.040)) / vec2(0.040 + 0.14 * (p.y + 0.040), 0.052);
+    float jaw = (pow(j.x * j.x * j.x + j.y * j.y * j.y, 1.0 / 3.0) - 1.0) * 0.042;
+    if (lip > 0.0 && p.y < 0.008 && jaw < 0.0) {
+      c = vec3(0.30, 0.10, 0.12);
+      if (oval(p - vec2(0.0, -0.066), vec2(0.028, 0.023)) < 0.0) c = ${vec(LOOK.tongue)};
+      // two fangs above, a row of small teeth below
+      if (p.y > -0.040 && abs(p.x - 0.026) < 0.42 * (p.y + 0.040)) c = vec3(1.0);
+      if (p.y < -0.086 + 0.014 * abs(fract(p.x * 52.0) * 2.0 - 1.0)) c = vec3(1.0);
+      if (jaw > -PEN) c = INK;
+    }
+    if (p.y < 0.012 && abs(lip) < PEN * 0.9) c = INK;
+    float chin = p.y + 0.112 - 9.0 * p.x * p.x;
+    return p.x < 0.022 && abs(chin) < PEN * 0.7 ? INK : c;
+  }
+  vec4 inked() { // colour, and in alpha which area this is: a line is drawn where areas meet
+    if (uv.y > 0.1) return vec4(vcol, 0.95 - 0.1 * floor(uv.y * 4.0 + 0.5));
+    float turned = atan(at.x, ${num(LOOK.axis)} - at.y), a = abs(turned);
+    float fray = 0.13 * abs(fract(atan(at.x, at.z - 0.44) * 1.6) * 2.0 - 1.0);
+    if (uv.x > 0.42 + fray) return vec4(${vec(LOOK.blue)}, 0.95);
+    if (uv.x < -0.4 && at.z > 1.08 || at.z > 0.80 && atan(at.z - ${num(LOOK.capMiddle)}, length(vec2(at.x, at.y - ${num(LOOK.axis)}))) > radians(capEdge(a))) {
+      vec3 c = ${vec(LOOK.blue)};
+      vec2 e = vec2(abs(at.x), at.z);
+      float fold = min(${LOOK.folds.map(([a, b, c, d]) => `stroke(e, ${vec([a, b])}, ${vec([c, d])})`).reduce((a, b) => `min(${a}, ${b})`)}, 1.0);
+      return vec4(up.y < -0.5 && fold < PEN ? INK : c, 0.95);
+    }
+    vec3 c = ${vec(LOOK.fur)};
+    if (at.z > 0.70 && a < 1.2) {
+      vec2 f = vec2(turned * ${num(LOOK.round)}, at.z), g = vec2(abs(f.x), f.y);
+      c = mouth(eyes(c, f), f);
+      float marks = min(stroke(g, vec2(0.090, 1.106), vec2(0.108, 1.115)), min(stroke(g, vec2(0.272, 0.888), vec2(0.306, 0.896)), stroke(g, vec2(0.278, 0.864), vec2(0.308, 0.870))));
+      if (marks < PEN * 0.85) c = INK;
+    }
+    if (at.y < -0.12 && at.z > 0.35 && at.z < 0.60) {
+      vec2 e = at.xz;
+      float hair = 1.0;
+      ${LOOK.chest.flatMap(penLine).join('\n      ')}
+      if (hair < 0.0) c = INK;
+    }
+    return vec4(c, 1.0);
   }`
   const SURFACE = `#version 300 es
   precision highp float;
-  in vec2 uv; in vec3 n; in float d; in float eye; in vec3 vcol; uniform sampler2D skin;
+  in vec2 uv; in vec3 n; in float d; in float eye; in vec3 vcol, at, up; uniform sampler2D skin;
   uniform vec3 iris, tint; // pupil size, swirl, swirl angle; colour
-  uniform float usePaint; // 1: colour comes from the vertices, and the lid shells carry the shut eye
+  uniform float shut; uniform vec2 gaze; // how closed the eyes are, and where the pupils have moved
   layout(location=0) out vec4 colour; layout(location=1) out vec4 shape;
+  ${INKED}
   void main() {
-    vec3 c = usePaint > 0.5 ? vcol : texture(skin, uv).rgb;
-    vec2 e = uv * 1024.0 - vec2(335.5, 384.5); // the iris has its own spot on the texture
-    float r = length(e);
-    float alpha = eye > 0.25 ? 0.7 : 1.0;
-    if (usePaint > 0.5) {
-      alpha = 1.0;
-      if (eye > 0.5) { // the lid shell: a curved dark stroke on the fur
-        float arcY = 6.0 - 0.016 * e.x * e.x;
-        float arc = abs(e.x) < 20.0 ? smoothstep(4.8, 2.9, abs(e.y - arcY)) : 0.0;
-        c = mix(c, vec3(0.085, 0.085, 0.10), arc);
-      } else if (r < 36.0) {
+    vec3 c; float alpha;
+    if (${PAINT}) { vec4 k = inked(); c = k.rgb; alpha = k.a; }
+    else {
+      c = texture(skin, uv).rgb;
+      alpha = eye > 0.25 ? 0.7 : 1.0;
+      vec2 e = uv * 1024.0 - vec2(335.5, 384.5); // the iris has its own spot on the texture
+      float r = length(e);
+      if (r < 36.0) {
         c = r < iris.x ? vec3(0.05, 0.045, 0.07) : tint;
         if (length(e - vec2(6.0, -14.0)) < 9.0 || length(e - vec2(-8.0, 12.0)) < 3.5) c = vec3(1.0);
         float coil = fract(atan(e.y, e.x) / 6.2832 + r / 15.0 - iris.z);
         vec3 dizzy = coil < 0.42 ? vec3(0.05, 0.045, 0.07) : vec3(1.0);
         c = mix(c, dizzy, step(r / 36.0, iris.y));
       }
-    } else if (r < 36.0) {
-      c = r < iris.x ? vec3(0.05, 0.045, 0.07) : tint;
-      if (length(e - vec2(6.0, -14.0)) < 9.0 || length(e - vec2(-8.0, 12.0)) < 3.5) c = vec3(1.0);
-      float coil = fract(atan(e.y, e.x) / 6.2832 + r / 15.0 - iris.z);
-      vec3 dizzy = coil < 0.42 ? vec3(0.05, 0.045, 0.07) : vec3(1.0);
-      c = mix(c, dizzy, step(r / 36.0, iris.y));
     }
     colour = vec4(c, alpha);
     float v = clamp((d + 2.0) / 4.0, 0.0, 1.0) * 255.0;
@@ -149,13 +256,14 @@
       vec2 bend = at(p + o * one).ba - at(p - o * one).ba;
       float turn = length(bend) * 2.0;
       line = line || abs(far(at(p + o * two)) + far(at(p - o * two)) - 2.0 * d) > 0.05 || turn > calm;
-      lash = lash || (here < 0.85 && turn > 0.34);
+      if (${PAINT}) line = line || abs(texelFetch(colour, p + o * one, 0).a - texelFetch(colour, p - o * one, 0).a) > 0.03;
+      else lash = lash || (here < 0.85 && turn > 0.34);
     }
     mark = vec4(line ? 1.0 : 0.0, lash ? 1.0 : 0.0, 1.0, 1.0);
   }`
   const FINISH = `#version 300 es
   precision highp float;
-  uniform sampler2D colour, marks; uniform int ss; uniform float px, shut; uniform vec3 line, ink, lash, paper; uniform vec2 rim;
+  uniform sampler2D colour, marks; uniform int ss; uniform float px, shut; uniform vec3 line, ink, lash, paper; uniform vec2 rim; uniform vec3 bristle; // where the body's middle is, and how far the hair stands up
   out vec4 result;
   ivec2 size;
   vec4 mk(ivec2 p) { return any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, size)) ? vec4(0.0) : texelFetch(marks, p, 0); }
@@ -165,6 +273,20 @@
       if (mk(p + ivec2(round(vec2(cos(a), sin(a)) * r))).b > 0.5) return true;
     }
     return false;
+  }
+  /** Hair on end: only the silhouette changes. A pixel outside it reads the picture from further in, tooth by tooth. */
+  ivec2 combed(ivec2 p) {
+    vec2 inward = vec2(0.0);
+    for (int i = 0; i < 16; i++) {
+      vec2 o = vec2(cos(6.2832 * float(i) / 16.0), sin(6.2832 * float(i) / 16.0));
+      inward += o * (mk(p + ivec2(round(o * rim.x * 1.5))).b + mk(p + ivec2(round(o * rim.x * 3.5))).b);
+    }
+    if (dot(inward, inward) < 0.01) return p;
+    vec2 v = vec2(p) - bristle.xy;
+    float turn = (atan(v.y, v.x) / 6.2832 + 0.5) * 36.0, k = floor(turn);
+    float tall = 0.55 + 0.45 * fract(sin(k * 12.9898) * 43758.5);
+    tall *= smoothstep(-44.0, -20.0, v.y / rim.x); // not the paws
+    return p + ivec2(round(normalize(inward) * bristle.z * tall * (1.0 - abs(fract(turn) * 2.0 - 1.0))));
   }
   void main() {
     size = textureSize(marks, 0);
@@ -181,13 +303,19 @@
         if (e.r > 0.5 && distance(c, line) > 0.03) c = line;
         if (e.g > 0.5) c = mix(c, lash, smoothstep(0.55, 0.9, shut));
         sum += vec4(c, 1.0);
-      } else if (near(p, rim.x, 12) || near(p, rim.x * 0.5, 6)) sum += vec4(ink, 1.0);
-      else if (near(p, rim.y, 28) || near(p, rim.y * 0.6, 14)) sum += vec4(paper, 1.0);
+        continue;
+      }
+      ivec2 plain = p;
+      if (bristle.z > 0.5) {
+        p = combed(p);
+        if (mk(p).b > 0.5) { sum += vec4(texelFetch(colour, p, 0).rgb, 1.0); continue; }
+      }
+      if (near(p, rim.x, 12) || near(p, rim.x * 0.5, 6)) sum += vec4(ink, 1.0);
+      else if (near(plain, rim.y + bristle.z * 0.6, 28) || near(plain, rim.y * 0.6, 14)) sum += vec4(paper, 1.0);
     }
     result = sum / float(ss * ss);
   }`
 
-  const PAINT = !!DATA.paint
   let skinImage = null
   const skinReady = PAINT ? Promise.resolve() : new Promise((ok) => { skinImage = new Image(); skinImage.onload = ok; skinImage.src = SKIN })
 
@@ -358,9 +486,10 @@
       gl.uniform2f(surface.at('turn'), ch, sh)
       gl.uniform4f(surface.at('view'), VIEW.x, VIEW.y, VIEW.w, VIEW.h)
       gl.uniform1f(surface.at('pivot'), DATA.pivot)
-      gl.uniform1f(surface.at('puff'), mood.puff || 0)
       gl.uniform3fv(surface.at('tint'), coat.iris)
-      gl.uniform1f(surface.at('usePaint'), PAINT ? 1 : 0)
+      gl.uniform1f(surface.at('shut'), mood.shut || 0)
+      // Any look to the side reads as a full sidelong glance; at rest the pupils already sit a little off centre.
+      gl.uniform2f(surface.at('gaze'), GLANCE * Math.tanh(0.5 - (face.eyeYaw || 0) * 16), -(face.eyeNod || 0) * 0.16)
       gl.uniform3f(surface.at('iris'), mood.pupil || 23, mood.swirl || 0, mood.coil || 0)
       bind(surface, 'skin', 0, skin)
       gl.drawElements(gl.TRIANGLES, tris.length, gl.UNSIGNED_SHORT, 0)
@@ -372,7 +501,7 @@
       bind(lines, 'colour', 0, shot.list[0])
       bind(lines, 'shape', 1, shot.list[1])
       gl.uniform1f(lines.at('px'), detail)
-      gl.uniform1f(lines.at('calm'), 0.95 + (mood.puff || 0) * 4)
+      gl.uniform1f(lines.at('calm'), 0.95)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
 
       gl.viewport(0, 0, w, h)
@@ -384,6 +513,7 @@
       gl.uniform1f(finish.at('px'), detail)
       gl.uniform1f(finish.at('shut'), mood.shut || 0)
       gl.uniform2f(finish.at('rim'), 4.6 * detail, 17 * detail)
+      gl.uniform3f(finish.at('bristle'), (VIEW.x / VIEW.w) * W, (1 - (VIEW.y - 0.6) / VIEW.h) * H, 8 * detail * (mood.puff || 0))
       gl.uniform3fv(finish.at('line'), coat.line)
       gl.uniform3fv(finish.at('ink'), coat.ink)
       gl.uniform3fv(finish.at('lash'), coat.lash)

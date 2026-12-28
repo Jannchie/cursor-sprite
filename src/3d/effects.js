@@ -32,15 +32,7 @@
     for (const b of list) {
       const u = b.age / b.life
       g.globalAlpha = clamp((1 - u) * 1.6, 0, 1)
-      if (b.kind === 'dust') {
-        const p = new Path2D(), r = 1.6 + u * 4.5
-        p.ellipse(b.x, b.y - u * 5, r, r * 0.8, 0, 0, TAU)
-        g.fillStyle = PAPER
-        g.fill(p)
-        g.strokeStyle = '#b9b4c4'
-        g.lineWidth = 0.9
-        g.stroke(p)
-      } else if (b.kind === 'hit') {
+      if (b.kind === 'hit') {
         for (let i = 0; i < 7; i++) {
           const a = (i / 7) * TAU + 0.3, r = 5 + u * 9, p = new Path2D()
           p.moveTo(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r * 0.8)
@@ -58,6 +50,69 @@
       }
     }
     g.globalAlpha = 1
+  }
+
+  /**
+   * What lies flat on the floor and so belongs under the cat, `u` of the way through. (0, 0) is the
+   * spot, `power` 0 to 1. Everything goes by shrinking or opening up, so the lines stay crisp.
+   *   tap         the pointer clicked here
+   *   pat, pats   one paw or two came down here
+   *   leap, land  dust kicked backwards with a few lines of speed; two small puffs to the sides
+   *   puff        a little dust from skidding paws
+   */
+  function ground(g, kind, heading, power, u) {
+    const landing = kind === 'land'
+    const c = Math.cos(heading), s = Math.sin(heading), out = 1 - (1 - u) ** 2.4
+    if (kind === 'tap') { // a ring of paper opening from the point that was clicked, thinner and thinner
+      const r = 4 + 13 * out, inner = r * Math.min(1, 0.15 + 0.95 * u), p = new Path2D()
+      if (r - inner < 0.4) return
+      p.ellipse(0, 0, r, r * SIN, 0, 0, TAU)
+      p.moveTo(inner, 0)
+      p.ellipse(0, 0, inner, inner * SIN, 0, 0, TAU)
+      g.fillStyle = PAPER
+      g.fill(p, 'evenodd')
+      g.strokeStyle = INK
+      g.lineWidth = 1.5
+      g.stroke(p)
+      return
+    }
+    if (kind === 'pat' || kind === 'pats') { // a paw, or both, brought down flat
+      const r = 9 + u * 9
+      for (const off of kind === 'pats' ? [-1.5, -0.9, -0.3, 0.3, 0.9, 1.5] : [-0.8, 0, 0.8]) {
+        const p = new Path2D(), x = Math.cos(heading + off), y = Math.sin(heading + off) * SIN
+        p.moveTo(x * r, y * r)
+        p.lineTo(x * (r + 5 * (1 - u)), y * (r + 5 * (1 - u)))
+        cut(g, p, INK, 1.6)
+      }
+      return
+    }
+    const at = (ahead, aside) => [ahead * c - aside * s, (ahead * s + aside * c) * SIN]
+    if (kind === 'leap') {
+      const n = power > 0.5 ? 3 : 2
+      for (let i = 0; i < n; i++) {
+        const aside = (i - (n - 1) / 2) * 21, from = -2 - 20 * out - (i % 2) * 9, long = (i % 2 ? 1 : 0.7) * (20 + 18 * power) * Math.sin(Math.PI * Math.min(1, u * 1.25 + 0.2))
+        if (long * smooth(0.3, 0.75, Math.abs(c)) < 3) continue // seen end on they would only be rain
+        const p = new Path2D(), lift = 9 + (i % 2) * 5
+        const [ax, ay] = at(from, aside), [bx, by] = at(from - long, aside)
+        p.moveTo(ax, ay - lift)
+        p.lineTo(bx, by - lift)
+        cut(g, p, INK, 1.7)
+      }
+    }
+    const puffs = kind === 'puff' ? [[0, 0, 0.6]] : landing ? [[4, -1, 0.62], [4, 1, 0.62]] : [[-10, -1, 0.95], [-14, 1, 1], [-26, 0.1, 0.75]].slice(0, power > 0.3 ? 3 : 2)
+    for (const [back, aside, size] of puffs) {
+      const [x, y] = at(back * out, aside * (7 + (landing ? 15 : 13) * out))
+      const r = size * (5.4 + 2.6 * power) * Math.min(1, 0.55 + u * 2.5) * (1 - smooth(0.45, 1, u))
+      if (r < 0.6) continue
+      const p = new Path2D() // a small cloud: two rounds and one outline
+      p.ellipse(x, y - r * 0.7, r, r * 0.82, 0, 0, TAU)
+      p.ellipse(x + r * 0.85, y - r * 0.45, r * 0.62, r * 0.52, 0, 0, TAU)
+      g.strokeStyle = INK
+      g.lineWidth = 2.6
+      g.stroke(p)
+      g.fillStyle = PAPER
+      g.fill(p)
+    }
   }
 
   /** A sheet of paper hanging from the mouth. */
@@ -104,18 +159,6 @@
       for (let i = 0; i < 4; i++) {
         const a = t * 5 + (i / 4) * TAU
         cut(g, shape(hx - side * 31 + Math.cos(a) * 19, hy - 23 + Math.sin(a) * 6, 3.3 + Math.sin(a), STAR), GOLD)
-      }
-    } else if (/^paw/.test(clip)) {
-      const v = (u - (clip === 'paws' ? 0.52 : 0.42)) / 0.36
-      if (v >= 0 && v < 1) {
-        const x = Math.cos(heading) * DATA.reach * FINE, y = Math.sin(heading) * DATA.reach * FINE * SIN
-        const r = 9 + v * 9
-        for (const off of clip === 'paws' ? [-1.5, -0.9, -0.3, 0.3, 0.9, 1.5] : [-0.8, 0, 0.8]) {
-          const p = new Path2D(), a = heading + off
-          p.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r * SIN)
-          p.lineTo(x + Math.cos(a) * (r + 5 * (1 - v)), y + Math.sin(a) * (r + 5 * (1 - v)) * SIN)
-          cut(g, p, INK, 1.6)
-        }
       }
     } else if (clip === 'meow') {
       const s = clamp(Math.min(u / 0.14, (1 - u) / 0.12), 0, 1)

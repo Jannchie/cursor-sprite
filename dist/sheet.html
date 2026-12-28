@@ -57,7 +57,7 @@
 </main>
 <script src="kitty.js"></script>
 <script>
-  const { createView, sample, effects, shutness, clips, ready, VIEW, SIN, FINE } = StickerCat
+  const { createView, sample, effects, ground, shutness, clips, ready, VIEW, SIN, FINE } = StickerCat
   const NAMES = { stand: '站', sit: '坐', sleep: '睡觉', pawL: '左爪', pawR: '右爪', paws: '双爪', drag: '抱住拖动', curl: '缩成球', ball: '翻滚', settle: '坐下', groom: '舔爪', lie: '趴下', toSide: '翻到侧面', side: '侧躺', toBelly: '翻肚皮', belly: '肚皮朝天', stretch: '伸懒腰', meow: '喵', purr: '咕噜转圈', fall: '转晕倒地' }
   const CYCLE = { drag: 0.4, ball: 0.9 } // seconds per cycle shown here
   const ORDER = Object.keys(NAMES).filter((n) => clips[n])
@@ -119,8 +119,7 @@
   function rollFloor(a) {
     const g = floor.getContext('2d'), c = clips[clip], gap = 62
     const gone = c.stride || clip === 'ball' ? (time / long(clip)) * (c.stride || c.round) * UNIT : 0
-    const b = clip === 'ball' ? a + Math.PI / 2 : a // it rolls sideways
-    const ox = Math.cos(b) * gone, oz = Math.sin(b) * gone
+    const ox = Math.cos(a) * gone, oz = Math.sin(a) * gone
     g.setTransform(ratio, 0, 0, ratio, 0, 0)
     g.clearRect(0, 0, floor.width, floor.height)
     g.fillStyle = getComputedStyle(document.body).getPropertyValue('--dim')
@@ -136,6 +135,13 @@
       }
     }
     g.globalAlpha = 1
+    const hit = /^paw/.test(clip) ? (u() - (clip === 'paws' ? 0.52 : 0.42)) / 0.36 : -1
+    if (hit >= 0 && hit < 1) {
+      const k = (UNIT / FINE) * ratio
+      g.setTransform(k, 0, 0, k, (cx + Math.cos(a) * 0.5 * UNIT) * ratio, (cy + Math.sin(a) * 0.5 * UNIT * SIN) * ratio)
+      ground(g, clip === 'paws' ? 'pats' : 'pat', a, 0, hit)
+      g.setTransform(ratio, 0, 0, ratio, 0, 0)
+    }
     g.fillStyle = '#f0654f'
     g.beginPath()
     g.ellipse(cx + Math.cos(a) * 235, cy + Math.sin(a) * 235 * SIN, 9, 9 * SIN, 0, 0, 7)

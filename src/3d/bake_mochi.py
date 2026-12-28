@@ -22,10 +22,6 @@ from mathutils import Matrix, Vector
 
 PIVOT = Vector((0, 0.08, 0))  # the floor point the cat turns around
 REACH = 0.50  # pivot to the spot a paw pats
-EYE_X, EYE_Z = 0.150, 0.845  # eye centres, as built
-EYE_R = 0.100
-EYE_DISC = (335.5, 384.5)  # where the shader draws the iris, in 1024ths of the uv square
-EYE_SCALE = 36.0 / EYE_R  # pixels of the iris disc per floor unit across the eyeball
 
 CLIPS = {
     "drag": dict(frames=12, samples=24),
@@ -47,7 +43,7 @@ CLIPS = {
     "meow": dict(frames=12, fps=11),
     "purr": dict(frames=26, fps=10),
     "fall": dict(frames=42, fps=13),
-    "curl": dict(frames=6, fps=24),
+    "curl": dict(frames=9, fps=28, samples=18),
 }
 DRAG = dict(sweep=0.26, duty=0.55)
 LIDS = ["Bone.004.L.011", "Bone.004.R.011"]
@@ -75,27 +71,40 @@ rig, mesh = bpy.data.objects["Kitty_Bones"], bpy.data.objects["Kitty_Poly"]
 
 PALETTE = dict(
     fur=(0.985, 0.98, 0.965),
-    blue=(0.455, 0.63, 0.735),
-    mint=(0.78, 0.89, 0.91),
-    tongue=(0.94, 0.62, 0.68),
+    blue=(0.455, 0.635, 0.745),
+    mint=(0.765, 0.885, 0.890),
+    tongue=(0.97, 0.68, 0.73),
     dark=(0.085, 0.085, 0.10),
-    sclera=(0.99, 0.99, 0.98),
 )
-HEAD_C = Vector((0.0, -0.10, 0.92))
+
+# What the shader draws on the head, in the pose the model was built in. Across the face, lengths
+# are measured round the head: `round` times the azimuth about (x = 0, y = axis). Up is z.
+FACE = dict(
+    axis=-0.10, round=0.40,
+    eye=(0.196, 0.985), eyeSize=(0.104, 0.079),
+    mouth=0.888,
+    # the cap's edge: degrees above the middle of the head, by azimuth from front to back.
+    # Parted over the nose, it falls away in one sweep to the outer root of each ear.
+    capMiddle=0.90,
+    cap=((0, 58), (0.25, 47.5), (0.50, 40), (0.80, 35), (1.05, 32), (1.30, 29.5), (1.55, 25), (1.95, 12), (2.4, 0), (math.pi, -9)),
+    # the chest tuft: a curly edge on one side, three loose hairs on the other.
+    # Pen width at either end, then points in x and z
+    chest=((0.45, 1, ((0.0609, 0.5703), (0.0813, 0.5750), (0.1000, 0.5709), (0.1141, 0.5569), (0.1234, 0.5372))),
+         (1, 0.8, ((0.1234, 0.5372), (0.1000, 0.5366), (0.0859, 0.5319))),
+         (0.8, 1.05, ((0.0859, 0.5319), (0.1047, 0.5209), (0.1156, 0.5037), (0.1234, 0.4819), (0.1234, 0.4709))),
+         (1.05, 0.7, ((0.1234, 0.4709), (0.1047, 0.4725), (0.0875, 0.4794))),
+         (0.7, 0.4, ((0.0875, 0.4794), (0.1016, 0.4631), (0.1078, 0.4381), (0.1031, 0.4131), (0.0875, 0.3875))),
+         (0.4, 0.75, ((-0.1338, 0.5147), (-0.1172, 0.5334), (-0.0953, 0.5459), (-0.0781, 0.5453))),
+         (0.35, 0.6, ((-0.1338, 0.4694), (-0.1219, 0.4881), (-0.1000, 0.5012))),
+         (0.8, 0.45, ((-0.1234, 0.4287), (-0.1219, 0.4444), (-0.1125, 0.4569), (-0.1016, 0.4687)))),
+    # folds inside the ear, as strokes in x and z
+    folds=((0.196, 1.395, 0.180, 1.250), (0.180, 1.250, 0.226, 1.266), (0.190, 1.218, 0.224, 1.226)),
+)
 
 
 def ease(x):
     x = max(0.0, min(1.0, x))
     return x * x * (3 - 2 * x)
-
-
-def cap_line(a):
-    """How low the blue cap comes down the head, as a function of azimuth (0 = front)."""
-    a = (a + math.pi) % (2 * math.pi) - math.pi
-    peak = 0.070 * math.exp(-(a / 0.28) ** 2)  # the point of the fringe between the eyes
-    brow = 0.035 * (math.exp(-((a - 0.70) / 0.34) ** 2) + math.exp(-((a + 0.70) / 0.34) ** 2))  # rises over the eyes
-    side = 0.10 * ease((abs(a) - 1.15) / 0.45) if abs(a) > 1.15 else 0.0  # drops again behind the cheeks
-    return 1.055 - peak + brow - side
 
 
 # ---------------------------------------------------------------- posing
@@ -226,7 +235,7 @@ def stance(back=0.0, down=0.0, pitch=0.0, chest=0.0, nod=0.0, feet=None):
 def sit_pose(breath=0.0):
     """Rump on the floor, chest up, front paws straight down, hind paws forward."""
     apply(STAND)
-    stance(back=0.07, down=0.165, pitch=-30 - 0.8 * breath, chest=-14, nod=2 + 1.2 * breath,
+    stance(back=0.07, down=0.165, pitch=-30 - 0.8 * breath, chest=-14, nod=27 + 1.2 * breath,
            feet={"FL": (-0.01, 0.075, 0), "FR": (-0.01, 0.075, 0), "HL": (0.20, 0.075, 0), "HR": (0.20, 0.075, 0)})
     wag(up=34 + 2 * breath, side=0)
     return now()
@@ -273,7 +282,7 @@ def loaf(k=1.0, breath=0.0):
     """Paws tucked in, belly on the floor, chin down."""
     tuck = {"FL": (-0.06, 0.05, 0), "FR": (-0.06, 0.05, 0), "HL": (0.22, 0.05, 0), "HR": (0.22, 0.05, 0)}
     feet = {n: (REST[n].y + (t[0] - REST[n].y) * k, REST[n].z + (t[1] - REST[n].z) * k, 0) for n, t in tuck.items()}
-    stance(back=0.02 * k, down=(0.245 - 0.010 * breath) * k, pitch=2 * k, nod=4 * k, feet=feet)
+    stance(back=0.02 * k, down=(0.165 - 0.010 * breath) * k, pitch=2 * k, nod=4 * k, feet=feet)
     spin(f"Bone.{TAIL0:03d}", -52 * k)
     for n in range(TAIL0 + 1, TAIL0 + 7):  # laid along the near side
         spin(f"Bone.{n:03d}", -24 * k, "Z")
@@ -290,16 +299,64 @@ def bow(k):
 
 
 def curl_up(k=1.0, breath=0.0):
-    """Curled into a compact roll: body settled low, legs folded under, head tucked, tail wrapped."""
+    """Rolled up like a woodlouse: back arched, chin on the belly, paws gathered in, tail wrapped over them."""
     apply(STAND)
-    loaf(k, breath)
-    spin("Bone.002", 26 * k)
-    spin(f"Bone.{TAIL0:03d}", 40 * k)
-    for n in range(TAIL0 + 1, TAIL0 + 7):
-        spin(f"Bone.{n:03d}", -16 * k, "Z")
+    if k < 1e-4:
+        return
+    swell, pb = BALL["swell"], rig.pose.bones["Bone"]
+    h = pb.matrix.translation.copy()  # bunched up, the trunk is thicker than it is standing
+    pb.matrix = Matrix.Translation(h) @ Matrix.Diagonal((1, swell, swell, 1)) @ Matrix.Translation(-h) @ pb.matrix
+    bpy.context.view_layer.update()
+    spin("Bone", BALL["hips"])
+    spin("Bone.021", BALL["waist"])
+    spin("Bone.004", BALL["chest"])
+    # The head is most of the ball: turned under, and drawn in against the chest.
+    head = rig.pose.bones["Bone.002"]
+    rest = Vector((0, *HEAD_MIDDLE))
+    head.matrix = Matrix.Translation((0, *BALL["head"])) @ Matrix.Rotation(math.radians(BALL["nod"]), 4, "X") @ Matrix.Translation(-rest) @ rig.data.bones["Bone.002"].matrix_local
+    bpy.context.view_layer.update()
+    for side in "LR":  # ears flat along the back of the head
+        spin(f"Bone.004.{side}", BALL["ears"])
+        spin(f"Bone.005.{side}", BALL["ears"] * 0.35)
+        ear = rig.pose.bones[f"Bone.004.{side}"]
+        ear.matrix_basis = ear.matrix_basis @ Matrix.Diagonal((1, 0.72, 1, 1))
+        bpy.context.view_layer.update()
+    for leg, at in BALL["feet"].items():
+        for s in "LR":
+            plant(leg + s, *at)
+    y, z = BALL["middle"]
+    for n in range(TAIL0, TAIL0 + 7):  # the tail follows the outline, down behind and forward underneath
+        pb = rig.pose.bones[f"Bone.{n:03d}"]
+        pb.matrix_basis = pb.matrix_basis @ Matrix.Diagonal((1, 0.97, 1, 1))  # each a little shorter than the last: the tip stays under the chin
+        bpy.context.view_layer.update()
+        p, q = pb.matrix.translation, pb.matrix @ Vector((0, pb.length, 0))
+        a, r = math.atan2(p.z - z, p.y - y), math.hypot(p.y - y, p.z - z)
+        want = a - math.pi / 2 - pb.length / BALL["tail"] / 2 + max(-0.7, min(0.7, (BALL["tail"] - 0.012 * (n - TAIL0) - r) * 4))
+        spin(pb.name, math.degrees(want - math.atan2(q.z - p.z, q.y - p.y)))
+    if k < 1:
+        apply(STAND, now(), k)
 
 
-ROLL_AXIS = 0.36  # height of the line it turns about
+HEAD_MIDDLE = (-0.09, 0.94)  # y, z of the middle of the skull, standing
+BALL = dict(
+    swell=1.25, hips=8, waist=27, chest=47, head=(0.0, 0.372), nod=50, ears=-95,
+    middle=(0.09, 0.32), radius=0.41,
+    feet={"F": (0.13, 0.07, 0), "H": (0.25, 0.08, -15)},
+    tail=0.35,  # how far from the middle it lies
+)
+
+
+def roundness():
+    """Middle (y, z) and radius of the ball, seen from the side, and how far the outline strays from that circle."""
+    ev = mesh.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    co = np.array([(ev.matrix_world @ v.co)[1:3] for v in ev.data.vertices])
+    way = np.array([(math.cos(a), math.sin(a)) for a in np.arange(72) / 72 * math.tau])
+    reach = (co @ way.T).max(axis=0)  # how far the outline reaches each way
+    fit = np.linalg.lstsq(np.column_stack([way, np.ones(72)]), reach, rcond=None)[0]
+    return fit[:2], fit[2], reach - way @ fit[:2]
+
+
+ROLL_AXIS = None  # the ball's own radius, measured once
 
 WEIGHT_OF = [{mesh.vertex_groups[g.group].name: g.weight for g in v.groups} for v in mesh.data.vertices]
 
@@ -309,7 +366,7 @@ def wsum(vi, names):
 
 
 # the tail trails along the floor and is left out of "what touches the ground"
-BODY = [v.index for v in mesh.data.vertices if wsum(v.index, TAIL_BONES) < 0.3]
+BODY = [v.index for v in mesh.data.vertices if wsum(v.index, TAIL_BONES) < 0.3][::3]
 
 
 def rest_on_floor(levels=2, maxdeg=18.0, lowest=0.03):
@@ -329,13 +386,18 @@ def rest_on_floor(levels=2, maxdeg=18.0, lowest=0.03):
     lift(lowest - min(z))
 
 
-def roll_to(deg, height=ROLL_AXIS, lowest=0.03):
-    """Roll the curled cat sideways about its long axis, keeping it resting on the floor."""
+def roll_to(deg, height=None, lowest=0.0):
+    """Roll the curled cat head over heels. Its middle keeps to one height, so it rolls without bobbing."""
+    global ROLL
+    if ROLL is None:
+        ROLL = roundness()
+    (y, z), r, _ = ROLL
     pb = rig.pose.bones["Bone.010"]
-    c = Vector((0, 0.1, height))
-    pb.matrix = Matrix.Translation(c) @ Matrix.Rotation(math.radians(deg), 4, "Y") @ Matrix.Translation(-c) @ pb.matrix
+    pb.matrix = Matrix.Translation((0, PIVOT.y, r + lowest)) @ Matrix.Rotation(math.radians(deg), 4, "X") @ Matrix.Translation((0, -y, -z)) @ pb.matrix
     bpy.context.view_layer.update()
-    rest_on_floor(levels=2, maxdeg=18.0, lowest=lowest)
+
+
+ROLL = None
 
 
 def tumble(deg, axis, height, dip=0.0, lowest=0.03, rest=0.0):
@@ -398,8 +460,31 @@ def sprawl(deg, belly=0.0, breath=0.0):
     tumble(deg, "Y", 0.34, rest=ease(deg / 80))
 
 
+def lay_tail(clear=0.10):
+    """The tail lies on the floor, not in it: bone by bone, whatever points below is laid flat."""
+    for n in range(TAIL0, TAIL0 + 7):
+        pb = rig.pose.bones[f"Bone.{n:03d}"]
+        p = pb.matrix.translation.copy()
+        d = pb.matrix @ Vector((0, pb.length, 0)) - p
+        dz = min(d.length * 0.9, clear - p.z)
+        if d.z >= dz:
+            continue
+        flat = Vector((d.x, d.y, 0))
+        if flat.length < 1e-3:
+            flat = Vector((0, 1, 0))
+        to = flat.normalized() * math.sqrt(d.length_squared - dz * dz) + Vector((0, 0, dz))
+        pb.matrix = Matrix.Translation(p) @ d.rotation_difference(to).to_matrix().to_4x4() @ Matrix.Translation(-p) @ pb.matrix
+        bpy.context.view_layer.update()
+
+
 def pose(clip, i):
     """Put the rig in the pose for frame i (fractions welcome)."""
+    strike_pose(clip, i)
+    if clip in ("lie", "sleep", "toSide", "side", "toBelly", "belly", "fall", "curl", "paws"):
+        lay_tail()
+
+
+def strike_pose(clip, i):
     global TURN
     TURN = 0.0
     c = CLIPS[clip]
@@ -508,16 +593,22 @@ def pose(clip, i):
             spin("Bone.002", 6 * math.sin(i * 0.9) * over, "Z")
             shut_eyes(1 if over > 0.5 else 0)
             tumble(-158 * over, "Y", 0.40, rest=ease(over))
-    elif clip == "curl":  # drop to the floor, ready to roll
-        before = now()
+    elif clip == "curl":  # crouch, tuck the head under and close up round it
+        curl_up(1)
+        roll_to(0)
+        ball = now()
+        apply(STAND)
+        stance(down=0.10, pitch=6, chest=6, nod=26)
+        crouch = now()
+        if u < 0.4:
+            apply(STAND, crouch, ease(u / 0.4))
+        else:
+            apply(crouch, ball, ease((u - 0.4) / 0.6))
+        shut_eyes(ease(u / 0.6))
+    elif clip == "ball":  # over once, head first; driven by the distance scrolled
         curl_up(1)
         shut_eyes(1)
-        roll_to(-90, ROLL_AXIS)
-        apply(before, now(), ease(u))
-    elif clip == "ball":  # over once, back and belly to the floor in turn; driven by the distance scrolled
-        curl_up(1)
-        shut_eyes(1)
-        roll_to(-360 * i / n, ROLL_AXIS)
+        roll_to(360 * i / n)
     elif clip == "drag":  # both paws clamped on the dot, hind legs scrambling after
         t = i / n
         feet = {k: (PIVOT.y - REACH + 0.07, REST[k].z, 0) for k in ("FL", "FR")}
@@ -544,46 +635,16 @@ def pack(values, scale):
 
 def export():
     me = mesh.data
-    tags = me.attributes["tag"].data
+    area = me.attributes["area"].data
+    claws = me.attributes["claw"].data
 
-    # colours, per vertex
-    paint = np.zeros((len(me.vertices), 3), dtype=np.float64)
-    dark = np.array(PALETTE["dark"])
-    for vi, v in enumerate(me.vertices):
-        t = tags[vi].value
-        if t in (1, 2):  # eyes: sclera; the shader paints pupil, iris and highlight
-            paint[vi] = PALETTE["sclera"]
-            continue
-        if t in (20, 21):  # lid shells: fur, the shader draws the closed-eye line
-            paint[vi] = PALETTE["fur"]
-            continue
-        if t == 10:
-            paint[vi] = dark
-            continue
-        if t == 11:
-            paint[vi] = PALETTE["tongue"]
-            continue
-        if t in (3, 4, 5, 6):
-            paint[vi] = PALETTE["mint"]
-            continue
-        x, y, z = v.co
-        if wsum(vi, TAIL_BONES) > 0.5:
-            paint[vi] = PALETTE["blue"]
-        elif z > cap_line(math.atan2(x, -(y - HEAD_C.y))):
-            paint[vi] = PALETTE["blue"]
-        else:
-            paint[vi] = PALETTE["fur"]
+    # The skin is coloured by the shader; only the claws bring their own colour.
+    paint = np.array([PALETTE["mint" if c.value else "fur"] for c in claws], dtype=np.float64)
     paint = np.round(paint * 1024) / 1024
 
-    # uv: only the eyes use it, mapped onto the shader's iris disc
     def uv_of(vi):
-        t = tags[vi].value
-        if t in (1, 2, 20, 21):
-            s = 1 if t in (1, 20) else -1
-            x, y, z = me.vertices[vi].co
-            dx, dz = (x - s * EYE_X) * EYE_SCALE, (z - EYE_Z) * EYE_SCALE
-            return [(EYE_DISC[0] + dx) / 1024.0, (EYE_DISC[1] - dz) / 1024.0]
-        return [0.0, 0.0]
+        """Not a texture place: tail (1) or ear (-1), and which claw (0 = skin)."""
+        return [area[vi].value, claws[vi].value / 4]
 
     order = [b.name for b in rig.data.bones]
     order.sort(key=lambda n: len(rig.data.bones[n].parent_recursive))
@@ -680,7 +741,8 @@ def export():
                  legs={k: [index[b] for b in LEGS[k]] for k in ("HL", "HR", "FL", "FR")}),
         reach=REACH, pivot=PIVOT.y, head=index["Bone.002"], lids=lids, parents=parents, clips=clips,
         line=list(PALETTE["dark"]), ink=list(PALETTE["dark"]), lash=list(PALETTE["dark"]),
-        count=count, defaultCoat="mochi", top=[0, 0.60, 0], mouthpos=[0, -0.52, 0.71],
+        count=count, defaultCoat="mochi", top=[0, 0.68, 0], mouthpos=[0, -0.50, FACE["mouth"]],
+        look=dict(FACE, blue=PALETTE["blue"], fur=PALETTE["fur"], tongue=PALETTE["tongue"]),
         bind=pack(bind, 8192), home=pack(home, 8192), closed=pack(closed[lids], 8192), stream=pack(stream, 8192),
         pos=pack(pos, 8192), nor=pack(nor, 32767), tex=pack(tex, 32767), paint=pack(paint.ravel(), 4096),
         bone=base64.b64encode(bytes(bone)).decode(), weight=base64.b64encode(bytes(weight)).decode(),

@@ -8,13 +8,17 @@
   const EYE = 0.15 // further than this and the iris slides out of sight
   const TEXT = 'input,textarea,[contenteditable]'
 
-  function start(options = {}) {
-    const { size = 200, coat = DATA.defaultCoat || 'black', sleepAfter = 20000, fidgets = false, drift: skid = false, hideCursor = true, force = false } = options
+  /** One cat, or with `count` a crowd of them; see crowd below. */
+  const start = (options = {}) => (options.count === undefined ? single(options) : crowd(options))
+
+  /** `stage` is what a cat in a crowd shares with the others. */
+  function single(options, stage = null) {
+    const { size = 200, coat = DATA.defaultCoat || 'black', sleepAfter = 20000, fidgets = false, drift: skid = false, hideCursor = false, contextMenu = false, force = false } = options
     const none = { active: false, play() {}, loading() {}, stop() {} }
     const fits = matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!force && !fits) return none
     const unit = size / 2.45 // one floor unit on screen
-    const view = createView(unit, undefined, coat)
+    const view = stage ? stage.view(coat) : createView(unit, undefined, coat)
     if (!view) return none
     const R = DATA.reach
     const cat = new Walker(), blend = new Blend()
@@ -22,7 +26,7 @@
     let pace = 1, worn = COATS[coat] ? coat : DATA.defaultCoat || 'black'
 
     // ------------------------------------------------------------ the page
-    const root = document.createElement('div')
+    const root = stage?.root || document.createElement('div')
     root.setAttribute('aria-hidden', 'true')
     root.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2147483647;visibility:hidden'
     const fx = document.createElement('canvas')
@@ -34,29 +38,54 @@
     const dot = document.createElement('div') // a disc lying on the floor
     dot.style.cssText = `position:absolute;left:-8px;top:${-8 * SIN}px;width:16px;height:${16 * SIN}px;box-sizing:border-box;border-radius:50%;background:${CORAL};border:2px solid ${PAPER};outline:1.5px solid ${INK};will-change:transform`
     for (const el of [view.canvas, fx]) el.style.cssText += ';position:absolute;left:0;top:0;will-change:transform'
-    root.append(view.canvas, dot, fx)
+    const shade = document.createElement('div') // where it will come down, seen only while it is in the air
+    shade.style.cssText = `position:absolute;left:${-0.42 * unit}px;top:${-0.42 * SIN * unit}px;width:${0.84 * unit}px;height:${0.84 * SIN * unit}px;border-radius:50%;background:${INK};opacity:0;will-change:transform`
+    // Marks on the floor: under the cat, and left where they were made when it goes, so each has a small
+    // canvas of its own. Nothing is drawn or cleared while there are none.
+    const MARK = { w: 2.4, h: 2, life: 0.3 }
+    const marks = Array.from({ length: stage ? 3 : 6 }, () => {
+      const c = document.createElement('canvas')
+      c.width = MARK.w * unit * ratio
+      c.height = MARK.h * unit * ratio
+      c.style.cssText = `position:absolute;left:0;top:0;width:${MARK.w * unit}px;display:none`
+      root.append(c)
+      return { c, age: 9 }
+    })
+    root.append(shade, view.canvas, dot, fx)
     const style = document.createElement('style')
     // Text fields keep the native caret cursor.
-    if (hideCursor) style.textContent = `html,html *:not(${TEXT}){cursor:none!important}`
-    else dot.style.display = 'none'
+    if (stage && !stage.first) dot.style.display = 'none'
+    else if (hideCursor) style.textContent = `html,html *:not(${TEXT}){cursor:none!important}`
+    else dot.style.display = 'none' // the disc only stands in for a pointer that is not there
     document.head.append(style)
-    document.body.append(root)
+    if (!stage) document.body.append(root)
+    else for (const [el, layer] of [[shade, 1], [dot, 1], [fx, 1e6]]) el.style.zIndex = layer
 
     // --------------------------------------------------------- the pointer
     let seen = false, outside = false
-    let mx = 0, my = 0, px = 0, py = 0 // now, and one frame ago
+    let hx = 0, hy = 0, px = 0, py = 0 // now, and one frame ago
+    let mx = 0, my = 0 // what the cat goes by: the pointer, or in a crowd a point of its own near it
     let fast = 0, peak = 0 // pointer speed in pixels a second, and its recent best
     let still = 0 // seconds since it last moved
     let vx = 0, vz = 0 // its velocity over the floor, smoothed, in units a second
     let drift = 0 // how far it has crept since the cat dozed off
     let left = 0, right = 0, press = null, dragging = false, native = false, lastClick = -1e9
     let swing = 0, travelled = 0, swings = [], aim = null, whirl = 0
-    let toRoll = 0, sinceWheel = 1e9
+    let toRoll = 0, sinceWheel = 1e9, tumble = 0, shaking = 0 // tumble: turns a second
+    const squash = new Spring(19, 0.4) // flatter and longer than it is
 
+    function appear() {
+      seen = true
+      px = mx = hx
+      py = my = hy
+      const [x, z, heading] = stage?.entry(hx / unit, hy / SIN / unit) || [hx / unit - R, hy / SIN / unit, 0]
+      cat.place(x, z, heading)
+    }
+    const mine = () => !stage || stage.leads() // in a crowd only one plays with the pointer
     function onMove(e) {
       if (e.pointerType === 'touch') return
       if (e.type === 'pointermove') buttons(e)
-      const dx = e.clientX - mx, dy = e.clientY - my, now = performance.now()
+      const dx = e.clientX - hx, dy = e.clientY - hy, now = performance.now()
       if (dx || dy) still = 0
       drift += Math.hypot(dx, dy)
       if (press && !dragging && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) dragging = true
@@ -70,16 +99,18 @@
         if (aim !== null && Math.abs(wrap(a - aim)) < 2) whirl += wrap(a - aim)
         aim = a
       }
-      mx = e.clientX
-      my = e.clientY
+      hx = e.clientX
+      hy = e.clientY
       outside = false
-      if (!seen) { seen = true; px = mx; py = my; cat.place(mx / unit - R, my / SIN / unit, 0) }
+      if (!seen) appear()
       root.style.visibility = 'visible'
-      if (hideCursor) dot.style.display = e.target.closest && e.target.closest(TEXT) ? 'none' : ''
+      if (hideCursor && (!stage || stage.first)) dot.style.display = inText(e) ? 'none' : ''
     }
+    /** Whether an event is meant for something one can type in, inside a component's shadow as well. */
+    const inText = (e) => { const t = e.composedPath()[0] || e.target; return !!(t.isContentEditable || t.closest?.(TEXT)) }
     /** With one button held, pressing or letting go of another arrives only as a change on a move. */
     function buttons(e) {
-      const l = e.buttons & 1, r = e.buttons & 2
+      const l = mine() && e.buttons & 1, r = mine() && e.buttons & 2
       if (l && !left) { left = 1e-6; press = { x: e.clientX, y: e.clientY } } else if (!l && left) { left = 0; press = null; dragging = false }
       if (r && !right) right = 1e-6
       else if (!r) right = 0
@@ -90,6 +121,8 @@
       onMove(e)
       buttons(e)
       still = 0
+      if (!mine()) return
+      if (!inText(e)) mark('tap', hx / unit, hy / SIN / unit)
       const now = performance.now()
       if (e.button === 0) { strike = now - lastClick < 350 ? 'paws' : 'pawL'; lastClick = now }
       else strike = e.button === 2 ? 'pawR' : e.button === 1 ? 'paws' : ''
@@ -100,9 +133,16 @@
       press = null
       dragging = false
     }
+    // The right button is the cat's other paw, and the page's menu would open on top of it. Fields keep
+    // theirs for pasting; so do the keyboard's menu key, a long press, and Shift for whoever needs it.
+    function onMenu(e) {
+      const mouse = e.pointerType ? e.pointerType === 'mouse' : e.button === 2
+      if (contextMenu || !mouse || e.shiftKey || inText(e)) onUp() // the menu swallows the button's release
+      else e.preventDefault()
+    }
     // A link, a picture or a file on the move belongs to the browser, which then only sends drag events.
-    const onDragStart = () => { native = true; dragging = false; strike = '' }
-    const onDragOver = (e) => { native = true; onMove(e) }
+    const onDragStart = () => { native = mine(); dragging = false; strike = '' }
+    const onDragOver = (e) => { native = mine(); onMove(e) }
     const onDragEnd = () => { native = false; onUp() }
     const onDragLeave = (e) => { if (!e.relatedTarget) native = false }
     const onCancel = () => { if (!native) onUp() }
@@ -118,20 +158,40 @@
     let mode = 'free', since = 0 // what it is up to, and for how long
     let clip = null, time = 0, phase = 0, back = false, spun = 0
     let strike = '', wish = '', busy = false
-    let chasing = false, sprint = false, ram = false, recoil = 0, rested = 0, fidget = 4, charge = 0, caught = 0
+    let chasing = false, hunt = false, leaping = false, gather = 0, ram = false, recoil = 0, rested = 0, fidget = 4, charge = 0, caught = 0
     let edge = null, scratch = 0, kick = 0
     const feel = { pupil: 23, swirl: 0, puff: 0, attention: 1, glance: 1 } // wanted
     const felt = { pupil: new Spring(15, 0.7), swirl: new Spring(12, 1), puff: new Spring(16, 0.55), attention: new Spring(8, 1), glance: new Spring(9, 1) }
     felt.pupil.x = 23
     felt.attention.x = felt.glance.x = 1
-    const face = { yaw: new Spring(14, 0.78), nod: new Spring(13, 0.8), eyeYaw: new Spring(46, 0.95), eyeNod: new Spring(46, 0.95) }
+    const face = { yaw: new Spring(20, 0.82), nod: new Spring(18, 0.84), eyeYaw: new Spring(46, 0.95), eyeNod: new Spring(46, 0.95) }
     const knock = { x: new Spring(26, 0.4), y: new Spring(26, 0.4) } // the dot, when something hits it
     let dangle = new Spring(9, 0.18), coil = 0
     let particles = []
     const spawn = (kind, x, z, life, h = 0) => particles.push({ kind, x, z, h, age: 0, life })
     cat.onStep = (x, z, paw, yaw) => options.onStep?.(x * unit, z * unit * SIN, paw, yaw)
-    let dustIn = 0
-    cat.onSkid = (x, z, dt) => { dustIn -= dt; if (dustIn < 0) { dustIn = 0.028; spawn('dust', x, z, 0.42) } }
+    /** Leave a mark at a point of the floor. It takes the canvas that has been at it longest, so they never pile up. */
+    function mark(kind, x, z, power = 0) {
+      const k = marks.reduce((a, b) => (b.age > a.age ? b : a))
+      Object.assign(k, { kind, heading: cat.heading, power, age: 0 })
+      k.c.style.transform = `translate(${(x - MARK.w / 2) * unit}px,${(z * SIN - MARK.h * 0.55) * unit}px)`
+    }
+    const ahead = (d) => [cat.x + Math.cos(cat.heading) * d, cat.z + Math.sin(cat.heading) * d]
+    function drawMarks(dt) {
+      for (const k of marks) {
+        if (k.age >= MARK.life) continue
+        const g = k.c.getContext('2d'), s = (unit * ratio) / FINE
+        g.setTransform(1, 0, 0, 1, 0, 0)
+        g.clearRect(0, 0, k.c.width, k.c.height)
+        g.setTransform(s, 0, 0, s, k.c.width / 2, k.c.height * 0.55)
+        ground(g, k.kind, k.heading, k.power, k.age / MARK.life)
+        k.age += dt
+        k.c.style.display = k.age < MARK.life ? '' : 'none'
+      }
+    }
+    cat.onLand = () => mark('land', ...ahead(0.15), smooth(6, 22, cat.speed))
+    let dustIn = 0, patted = true
+    cat.onSkid = (x, z, dt) => { dustIn -= dt; if (dustIn < 0) { dustIn = 0.07; mark('puff', x, z) } }
 
     const length = () => CLIPS[clip].seconds
     const done = () => !clip || !length() || time >= length()
@@ -148,6 +208,7 @@
       blend.cut(seconds)
       clip = name
       time = phase = 0
+      patted = false
       back = reverse
     }
     /** Have the walker do something this frame. */
@@ -165,12 +226,15 @@
       if (left) left += dt
       if (right) right += dt
       whirl *= Math.exp(-0.5 * dt)
-      const speed = Math.hypot(mx - px, my - py) / dt
-      const ease = 1 - Math.exp(-11 * dt)
-      vx += ((mx - px) / unit / dt - vx) * ease
-      vz += ((my - py) / SIN / unit / dt - vz) * ease
-      px = mx
-      py = my
+      const speed = Math.hypot(hx - px, hy - py) / dt
+      const ease = 1 - Math.exp(-24 * dt)
+      vx += ((hx - px) / unit / dt - vx) * ease
+      vz += ((hy - py) / SIN / unit / dt - vz) * ease
+      px = hx
+      py = hy
+      const aim = stage?.aim(left || right || native)
+      mx = aim ? aim.x * unit : hx
+      my = aim ? aim.z * SIN * unit : hy
       fast += (speed - fast) * (1 - Math.exp(-18 * dt))
       peak = Math.max(fast, peak * Math.exp(-4 * dt))
       const now = performance.now()
@@ -200,14 +264,19 @@
         still = 0
         return
       }
-      if (/^paw/.test(clip || '') && !done() && !grabbed && !(clip === 'pawL' && left > 0.24)) return
+      if (/^paw/.test(clip || '') && !done() && !grabbed && !(clip === 'pawL' && left > 0.24) && !(time > 0.26 && dist > R * 1.6)) return
 
       // --- being played with
       if (Math.abs(whirl) > TAU * 2) { whirl = 0; swings = []; strike = ''; enter('free'); return play('fall', 0.3) }
       if (swings.length >= 7) { swings = []; whirl = 0; strike = ''; enter('dizzy'); return dizzy(dt) }
       if (swings.length >= 3 && now - swings[swings.length - 1] > 260) { swings = []; if (dist < R * 3) wish = 'purr' }
       if (sinceWheel < 1e8 && !grabbed) return roll(dt)
-      if (clip === 'curl' && back && !done()) return
+      if (clip === 'curl' && back && !done() && dist < 3) { feel.attention = feel.glance = 0; return }
+      if (shaking > 0) { // on its feet again, it shakes itself before anything else, unless the pointer is off already
+        shaking = dist < 1.5 && !grabbed && !strike ? shaking - dt : 0
+        if (shaking < 0.5) w.shake = smooth(0, 0.15, shaking)
+        if (shaking > 0) return hold(dt)
+      }
       if (native) return carry(dt, dist)
       caught = 0
       if (left && right) return bite(dt, dist, off)
@@ -219,44 +288,41 @@
         enter('free')
       }
       if (dragging && (clip === 'drag' || dist < 5)) return pull(dt, dx, dz, dist)
-      if (atEdge(dt)) return
-      if (mode === 'pounce') return pounce(dt, dist, toDot)
+      if (mine() && atEdge(dt)) return
       if (mode !== 'free') enter('free')
       free(dt, dist, toDot, off)
     }
 
     function free(dt, dist, toDot, off) {
       const w = cat.want, s = Math.abs(cat.speed)
-      w.plane = smooth(6.2, 9, s)
+      w.plane = smooth(7, 14, s)
       feel.pupil = 23 + 4 * smooth(3, 8, s)
-      if (cat.air) return go(dt, {})
+      if (cat.air) return go(dt, cat.air.far ? { short: R, flow: [vx, vz] } : {})
       if (recoil > 0) { recoil -= dt; return hold(dt) }
 
       const calm = !cat.moving && s < 0.1
       if (calm) rested += dt
-      // Gone in a flash: gather, wiggle, spring.
-      const bolted = rested > 0.8 && peak > 1500 && !strike
-      if (bolted && dist <= 3 && dist > R * 1.95 && still < 0.06) return hold(dt) // taken aback: how far will it go?
-      if (bolted && dist > 3) { rested = 0; enter('pounce'); return pounce(dt, dist, toDot) }
+      // Gone in a flash: it is after it at once, and will take the last stretch in one leap.
+      if (rested > 0.8 && peak > 1500 && dist > 2.5) hunt = true
 
       // Near enough, it only follows with its eyes and head; after a while it shuffles into place.
       const lazy = still > 1.1
-      const far = dist > R * (chasing || strike ? 1.05 : lazy ? 1.4 : 1.95)
+      const drawn = chasing && Math.hypot(vx, vz) > 0.5 && dist > R * 0.9 // keep walking beside a slow pointer, no stop and go
+      const far = drawn || dist > R * (chasing || strike ? 1.05 : lazy ? 1.25 : 1.4)
       chasing = far
       if (far) {
         rested = 0
         // The pointer stopped dead in front of a cat at full tilt.
-        if (!ram && still > 0.05 && still < 0.4 && s > 5.2 && dist < 5.5 && Math.abs(off) < 0.35) ram = true
+        if (hideCursor && !ram && still > 0.05 && still < 0.4 && s > 5.2 && dist < 2 && Math.abs(off) < 0.35) ram = true
         if (still < 0.03 || Math.abs(off) > 0.8) ram = false
-        // A chase, not a leash: once it is well behind it commits to a sprint, heads for where the
-        // pointer is going rather than where it is, and only eases off when it has caught up.
-        const gap = dist - R, flee = Math.hypot(vx, vz)
-        sprint = sprint ? gap > 0.45 : gap > 2.3
-        const lead = Math.min(0.24, (0.45 * dist) / Math.max(flee, 0.01)) * smooth(1.2, 3, dist)
-        w.crouch = 0.42 * smooth(4.5, 8.5, s)
-        return go(dt, { x: mx / unit + vx * lead, z: my / SIN / unit + vz * lead, short: R, bold: ram, atLeast: sprint ? clamp(flee * 1.12 + 2, 5.8, TOP) : 0 })
+        // It keeps pace with the pointer, and cuts across to where a far one is going.
+        const lead = Math.min(0.16, (0.35 * dist) / Math.max(Math.hypot(vx, vz), 0.01)) * smooth(1.2, 3, dist)
+        const how = { x: mx / unit + vx * lead, z: my / SIN / unit + vz * lead, short: R, bold: ram, flow: [vx, vz] }
+        w.crouch = 0.14 * smooth(6, 12, s)
+        if (bound(dt, dist, off, s)) w.crouch = 1
+        return go(dt, how)
       }
-      sprint = false
+      hunt = leaping = false
       if (ram) {
         if (dist < 0.53 || s < 3) {
           ram = false
@@ -356,19 +422,24 @@
       if (since > 2.9) { rested = 0; enter('free') }
     }
 
-    function pounce(dt, dist, toDot) {
-      const w = cat.want
-      if (dist < R * 1.9) return enter('free')
-      w.crouch = 1
-      w.wag = since > 0.16 ? 1 : 0
-      feel.pupil = 30
-      go(dt, { far: false, face: toDot })
-      if (since > 0.72 && Math.abs(wrap(toDot - cat.heading)) < 0.3) {
-        cat.heading = toDot
-        cat.leap(3.2, clamp(dist * 2, 5, 8.5))
-        chasing = true
-        enter('free')
-      }
+    /**
+     * The gears of a chase: it walks, trots and gallops by its own speed (see gait.js), and when even
+     * that is not enough it goes over the floor in leaps. Lengths in floor units, 81.6 px at size 200.
+     * True while it gathers itself for one.
+     */
+    function bound(dt, dist, off, s) {
+      const gap = dist - R, flee = vx * Math.cos(cat.heading) + vz * Math.sin(cat.heading) // how fast it is getting away
+      const wanted = (gap > 4.6 && flee > -4) || (flee > 15 && gap > 1.6) || (hunt && still > 0.05 && gap > 1.6)
+      if (wanted) leaping = true
+      else if (gap < 1.2 || (gap < 2.4 && flee < 10)) leaping = false // it takes less to go on than to begin
+      if (!leaping || Math.abs(off) > 0.45 || gap < 1.6 || flee < -4) { gather = 0; return false }
+      gather += dt
+      if (gather < 0.07 || cat.landed < 0.1) return true
+      gather = 0
+      hunt = false
+      cat.bound(gap)
+      mark('leap', ...ahead(-0.25), smooth(1.5, 7, gap))
+      return false
     }
 
     /** One paw on the dot, winding up for as long as the button is down. */
@@ -417,7 +488,7 @@
       w.chin = caught
       w.jaw = caught ? 0.16 : 0.7 * smooth(2.2, 1, dist)
       w.plane = smooth(6.2, 9, Math.abs(cat.speed)) * 0.8
-      go(dt, { short: 0.56, far: dist > 0.56 * (chasing ? 1.05 : 1.5), atLeast: dist > 1.5 ? clamp(Math.hypot(vx, vz) * 1.12 + 2.5, 5, TOP) : 0 })
+      go(dt, { short: 0.56, far: dist > 0.56 * (chasing ? 1.05 : 1.5), flow: [vx, vz] })
       chasing = dist > 0.56 * 1.05 && cat.moving
       if (!dragging && !native) enter('free')
     }
@@ -433,28 +504,40 @@
       phase = (phase + clamp(move / CLIPS.drag.stride, -6 * dt, 6 * dt) + 1) % 1
     }
 
-    /** Lying across the scroll, it rolls over and over as the floor goes by underneath. */
+    // The early cat was baked to roll over its side and this one to roll over its head. Read it off the clip.
+    const sideways = (() => {
+      const a = new Float32Array(LENGTH), b = new Float32Array(LENGTH), o = DATA.rig.root * 12
+      sample(a, 'ball', 0)
+      sample(b, 'ball', 0.2)
+      const spin = (i, j) => [0, 1, 2].reduce((t, k) => t + b[o + i * 4 + k] * a[o + j * 4 + k] - b[o + j * 4 + k] * a[o + i * 4 + k], 0)
+      return Math.abs(spin(0, 2)) > Math.abs(spin(2, 1))
+    })()
+    /** Rolled up and facing the viewer, it goes head over heels as the floor goes by underneath. */
     function roll(dt) {
-      feel.attention = 0
-      if (!clip && Math.abs(cat.speed) > 1.2) return hold(dt)
-      if (clip !== 'curl' && clip !== 'ball') { cat.grip = null; enter('free'); play('curl', 0.22) }
-      const side = Math.cos(cat.heading) < 0 ? -1 : 1, lie = side < 0 ? Math.PI : 0, round = CLIPS.ball.round * unit
-      cat.heading = wrap(cat.heading + clamp(wrap(lie - cat.heading), -14 * dt, 14 * dt))
+      feel.attention = feel.glance = 0
+      if (!clip && Math.abs(cat.speed) > 2.5) return hold(dt)
+      if (clip !== 'curl' && clip !== 'ball') { cat.grip = null; enter('free'); play('curl', 0.16) }
+      const round = CLIPS.ball.round * unit
+      const side = sideways && Math.cos(cat.heading) < 0 ? -1 : 1, lie = !sideways ? Math.PI / 2 : side < 0 ? Math.PI : 0
+      cat.heading = wrap(cat.heading + clamp(wrap(lie - cat.heading) * 16, -14, 14) * dt)
       if (clip === 'curl') {
         if (back) { back = false; time = Math.max(0, length() - time) }
         if (!done()) return
-        play('ball', 0.12)
+        play('ball', 0.1)
       }
-      const most = 2.4 * dt * round * SIN // turning faster than this is only a blur
-      const part = clamp(toRoll * (1 - Math.exp(-14 * dt)), -most, most)
+      const most = 3 * dt * round * SIN // turning faster than this is only a blur
+      let part = clamp(toRoll * (1 - Math.exp(-14 * dt)), -most, most)
       toRoll -= part
-      phase += (side * part) / SIN / round
-      if (sinceWheel > 0.28 && Math.abs(toRoll) < 6) { // finish the turn, then unroll
+      part *= side / (SIN * round)
+      if (sinceWheel > 0.2 && Math.abs(toRoll) < 6) { // out of push: on to the next time its feet are down, then up it gets
         toRoll = 0
-        const rest = Math.round(phase) - phase
-        phase += clamp(rest, -1.8 * dt, 1.8 * dt)
-        if (Math.abs(rest) < 0.004) { sinceWheel = 1e9; still = 0; play(null, 0.42) }
+        const way = tumble < 0 ? -1 : 1, rest = way * ((((-way * phase) % 1) + 1) % 1)
+        const goal = Math.abs(rest) > 0.93 ? rest - way : rest // only just past it
+        part = clamp(clamp(goal * 9, -2.2, 2.2) + 0.5 * Math.sign(goal), -Math.abs(goal) / dt, Math.abs(goal) / dt) * dt
+        if (Math.abs(goal) < 0.012) { sinceWheel = 1e9; still = 0; shaking = 0.75; squash.v -= 1.6; return play('curl', 0.1, true) }
       }
+      phase += part
+      tumble += (part / dt - tumble) * (1 - Math.exp(-14 * dt))
     }
 
     /** At the edge of the window it puts its paws up on it, and looks after the pointer. */
@@ -501,7 +584,7 @@
     const pose = new Float32Array(LENGTH)
 
     function lookAt(dt) {
-      const dx = mx / unit - cat.x, dz = my / SIN / unit - cat.z
+      const dx = hx / unit - cat.x, dz = hy / SIN / unit - cat.z
       const dist = Math.hypot(dx, dz), h = cat.heading + spun
       const a = felt.attention.x, off = wrap(Math.atan2(dz, dx) - h)
       const notice = a * (1 - smooth(2.1, 2.9, Math.abs(off))) * smooth(0.1, 0.35, dist)
@@ -509,7 +592,7 @@
       // In profile, and with nothing to look at to the side, the face turns a little to the viewer.
       const glance = 0.74 * Math.cos(h) * felt.glance.x * (1 - 0.65 * Math.min(1, Math.abs(turn) * 1.4))
       const down = Math.atan2(0.82, Math.max(0.12, dist - 0.3))
-      const nod = -0.087 + clamp((down - 0.85) * 0.42, -0.2, 0.26) * notice
+      const nod = -0.087 * felt.glance.x + clamp((down - 0.85) * 0.42, -0.2, 0.26) * notice
       const yaw = face.yaw.to(turn + glance, dt), tip = face.nod.to(nod, dt)
       return {
         yaw, nod: tip,
@@ -519,8 +602,9 @@
     }
 
     function tick(now) {
-      raf = requestAnimationFrame(tick)
-      const dt = Math.min(0.05, (now - last) / 1000) * pace
+      if (!stage) raf = requestAnimationFrame(tick)
+      // The first frame may carry a time from before the cat was made.
+      const dt = clamp((now - last) / 1000, 0, 0.05) * pace
       last = now
       if (!seen || !dt) return
       step(dt)
@@ -534,12 +618,19 @@
         spun = sample(pose, clip, u) * lean
         cat.soften(dt, 0, 0) // its springs go on settling meanwhile
         blend.apply(pose, dt)
+        if (/^paw/.test(clip) && !patted && u > (clip === 'paws' ? 0.52 : 0.42)) { patted = true; mark(clip === 'paws' ? 'pats' : 'pat', ...ahead(R)) }
       } else {
         stood += dt / CLIPS.stand.seconds
         sample(pose, 'stand', stood)
         cat.pose(pose, dt, blend)
       }
       blend.keep(pose, dt)
+      const spin = clip === 'ball' ? Math.min(1, Math.abs(tumble) / 2) : 0
+      const q = squash.to(spin * (0.05 + 0.045 * Math.sin(phase * TAU * 2)), dt)
+      if (Math.abs(q) > 0.002) { // only for the eye, and always down on the floor
+        const o = DATA.rig.root * 12
+        for (let i = 0; i < 12; i++) pose[o + i] *= i < 8 ? 1 + q * 0.6 : 1 - q
+      }
 
       blink -= dt
       if (blink < -0.17) blink = 1.6 + Math.random() * 4
@@ -554,15 +645,20 @@
       const [ox, oy] = [cat.x * unit, cat.z * unit * SIN]
       const [l, t] = [ox - VIEW.x * unit, oy - VIEW.y * unit]
       view.canvas.style.transform = `translate(${l}px,${t}px)`
+      if (stage) view.canvas.style.zIndex = 10 + Math.max(0, Math.round(cat.z * 50)) // whoever is nearer hides those behind
+      const up = cat.air ? cat.air.z : 0
+      shade.style.opacity = 0.2 * smooth(0, 0.2, up)
+      if (up) shade.style.transform = `translate(${ox}px,${oy}px) scale(${1 - 0.35 * Math.min(up, 1)})`
       const kx = knock.x.to(0, dt), ky = knock.y.to(0, dt), flat = mode === 'press' || mode === 'bite' ? 0.8 : 1
-      dot.style.transform = `translate(${mx + kx}px,${my + ky}px) scale(${2 - flat},${flat})`
-      const covered = ASLEEP.includes(clip) && Math.hypot(mx / unit - cat.x, my / SIN / unit - cat.z) < 1.1
+      dot.style.transform = `translate(${hx + kx}px,${hy + ky}px) scale(${2 - flat},${flat})`
+      const covered = ASLEEP.includes(clip) && Math.hypot(hx / unit - cat.x, hy / SIN / unit - cat.z) < 1.1
       dot.style.opacity = covered || caught > 0.5 ? 0 : 1 // it would sit on the sleeping face
 
+      drawMarks(dt)
       particles = particles.filter((p) => (p.age += dt) < p.life)
       const hang = dangle.to(clamp(-cat.push * 0.02 - cat.spinning * 0.05, -0.6, 0.6), dt)
       const named = mode === 'dizzy' ? 'dizzy' : clip
-      const showy = busy || particles.length || caught || ['sleep', 'side', 'belly', 'purr', 'fall', 'meow', 'dizzy', 'pawL', 'pawR', 'paws'].includes(named)
+      const showy = busy || particles.length || caught || ['sleep', 'side', 'belly', 'purr', 'fall', 'meow', 'dizzy'].includes(named)
       if (!showy && !dirty) return
       const g = fx.getContext('2d')
       g.setTransform(1, 0, 0, 1, 0, 0)
@@ -580,12 +676,17 @@
     const events = [['pointermove', onMove], ['pointerdown', onDown], ['pointerup', onUp], ['pointercancel', onCancel], ['wheel', onWheel],
       ['dragstart', onDragStart], ['dragover', onDragOver], ['dragend', onDragEnd], ['drop', onDragEnd], ['dragleave', onDragLeave]]
     for (const [n, f] of events) addEventListener(n, f, { passive: true })
+    addEventListener('contextmenu', onMenu)
     document.documentElement.addEventListener('pointerleave', onLeave)
     last = performance.now()
-    raf = requestAnimationFrame(tick)
+    if (!stage) raf = requestAnimationFrame(tick)
 
     return {
       active: true,
+      walker: cat,
+      tick,
+      /** Join in where the pointer already is. */
+      join(x, y) { if (!seen) { hx = x; hy = y; appear() } },
       get state() {
         return { mode, clip: clip || cat.gait, x: cat.x * unit, y: cat.z * unit * SIN, heading: Math.round((cat.heading * 180) / Math.PI), speed: Math.round(cat.speed * unit) }
       },
@@ -608,12 +709,104 @@
       stop() {
         cancelAnimationFrame(raf)
         for (const [n, f] of events) removeEventListener(n, f)
+        removeEventListener('contextmenu', onMenu)
         document.documentElement.removeEventListener('pointerleave', onLeave)
-        view.dispose()
-        root.remove()
+        if (stage) for (const el of [view.canvas, fx, dot, shade, ...marks.map((k) => k.c)]) el.remove()
+        else { view.dispose(); root.remove() }
         style.remove()
       },
     }
   }
 
-  window.StickerCat = { start, coats: Object.keys(COATS), createView, sample, effects, shutness, clips: CLIPS, size: LENGTH, ready: skinReady, Walker, Blend, VIEW, SIN, FINE }
+  /** Any number of cats. They share the page's layer and the WebGL views, of which a browser allows only a few. */
+  function crowd(options) {
+    const { size = 200, coat, coats = [coat || DATA.defaultCoat || 'black'], sleepAfter = 20000 } = options
+    const unit = size / 2.45, most = 30
+    const root = document.createElement('div'), views = {}, cats = []
+    const flock = new Flock(DATA.reach)
+    let x = 0, y = 0, seen = false, raf = 0, last = performance.now(), pace = 1, busy = false
+
+    /** The picture is drawn on a shared view, then copied to the cat's own canvas. */
+    function view(coat) {
+      const shared = (views[coat] ??= createView(unit, undefined, coat))
+      if (!shared) return null
+      const canvas = document.createElement('canvas')
+      canvas.width = shared.canvas.width
+      canvas.height = shared.canvas.height
+      canvas.style.cssText = shared.canvas.style.cssText
+      const g = canvas.getContext('2d')
+      return {
+        canvas,
+        draw(...a) {
+          const head = shared.draw(...a)
+          if (head) { g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(shared.canvas, 0, 0) }
+          return head
+        },
+        wear() {},
+      }
+    }
+    function add() {
+      const i = cats.length
+      let m = null
+      const stage = {
+        root, view, first: i === 0,
+        leads: () => flock.leader === m,
+        aim(held) { m.locked = !!held; return m.aim },
+        // The first is there already; the others come running in from the sides.
+        entry: (px, pz) => (i === 0 ? null : [i % 2 ? -0.8 - i * 0.45 : innerWidth / unit + 0.8 + i * 0.45, pz + ((i * 0.618) % 1 - 0.5) * 5, i % 2 ? 0 : Math.PI]),
+      }
+      const one = single({ ...options, coat: coats[i % coats.length], sleepAfter: sleepAfter * (1 + 0.5 * ((i * 0.618) % 1)) }, stage)
+      if (!one.active) return false
+      m = flock.add(one.walker)
+      one.m = m
+      one.pace = pace * (1 - 0.1 * ((i * 0.382) % 1))
+      if (busy) one.loading(true)
+      if (seen) one.join(x, y)
+      cats.push(one)
+      return true
+    }
+    function resize(n) {
+      n = clamp(Math.round(n) || 1, 1, most)
+      while (cats.length > n) { const one = cats.pop(); flock.remove(one.m); one.stop() }
+      while (cats.length < n && add());
+    }
+    const onMove = (e) => { if (e.pointerType !== 'touch') { x = e.clientX; y = e.clientY; seen = true } }
+    function tick(now) {
+      raf = requestAnimationFrame(tick)
+      const dt = clamp((now - last) / 1000, 0, 0.05) * pace
+      last = now
+      if (seen && dt) flock.update(dt, x / unit, y / SIN / unit, innerWidth / unit, innerHeight / SIN / unit)
+      for (const one of cats) one.tick(now)
+    }
+
+    root.setAttribute('aria-hidden', 'true')
+    resize(options.count)
+    if (!cats.length) return { active: false, count: 0, cats: [], play() {}, loading() {}, stop() {} }
+    document.body.append(root)
+    const heard = ['pointermove', 'pointerdown', 'dragover']
+    for (const n of heard) addEventListener(n, onMove, { passive: true })
+    raf = requestAnimationFrame(tick)
+    const leader = () => cats.find((one) => one.m === flock.leader) || cats[0]
+    return {
+      active: true,
+      /** How many there are; set it to call more of them or send some away. */
+      get count() { return cats.length },
+      set count(n) { resize(n) },
+      /** The state of the one at the pointer, and of all of them. */
+      get state() { return leader().state },
+      get cats() { return cats.map((one) => one.state) },
+      get pace() { return pace },
+      set pace(v) { pace = clamp(v, 0, 2); cats.forEach((one, i) => { one.pace = pace * (1 - 0.1 * ((i * 0.382) % 1)) }) },
+      play(name) { leader().play(name) },
+      loading(on = true) { busy = !!on; for (const one of cats) one.loading(on) },
+      stop() {
+        cancelAnimationFrame(raf)
+        for (const n of heard) removeEventListener(n, onMove)
+        for (const one of cats) one.stop()
+        for (const v of Object.values(views)) v?.dispose()
+        root.remove()
+      },
+    }
+  }
+
+  window.StickerCat = { start, coats: Object.keys(COATS), createView, sample, effects, shutness, clips: CLIPS, size: LENGTH, ready: skinReady, Walker, Blend, VIEW, SIN, FINE, ground }

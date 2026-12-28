@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>猫群</title>
+<style>
+  :root{color-scheme:light dark;--bg:#dfe8e3;--ink:#1d2129;--line:#b9c7c0;--on-ink:#fff}
+  @media (prefers-color-scheme:dark){:root{--bg:#23262e;--ink:#eef1ef;--line:#454b56;--on-ink:#1d2129}}
+  html{height:100%}
+  body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "HarmonyOS Sans SC","HarmonyOS Sans","Microsoft YaHei",system-ui,sans-serif;user-select:none}
+  form{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;padding:20px 24px}
+  .row{display:flex;gap:8px;align-items:center}
+  button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:6px;min-height:40px;padding:0 14px;cursor:pointer}
+  button:hover{border-color:var(--ink)}
+  button[aria-pressed=true]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+  :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  input{width:200px;accent-color:var(--ink)}
+  output{min-width:3.5em;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<form onsubmit="return false">
+  <div class="row" id="kinds"></div>
+  <label class="row">数量 <input id="count" type="range" min="1" max="30"><output id="countOut"></output></label>
+  <label class="row">大小 <input id="size" type="range" min="80" max="240" step="10"><output id="sizeOut"></output></label>
+</form>
+<script src="kitty.js"></script>
+<script>const Mochi = StickerCat</script>
+<script src="kitty-classic.js"></script>
+<script>
+  const Classic = StickerCat, $ = (id) => document.getElementById(id)
+  const KINDS = {
+    mix: ['黑、白、黑白混合', Classic, ['black', 'white', 'tuxedo']],
+    mochi: ['蓝白', Mochi],
+    black: ['黑', Classic, ['black']],
+    white: ['白', Classic, ['white']],
+    tuxedo: ['黑白', Classic, ['tuxedo']],
+  }
+  const now = { kind: 'mix', count: 9, size: 140, ...JSON.parse(localStorage.getItem('crowd') || '{}') }
+  let cats = null, x = innerWidth / 2, y = innerHeight / 2
+  addEventListener('pointermove', (e) => { x = e.clientX; y = e.clientY })
+  async function start() {
+    const [, Cat, coats] = KINDS[now.kind] || KINDS.mix
+    await Cat.ready
+    cats?.stop()
+    cats = Cat.start({ count: now.count, size: now.size, coats, force: true })
+    dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse' }))
+  }
+  function show() {
+    for (const b of $('kinds').children) b.setAttribute('aria-pressed', b.value === now.kind)
+    $('count').value = now.count
+    $('size').value = now.size
+    $('countOut').textContent = `${now.count} 只`
+    $('sizeOut').textContent = `${now.size} px`
+    localStorage.setItem('crowd', JSON.stringify(now))
+  }
+  for (const [value, [name]] of Object.entries(KINDS)) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', value, textContent: name })
+    b.onclick = () => { now.kind = value; show(); start() }
+    $('kinds').append(b)
+  }
+  $('count').oninput = (e) => { now.count = +e.target.value; show(); if (cats) cats.count = now.count }
+  $('size').oninput = (e) => { now.size = +e.target.value; show() }
+  $('size').onchange = start
+  show()
+  start()
+</script>
+</body>
+</html>

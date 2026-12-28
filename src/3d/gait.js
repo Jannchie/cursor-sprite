@@ -5,9 +5,11 @@
   // Lengths are floor units, angles radians, times seconds.
 
   const { rig: RIG } = DATA
-  const TOP = 10.5 // top speed
-  const PUSH = 17, BRAKE = 23, GRIP = 27 // hardest speeding up, braking and cornering
-  const JERK = 210 // how fast the push itself can change
+  const TOP = 22 // top speed
+  const PUSH = 44, BRAKE = 60, GRIP = 90 // hardest speeding up, braking and cornering
+  const FLIGHT = 30 // the longest leaps are faster still
+  const JERK = 900 // how fast the push itself can change
+  const HEFT = 0.42 // how much of all that shows in the body: it leans, it does not topple
   const LEGS = ['HL', 'HR', 'FL', 'FR']
 
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
@@ -78,7 +80,7 @@
     }
   }
 
-  const MOODS = { crouch: 9, wag: 14, plane: 14, jaw: 18, chew: 14, tense: 8, rear: 10, lean: 11 }
+  const MOODS = { crouch: 9, wag: 14, plane: 14, jaw: 18, chew: 14, tense: 8, rear: 10, lean: 11, shake: 20 }
 
   class Walker {
     constructor() {
@@ -99,12 +101,14 @@
       this.tail = RIG.tail.map((_, i) => ({ yaw: new Spring(15 - i * 1.3, 0.3), lift: new Spring(14 - i * 1.2, 0.34) }))
       this.paws = Object.fromEntries(LEGS.map((n) => [n, { x: 0, z: 0, h: 0, yaw: 0, swing: -1, from: null, rest: 0, tip: 0 }]))
       this.world = new Float32Array(LENGTH)
-      this.onStep = this.onSkid = null
+      this.onStep = this.onSkid = this.onLand = null
       // How the cat carries itself. Set `want`; each follows on its own spring.
-      this.want = { crouch: 0, wag: 0, arch: 0, tense: 0, plane: 0, lean: 0, rear: 0, jaw: 0, chew: 0, chin: 0, sway: 0, tailUp: 0 }
+      this.want = { crouch: 0, wag: 0, arch: 0, tense: 0, plane: 0, lean: 0, rear: 0, jaw: 0, chew: 0, chin: 0, sway: 0, tailUp: 0, shake: 0 }
       this.mood = Object.fromEntries(Object.keys(this.want).map((k) => [k, new Spring(MOODS[k] || 11, 0.75)]))
       this.long = new Spring(9, 0.6)
       this.clock = 0
+      this.landed = 9 // seconds since it last came down
+      this.arc = new Spring(22, 0.8) // nose up on the way up, down on the way down
       this.drift = false // whether sharp turns are taken as a skid
       this.air = null // { z, v } while off the ground
       this.whip = null // a sharp turn on planted forepaws
@@ -152,9 +156,16 @@
 
     /**
      * Head for a point and stop `short` of it. With `far` false only turn to `face`.
-     * `reverse` backs away from the point instead.
+     * `reverse` backs away from the point instead. `flow` is how fast the point itself is moving:
+     * the cat matches that and only has to close what gap is left.
      */
-    steer(dt, { x, z, short = 0, far = true, face = null, reverse = false, bold = false, slow = TOP, atLeast = 0 }) {
+    steer(dt, how) {
+      if (dt > 0.02) { // slow frames are taken in smaller steps, so that they handle the same
+        const n = Math.ceil(dt / 0.017)
+        for (let i = 0; i < n; i++) this.steer(dt / n, how)
+        return
+      }
+      const { x, z, short = 0, far = true, face = null, reverse = false, bold = false, slow = TOP, flow = null } = how
       const dx = x - this.x, dz = z - this.z
       const dist = Math.hypot(dx, dz)
       const want = face ?? Math.atan2(dz, dx)
@@ -167,29 +178,36 @@
       if (this.whip || (this.drift && far && !this.air && !this.grip && wide > 1.15 && this.speed > 4.6)) return this.whirl(dt, want)
 
       // Turning has weight too, and the faster it goes the wider it must swing.
-      const most = Math.min(8.5, GRIP / Math.max(0.1, Math.abs(this.speed)))
+      const most = Math.min(13, GRIP / Math.max(0.1, Math.abs(this.speed)))
       const still = dist < short * 0.3 && face === null
-      const spin = still ? 0 : clamp(Math.sign(off) * Math.min(wide * 9, Math.sqrt(2 * 60 * wide)), -most, most)
-      this.spinning += clamp(spin - this.spinning, -95 * dt, 95 * dt)
+      const spin = still ? 0 : clamp(Math.sign(off) * Math.min(wide * 14, Math.sqrt(2 * 110 * wide)), -most, most)
+      this.spinning += clamp(spin - this.spinning, -240 * dt, 240 * dt)
       this.heading = wrap(this.heading + this.spinning * dt)
 
       let goal = 0, hurry = 0.7
-      if (reverse) goal = -1.5
+      if (reverse) goal = -2.4
       else if (far) {
+        // How fast the point runs away along the line to it; behind a fast one it leaves room to brake.
+        const away = flow ? clamp((flow[0] * dx + flow[1] * dz) / Math.max(dist, 0.01), -8, TOP) : 0
+        const spare = away > 0 ? (0.8 * away * away) / (2 * BRAKE) : 0
+        const left = dist - short - spare
         // Room to stop in, less what it still covers while the brakes come on.
-        const left = Math.max(0, dist - short), room = Math.max(0, left - this.speed * 0.055)
-        const stroll = 1.25 + 0.6 * left + 0.13 * left * left // near things are walked to, far things chased
-        goal = Math.min(slow, TOP, Math.max(stroll, atLeast), Math.sqrt(2 * BRAKE * 0.55 * room), left * 5.5 + 0.12)
+        const room = Math.max(0, left - Math.max(0, this.speed - away) * 0.03)
+        const stroll = 1.6 + 1.5 * left + 0.45 * left * left // near things are walked to, far things chased
+        goal = left > 0 ? Math.min(stroll, Math.sqrt(2 * BRAKE * 0.5 * room), left * 8 + 0.12) : left * 4
+        goal = clamp(goal + away, 0, Math.min(slow, TOP))
         if (bold) goal = Math.max(5.5, Math.min(TOP, this.speed)) // no thought of stopping
-        hurry = atLeast ? 1.25 : 0.42 + 0.58 * smooth(1, 5, left)
+        hurry = 0.6 + 0.4 * smooth(0.2, 1.6, left + Math.abs(away) * 0.3)
         // Never faster than the curve to the target allows; if it lies behind, stop and turn first.
         if (wide > 0.12) goal = Math.min(goal, 0.75 * Math.sqrt((GRIP * dist) / (2 * Math.sin(Math.min(wide, Math.PI / 2)))))
         goal *= 1 - smooth(1.2, 2.2, wide) * 0.96
-        if (left < 0.02) goal = 0
+        if (left < 0.02 && away < 0.1) goal = 0
       }
-      if (this.air) goal = this.speed // nothing to push against
-      const push = clamp((goal - this.speed) * 14, -BRAKE, PUSH * hurry * (1 - 0.45 * smooth(6, TOP, this.speed)))
-      this.push += clamp(push - this.push, -JERK * hurry * dt, JERK * hurry * dt)
+      if (this.air) goal = this.air.far && far ? this.glide(dist - short, flow ? (flow[0] * dx + flow[1] * dz) / Math.max(dist, 0.01) : 0, wide) : this.speed
+      const flying = this.air?.far
+      const push = flying ? clamp((goal - this.speed) * 20, -95, 170) : clamp((goal - this.speed) * 20, -BRAKE, PUSH * hurry * (1 - 0.45 * smooth(9, TOP, this.speed)))
+      const jerk = JERK * (flying ? 4 : hurry) * dt
+      this.push += clamp(push - this.push, -jerk, jerk)
       const before = this.speed
       this.speed += this.push * dt
       if (!goal && Math.abs(this.speed) < 0.3 && before * this.speed <= 0.09) { this.speed *= Math.exp(-18 * dt); this.push *= Math.exp(-18 * dt) }
@@ -206,7 +224,7 @@
       t.t += dt
       const off = wrap(want - this.heading)
       if (!t.planted) {
-        this.push += clamp(-33 - this.push, -JERK * 1.6 * dt, JERK * dt)
+        this.push += clamp(-BRAKE * 1.3 - this.push, -JERK * dt, JERK * dt)
         this.speed = Math.max(0, this.speed + this.push * dt)
         this.spinning += clamp(Math.sign(off) * 1.5 - this.spinning, -60 * dt, 60 * dt)
         this.heading = wrap(this.heading + this.spinning * dt)
@@ -256,13 +274,34 @@
 
     /** Leave the ground. */
     leap(up, ahead = this.speed) {
-      this.air = { z: 0, v: up, up }
+      this.air = { z: 0, v: up, up, fall: 17, far: false }
       this.speed = ahead
       this.moving = true
     }
 
+    /** One long leap towards something `gap` away. */
+    bound(gap) {
+      const T = clamp(0.24 + 0.014 * gap, 0.28, 0.42), fall = 30
+      this.leap((fall * T) / 2, Math.max(this.speed, 5)) // the rest of the push comes while it uncoils, see steer
+      Object.assign(this.air, { fall, far: true })
+      this.push = 0
+      this.pitch.v -= 1.2
+    }
+    /** The speed that covers `gap` in `T` seconds of flight and what it takes to stop afterwards. */
+    landing(gap, T) {
+      const soft = BRAKE * 0.7
+      return soft * (Math.sqrt(T * T + (2 * Math.max(0, gap)) / soft) - T)
+    }
+    /** In flight it can still stretch or tuck to come down in a better place; if the pointer has doubled back, it drops. */
+    glide(gap, flee, wide) {
+      const a = this.air
+      if (wide > 1.3 || gap < 0) { a.fall = 60; return this.speed * 0.5 }
+      return clamp(flee * 0.8 + this.landing(gap, (a.v + Math.sqrt(a.v * a.v + 2 * a.fall * a.z)) / a.fall), 3, FLIGHT)
+    }
+
     step(dt) {
       this.clock += dt
+      this.landed += dt
       if (this.air) return this.fly(dt)
       const s = Math.abs(this.speed), way = Math.sign(this.speed) || 1
       const w = this.spinning
@@ -321,7 +360,7 @@
           const at = (((this.phase - late[n]) % 1) + 1) % 1
           const due = at >= duty && at < duty + (1 - duty) * 0.6
           const behind = ((p.x - hx) * Math.cos(this.heading) + (p.z - hz) * Math.sin(this.heading)) * way
-          if ((due && p.rest > down * 0.35) || behind < -0.25 || away > 0.36) this.lift(p, 0)
+          if ((due && p.rest > down * 0.35) || behind < -0.25 || away + s * dt > 0.4) this.lift(p, 0)
         } else if (away + Math.abs(wrap(p.yaw - this.heading)) * 0.12 > gap) { gap = away; worst = p }
       }
       if (worst && lifted < 1) this.lift(worst, 0) // tidy the stance, one paw at a time
@@ -336,7 +375,7 @@
         // Aim for where the body will be when half of the coming stand is over.
         const ahead = this.moving ? left + down * 0.5 : left
         const go = clamp(this.speed + this.push * Math.min(ahead, 0.12), -3, TOP)
-        const brace = this.moving ? clamp(-this.push / BRAKE, 0, 1) * smooth(0.8, 2.5, s) * (1 - smooth(3, 5.5, s)) * (LEG[n].hind ? 0.04 : 0.07) : 0
+        const brace = this.moving ? clamp(-this.push / BRAKE, 0, 1) * smooth(0.8, 2.5, s) * (1 - smooth(4, 8, s)) * (LEG[n].hind ? 0.04 : 0.07) : 0
         const veer = clamp(w * ahead, -1, 1), turned = this.heading + veer, mid = this.heading + veer / 2
         const eager = this.moving ? 0.05 * run * (LEG[n].hind ? 0.8 : 1) : 0
         const far = go * left + clamp(go * (ahead - left), -0.22, 0.22) + brace + eager
@@ -387,17 +426,19 @@
     /** In the air: forepaws reach, hind paws trail, then all come down. */
     fly(dt) {
       const a = this.air
-      a.v -= 17 * dt
+      a.v -= a.fall * dt
       a.z = Math.max(0, a.z + a.v * dt)
       const u = clamp(0.5 - a.v / (2 * a.up), 0, 1), far = smooth(1.5, 5, Math.abs(this.speed))
       for (const n of LEGS) {
         const p = this.paws[n], hind = LEG[n].hind
-        const reach = (hind ? -0.24 * (1 - u) + 0.1 * u : 0.24 - 0.08 * u) * far
+        const reach = (hind ? -0.24 * (1 - u) + 0.1 * u : 0.24 - 0.08 * u) * far * (a.far ? 1.35 : 1)
         const c = Math.cos(this.heading), s = Math.sin(this.heading)
         const [tx, tz] = this.under(n, this.x + c * reach, this.z + s * reach, this.heading, 1 - 0.2 * far)
         const k = 1 - Math.exp(-30 * dt)
-        p.x += (tx - p.x) * k + this.speed * c * dt * (1 - k)
-        p.z += (tz - p.z) * k + this.speed * s * dt * (1 - k)
+        p.x += this.speed * c * dt // carried along, and only then reaching
+        p.z += this.speed * s * dt
+        p.x += (tx - p.x) * k
+        p.z += (tz - p.z) * k
         p.h += (a.z + 0.05 * Math.sin(Math.PI * u) - p.h) * k
         p.yaw = wrap(p.yaw + wrap(this.heading - p.yaw) * k)
         p.tip += ((hind ? 0.7 : -0.25) * (1 - u) * far - p.tip) * k
@@ -405,7 +446,10 @@
       }
       if (a.z <= 0 && a.v < 0) {
         this.air = null
-        this.height.v -= 1.5
+        this.landed = 0
+        this.push = clamp(this.push, -BRAKE, PUSH)
+        if (a.far) this.onLand?.()
+        this.height.v -= a.far ? 2.1 : 1.5
         this.pitch.v += 1.4 * far
         for (const n of LEGS) { Object.assign(this.paws[n], { h: 0, rest: 0, tip: 0 }); this.onStep?.(this.paws[n].x, this.paws[n].z, n, this.heading) }
         this.phase = 0.05
@@ -427,8 +471,8 @@
 
     /** Let weight act on the soft parts. */
     soften(dt, s, w) {
-      const side = this.speed * w // sideways pull in a turn, positive to the cat's right
-      const { trot, run, push } = this
+      const side = this.speed * w * HEFT // sideways pull in a turn, positive to the cat's right
+      const { trot, run } = this, push = clamp(this.push, -BRAKE, BRAKE) * HEFT
       // At speed it runs with its weight forward, even while easing off; only at the very end does it sit back.
       const keen = smooth(3, 6.5, s), pull = push < 0 ? push * (1 - 0.88 * keen) : push
       this.ahead.to(clamp(pull * 0.0048, -0.12, 0.07) + 0.035 * keen, dt)
@@ -440,9 +484,10 @@
       this.bend.to(clamp(w * 0.055, -0.34, 0.34), dt)
       this.nod.to(clamp(-pull * 0.007, -0.16, 0.2), dt)
       for (const k in this.want) this.mood[k].to(this.want[k], dt)
-      this.long.to(smooth(5.5, 9.5, s), dt)
-      this.ears.to(-0.035 * s - push * 0.012, dt)
-      let yaw = clamp(w * 0.075, -0.42, 0.42), lift = clamp(-pull * 0.011 - 0.018 * s, -0.36, 0.3)
+      this.long.to(this.air?.far ? 1.7 : smooth(5.5, 9.5, s) + 0.45 * smooth(10, 18, s), dt)
+      this.arc.to(this.air?.far ? clamp(this.air.v / this.air.up, -1, 1) : 0, dt)
+      this.ears.to(clamp(-0.035 * s - push * 0.012, -0.42, 0.3), dt)
+      let yaw = clamp(w * 0.075, -0.42, 0.42), lift = clamp(-pull * 0.011 - 0.018 * Math.min(s, 14), -0.36, 0.3)
       const sway = Math.sin(this.phase * TAU) * 0.055 * smooth(0.2, 1, s) * (1 - 0.6 * run)
       this.tail.forEach((t, i) => {
         yaw = t.yaw.to(yaw + sway * (i ? 0.25 : 1), dt)
@@ -459,16 +504,17 @@
       this.stir = lerp(this.stir ?? 0, busy, 1 - Math.exp(-14 * dt))
       const m = Object.fromEntries(Object.entries(this.mood).map(([n, v]) => [n, v.x]))
       const k = this.stir * (1 - run), g = this.stir * run
-      const gallop = g * Math.sin(a + 0.5)
+      const gallop = g * (1 + 0.45 * smooth(10, 18, s)) * Math.sin(a + 0.5)
       const bob = k * (0.011 * Math.cos(a * 2 + 0.6) * (1 - trot) + 0.022 * Math.sin(a * 2 - 0.4) * trot) + g * 0.05 * (0.5 + 0.5 * Math.sin(a * 2 - 1.9))
       // Each hip and shoulder reaches forward with its own paw.
       const fore = lerp(0.25, 0.5, trot) * TAU
       const hips = -k * 0.06 * Math.cos(a), shoulders = -k * 0.07 * Math.cos(a - fore), roll = k * 0.04 * Math.cos(a - 5.2)
       const shake = m.tense * Math.sin(t * 78)
       const rump = m.wag * Math.sin(t * 21)
+      const wring = m.shake * Math.sin(t * 34), after = m.shake * Math.sin(t * 34 - 1.5) // shaking its fur straight, head first
       const reel = m.sway * Math.sin(t * 4.3)
       const chew = m.chew * Math.sin(t * 24)
-      const pitch = this.pitch.x + 0.13 * m.crouch + 0.24 * m.lean - 0.72 * m.rear + 0.07 * m.sway * Math.sin(t * 3.1)
+      const pitch = this.pitch.x - 0.3 * this.arc.x + 0.13 * m.crouch + 0.24 * m.lean - 0.72 * m.rear + 0.07 * m.sway * Math.sin(t * 3.1)
       const lean = this.roll.x + 0.2 * reel
       const ahead = this.ahead.x + 0.13 * m.lean - 0.05 * m.crouch - 0.1 * m.rear
       const high = this.height.x + bob - 0.155 * m.crouch - 0.07 * m.lean + 0.075 * m.arch + 0.05 * m.rear + 0.005 * shake + (this.air?.z || 0)
@@ -476,14 +522,14 @@
 
       // [nod, roll, yaw, slide back]
       const extra = {
-        [RIG.hips]: [0.15 * gallop - 0.26 * m.arch, roll + 0.12 * rump, hips + 0.24 * rump, 0.05 * long],
-        [RIG.chest]: [-0.22 * gallop + 0.05 * run + 0.1 * m.crouch + 0.58 * m.arch - 0.08 * m.chin, -roll * 1.4 - 0.1 * rump, shoulders - hips - 0.2 * rump - this.bend.x - this.look.x * 0.16, -0.12 * long],
+        [RIG.hips]: [0.15 * gallop - 0.26 * m.arch, roll + 0.12 * rump + 0.2 * after, hips + 0.24 * rump, 0.05 * long],
+        [RIG.chest]: [-0.22 * gallop + 0.05 * run + 0.1 * m.crouch + 0.58 * m.arch - 0.08 * m.chin, -roll * 1.4 - 0.1 * rump - 0.12 * after, shoulders - hips - 0.2 * rump - this.bend.x - this.look.x * 0.16, -0.12 * long],
         // The head keeps level while the body moves under it.
-        [RIG.head]: [-pitch * 0.75 + this.nod.x + 0.09 * gallop - bob * 0.9 + 0.05 * run - 0.16 * m.crouch - 0.3 * m.arch - 0.2 * m.chin + 0.34 * m.chew + 0.13 * chew, -lean * 0.7 + roll * 0.4 + 0.25 * m.sway * Math.sin(t * 4.3 - 1.1), -shoulders - 0.04 * rump + 0.1 * m.chew * Math.sin(t * 9) + 0.02 * shake, 0],
+        [RIG.head]: [-pitch * 0.75 + this.nod.x + 0.09 * gallop - bob * 0.9 + 0.05 * run - 0.16 * m.crouch - 0.3 * m.arch - 0.2 * m.chin + 0.34 * m.chew + 0.13 * chew, -lean * 0.7 + roll * 0.4 + 0.25 * m.sway * Math.sin(t * 4.3 - 1.1) + 0.3 * wring, -shoulders - 0.04 * rump + 0.1 * m.chew * Math.sin(t * 9) + 0.02 * shake, 0],
         [RIG.jaw]: [1.15 * (m.jaw + 0.5 * m.chew + 0.5 * chew), 0, 0, 0],
         [RIG.muzzle]: [-0.3 * m.jaw, 0, 0, 0],
-        [RIG.ears[0]]: [this.ears.x - 0.25 * m.plane, 0.85 * m.plane, 0, 0],
-        [RIG.ears[1]]: [this.ears.x - 0.25 * m.plane, -0.85 * m.plane, 0, 0],
+        [RIG.ears[0]]: [this.ears.x - 0.25 * m.plane, 0.85 * m.plane + 0.4 * after, 0, 0],
+        [RIG.ears[1]]: [this.ears.x - 0.25 * m.plane, -0.85 * m.plane + 0.4 * after, 0, 0],
       }
       RIG.tail.forEach((b, i) => {
         extra[b] = [this.tail[i].lift.x + (i ? 0 : -0.32 * run) + m.tailUp * (i ? -0.12 : 0.55), 0,
@@ -584,7 +630,7 @@
 
     get gait() {
       const s = Math.abs(this.speed)
-      return !this.moving ? 'stand' : s < 2.3 ? 'walk' : s < 6 ? 'trot' : 'run'
+      return this.air?.far ? 'leap' : !this.moving ? 'stand' : s < 2.3 ? 'walk' : s < 6 ? 'trot' : 'run'
     }
   }
   const INV = new Float32Array(12)
