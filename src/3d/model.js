@@ -1,0 +1,402 @@
+  // ------------------------------------------------------------------ model
+  // Skins the cat on the CPU's say-so and draws it flat: one pass for colour, depth and
+  // normals, one that finds contour lines, one that inks and cuts out the result.
+
+  const ELEVATION = (35 * Math.PI) / 180
+  const SIN = Math.sin(ELEVATION), COS = Math.cos(ELEVATION)
+  const TAU = Math.PI * 2
+  // What the canvas shows, in floor units, and where the cat's floor point sits in it.
+  const VIEW = { w: 3.1, h: 2.85, x: 1.55, y: 2.1 }
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+  const wrap = (a) => a - TAU * Math.round(a / TAU)
+
+  const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+  const shorts = (s) => new Int16Array(bytes(s).buffer)
+  const floats = (s, k = 8192) => Float32Array.from(shorts(s), (v) => v / k)
+
+  const BONES = DATA.parents.length
+  const LENGTH = BONES * 12
+  const BIND = floats(DATA.bind), HOME = floats(DATA.home), CLOSED = floats(DATA.closed), STREAM = floats(DATA.stream)
+  const CLIPS = DATA.clips
+  const ON_HEAD = DATA.parents.map((p, i) => { while (i >= 0 && i !== DATA.head) i = DATA.parents[i]; return i === DATA.head })
+
+  /** out = a * b for 3x4 matrices stored by rows. */
+  function mul(out, o, a, i, b, j) {
+    for (let r = 0; r < 12; r += 4) {
+      const [x, y, z, w] = [a[i + r], a[i + r + 1], a[i + r + 2], a[i + r + 3]]
+      for (let c = 0; c < 4; c++) out[o + r + c] = x * b[j + c] + y * b[j + 4 + c] + z * b[j + 8 + c] + (c === 3 ? w : 0)
+    }
+  }
+
+  /** Fill `out` with a clip's pose at u in 0..1; returns how far the clip has spun the cat, in radians. */
+  function sample(out, name, u) {
+    const c = CLIPS[name]
+    const cyclic = c.loop || !c.seconds
+    const at = cyclic ? (u - Math.floor(u)) * c.count : clamp(u, 0, 1) * (c.count - 1)
+    const i = Math.min(Math.floor(at), c.count - 1), j = cyclic ? (i + 1) % c.count : Math.min(i + 1, c.count - 1)
+    const f = at - i
+    out.set(HOME)
+    for (const [bone, start, moves] of c.tracks) {
+      const a = (start + i * moves) * 12, b = (start + j * moves) * 12, o = bone * 12
+      for (let k = 0; k < 12; k++) out[o + k] = STREAM[a + k] + (STREAM[b + k] - STREAM[a + k]) * f
+    }
+    return c.turn ? ((c.turn[i] + (c.turn[j] - c.turn[i]) * f) * Math.PI) / 180 : 0
+  }
+
+  function shutEyes(out, k) {
+    DATA.lids.forEach((bone, n) => {
+      for (let i = 0; i < 12; i++) out[bone * 12 + i] += (CLOSED[n * 12 + i] - out[bone * 12 + i]) * k
+    })
+  }
+
+  /** How closed the eyes are, 0 to 1, read off the lids themselves. */
+  function shutness(pose) {
+    let near = 0, far = 0
+    DATA.lids.forEach((bone, n) => {
+      for (const i of [3, 7, 11]) {
+        const span = CLOSED[n * 12 + i] - HOME[bone * 12 + i]
+        near += (pose[bone * 12 + i] - HOME[bone * 12 + i]) * span
+        far += span * span
+      }
+    })
+    return clamp(near / far, 0, 1)
+  }
+
+  const VERTEX = `#version 300 es
+  precision highp float;
+  layout(location=0) in vec3 pos; layout(location=1) in vec3 nor; layout(location=2) in vec2 tex;
+  layout(location=3) in vec4 bone; layout(location=4) in vec4 weight; layout(location=5) in float lid; layout(location=6) in vec3 paint;
+  uniform vec4 B[${BONES * 3}]; uniform vec2 turn; uniform vec4 view; uniform float pivot, puff;
+  out vec2 uv; out vec3 n; out float d; out float eye; out vec3 vcol;
+  const float S = ${SIN.toFixed(6)}, C = ${COS.toFixed(6)};
+  vec3 seen(vec3 p) { // x right, y down the screen, z towards the camera
+    vec2 f = vec2(-p.y, -p.x);
+    vec2 g = vec2(f.x * turn.x - f.y * turn.y, f.x * turn.y + f.y * turn.x);
+    return vec3(g.x, g.y * S - p.z * C, g.y * C + p.z * S);
+  }
+  void main() {
+    // Hair on end: every bit of skin juts out by its own amount.
+    float hair = fract(sin(dot(floor(pos * 41.0), vec3(12.9, 78.2, 37.7))) * 43758.5);
+    float face = smoothstep(0.62, 0.72, pos.z) * smoothstep(-0.26, -0.40, pos.y); // not the face
+    vec4 p = vec4(pos + nor * puff * (1.0 - face) * (0.012 + 0.05 * hair * hair), 1.0), q = vec4(nor, 0.0); vec3 a = vec3(0.0), m = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      int b = int(bone[i] + 0.5) * 3; float w = weight[i];
+      a += w * vec3(dot(B[b], p), dot(B[b + 1], p), dot(B[b + 2], p));
+      m += w * vec3(dot(B[b], q), dot(B[b + 1], q), dot(B[b + 2], q));
+    }
+    a.y -= pivot;
+    vec3 s = seen(a);
+    n = seen(m); uv = tex; d = s.z; eye = lid; vcol = paint;
+    gl_Position = vec4((s.x + view.x) / view.z * 2.0 - 1.0, 1.0 - (s.y + view.y) / view.w * 2.0, -s.z * 0.25, 1.0);
+  }`
+  const SURFACE = `#version 300 es
+  precision highp float;
+  in vec2 uv; in vec3 n; in float d; in float eye; in vec3 vcol; uniform sampler2D skin;
+  uniform vec3 iris, tint; // pupil size, swirl, swirl angle; colour
+  uniform float usePaint; // 1: colour comes from the vertices, and the lid shells carry the shut eye
+  layout(location=0) out vec4 colour; layout(location=1) out vec4 shape;
+  void main() {
+    vec3 c = usePaint > 0.5 ? vcol : texture(skin, uv).rgb;
+    vec2 e = uv * 1024.0 - vec2(335.5, 384.5); // the iris has its own spot on the texture
+    float r = length(e);
+    float alpha = eye > 0.25 ? 0.7 : 1.0;
+    if (usePaint > 0.5) {
+      alpha = 1.0;
+      if (eye > 0.5) { // the lid shell: a curved dark stroke on the fur
+        float arcY = 6.0 - 0.016 * e.x * e.x;
+        float arc = abs(e.x) < 20.0 ? smoothstep(4.8, 2.9, abs(e.y - arcY)) : 0.0;
+        c = mix(c, vec3(0.085, 0.085, 0.10), arc);
+      } else if (r < 36.0) {
+        c = r < iris.x ? vec3(0.05, 0.045, 0.07) : tint;
+        if (length(e - vec2(6.0, -14.0)) < 9.0 || length(e - vec2(-8.0, 12.0)) < 3.5) c = vec3(1.0);
+        float coil = fract(atan(e.y, e.x) / 6.2832 + r / 15.0 - iris.z);
+        vec3 dizzy = coil < 0.42 ? vec3(0.05, 0.045, 0.07) : vec3(1.0);
+        c = mix(c, dizzy, step(r / 36.0, iris.y));
+      }
+    } else if (r < 36.0) {
+      c = r < iris.x ? vec3(0.05, 0.045, 0.07) : tint;
+      if (length(e - vec2(6.0, -14.0)) < 9.0 || length(e - vec2(-8.0, 12.0)) < 3.5) c = vec3(1.0);
+      float coil = fract(atan(e.y, e.x) / 6.2832 + r / 15.0 - iris.z);
+      vec3 dizzy = coil < 0.42 ? vec3(0.05, 0.045, 0.07) : vec3(1.0);
+      c = mix(c, dizzy, step(r / 36.0, iris.y));
+    }
+    colour = vec4(c, alpha);
+    float v = clamp((d + 2.0) / 4.0, 0.0, 1.0) * 255.0;
+    vec3 m = normalize(n);
+    shape = vec4(floor(v) / 255.0, fract(v), m.x * 0.5 + 0.5, m.y * 0.5 + 0.5);
+  }`
+  const SCREEN = `#version 300 es
+  void main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }`
+  const LINES = `#version 300 es
+  precision highp float;
+  uniform sampler2D colour, shape; uniform float px, calm; out vec4 mark;
+  ivec2 size;
+  vec4 at(ivec2 p) { return any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, size)) ? vec4(0.0) : texelFetch(shape, p, 0); }
+  float solid(ivec2 p) { return any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, size)) ? 0.0 : step(0.5, texelFetch(colour, p, 0).a); }
+  float far(vec4 s) { return (s.r * 255.0 + s.g) / 255.0 * 4.0; }
+  void main() {
+    size = textureSize(colour, 0);
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    float here = texelFetch(colour, p, 0).a;
+    mark = vec4(0.0);
+    if (here < 0.5) return;
+    float d = far(at(p));
+    bool line = false, lash = false;
+    int two = max(1, int(2.0 * px + 0.5)), one = max(1, int(px + 0.5));
+    for (int i = 0; i < 4; i++) {
+      ivec2 o = i == 0 ? ivec2(1, 0) : i == 1 ? ivec2(0, 1) : i == 2 ? ivec2(1, 1) : ivec2(1, -1);
+      if (solid(p + o * two) * solid(p - o * two) < 0.5) continue;
+      vec2 bend = at(p + o * one).ba - at(p - o * one).ba;
+      float turn = length(bend) * 2.0;
+      line = line || abs(far(at(p + o * two)) + far(at(p - o * two)) - 2.0 * d) > 0.05 || turn > calm;
+      lash = lash || (here < 0.85 && turn > 0.34);
+    }
+    mark = vec4(line ? 1.0 : 0.0, lash ? 1.0 : 0.0, 1.0, 1.0);
+  }`
+  const FINISH = `#version 300 es
+  precision highp float;
+  uniform sampler2D colour, marks; uniform int ss; uniform float px, shut; uniform vec3 line, ink, lash, paper; uniform vec2 rim;
+  out vec4 result;
+  ivec2 size;
+  vec4 mk(ivec2 p) { return any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, size)) ? vec4(0.0) : texelFetch(marks, p, 0); }
+  bool near(ivec2 p, float r, int n) {
+    for (int i = 0; i < n; i++) {
+      float a = 6.2832 * float(i) / float(n);
+      if (mk(p + ivec2(round(vec2(cos(a), sin(a)) * r))).b > 0.5) return true;
+    }
+    return false;
+  }
+  void main() {
+    size = textureSize(marks, 0);
+    ivec2 base = ivec2(gl_FragCoord.xy) * ss;
+    int g = max(1, int(px + 0.5));
+    vec4 sum = vec4(0.0);
+    for (int y = 0; y < ss; y++) for (int x = 0; x < ss; x++) {
+      ivec2 p = base + ivec2(x, y);
+      vec4 m = mk(p);
+      if (m.b > 0.5) {
+        vec3 c = texelFetch(colour, p, 0).rgb;
+        vec4 e = max(max(mk(p + ivec2(g, 0)), mk(p - ivec2(g, 0))), max(mk(p + ivec2(0, g)), mk(p - ivec2(0, g))));
+        e = max(e, m);
+        if (e.r > 0.5 && distance(c, line) > 0.03) c = line;
+        if (e.g > 0.5) c = mix(c, lash, smoothstep(0.55, 0.9, shut));
+        sum += vec4(c, 1.0);
+      } else if (near(p, rim.x, 12) || near(p, rim.x * 0.5, 6)) sum += vec4(ink, 1.0);
+      else if (near(p, rim.y, 28) || near(p, rim.y * 0.6, 14)) sum += vec4(paper, 1.0);
+    }
+    result = sum / float(ss * ss);
+  }`
+
+  const PAINT = !!DATA.paint
+  let skinImage = null
+  const skinReady = PAINT ? Promise.resolve() : new Promise((ok) => { skinImage = new Image(); skinImage.onload = ok; skinImage.src = SKIN })
+
+  // Fur, the markings (muzzle, chest, paws, tail tip), lines, closed eyes, outline and iris.
+  const COATS = {
+    mochi: { fur: [0.985, 0.98, 0.965], marks: [0.985, 0.98, 0.965], line: [0.10, 0.10, 0.12], lash: [0.10, 0.10, 0.12], ink: [0.10, 0.10, 0.12], iris: [0.995, 0.99, 0.98] },
+    black: { fur: DATA.ink, marks: DATA.ink, line: [0.42, 0.4, 0.53], lash: [0.74, 0.72, 0.82], ink: DATA.ink, iris: [0.42, 0.86, 0.62] },
+    white: { fur: [0.985, 0.978, 0.955], marks: [0.985, 0.978, 0.955], line: [0.66, 0.64, 0.72], lash: [0.3, 0.28, 0.37], ink: [0.2, 0.18, 0.26], iris: [0.3, 0.62, 0.92], whites: [0.79, 0.87, 0.94] },
+    tuxedo: { fur: DATA.ink, marks: [0.985, 0.975, 0.945], line: DATA.line, lash: DATA.lash, ink: DATA.ink, iris: [0.42, 0.86, 0.62] },
+  }
+
+  /** The texture in another coat: flat colours are swapped one for one. */
+  function dye(coat) {
+    const c = document.createElement('canvas')
+    const w = (c.width = skinImage.naturalWidth), h = (c.height = skinImage.naturalHeight)
+    const g = c.getContext('2d')
+    g.drawImage(skinImage, 0, 0)
+    const img = g.getImageData(0, 0, w, h), d = img.data
+    const bytesOf = (v) => v.map((x) => Math.round(x * 255))
+    const is = (i, v) => Math.abs(d[i] - v[0]) + Math.abs(d[i + 1] - v[1]) + Math.abs(d[i + 2] - v[2]) < 12
+    const [fur, marks, line] = [DATA.ink, [0.985, 0.975, 0.945], DATA.line].map(bytesOf)
+    const toWhites = coat.whites && bytesOf(coat.whites) // white fur needs eyes that stand out from it
+    const [toFur, toMarks, toLine] = [coat.fur, coat.marks, coat.line].map(bytesOf)
+    for (let y = 0, i = 0; y < h; y++) {
+      for (let x = 0; x < w; x++, i += 4) {
+        const u = (x / w) * 1024, v = (y / h) * 1024
+        const keep = (u < 290 && v > 125 && v < 435) || (u > 335 && u < 510 && v > 555 && v < 685) // whites of the eyes, teeth
+        const eye = toWhites && u < 290 && v > 125 && v < 435 && d[i + 2] > 200
+        const to = eye ? toWhites : is(i, fur) ? toFur : is(i, line) ? toLine : !keep && is(i, marks) ? toMarks : null
+        if (to) { d[i] = to[0]; d[i + 1] = to[1]; d[i + 2] = to[2] }
+      }
+    }
+    g.putImageData(img, 0, 0)
+    return c
+  }
+
+  /** A canvas that can draw the cat. `unit` is the length of one floor unit in CSS pixels. */
+  function createView(unit, ratio = Math.min(2, window.devicePixelRatio || 1), coatName = DATA.defaultCoat || 'black') {
+    let coat = COATS[coatName] || COATS[DATA.defaultCoat] || COATS.black
+    const canvas = document.createElement('canvas')
+    const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true })
+    if (!gl) return null
+    const w = (canvas.width = Math.round(VIEW.w * unit * ratio)), h = (canvas.height = Math.round(VIEW.h * unit * ratio))
+    canvas.style.width = `${VIEW.w * unit}px`
+    canvas.style.height = `${VIEW.h * unit}px`
+    const ss = w > 460 ? 2 : 3
+    const [W, H] = [w * ss, h * ss]
+
+    const program = (vs, fs) => {
+      const p = gl.createProgram()
+      for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+        const s = gl.createShader(type)
+        gl.shaderSource(s, src)
+        gl.compileShader(s)
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s))
+        gl.attachShader(p, s)
+      }
+      gl.linkProgram(p)
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p))
+      const at = {}
+      return { use: () => gl.useProgram(p), at: (n) => (at[n] ??= gl.getUniformLocation(p, n)) }
+    }
+    const surface = program(VERTEX, SURFACE), lines = program(SCREEN, LINES), finish = program(SCREEN, FINISH)
+
+    const mesh = gl.createVertexArray()
+    gl.bindVertexArray(mesh)
+    const attribute = (slot, data, size, type, normal) => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
+      gl.enableVertexAttribArray(slot)
+      gl.vertexAttribPointer(slot, size, type, normal, 0, 0)
+    }
+    const bone = bytes(DATA.bone), weight = bytes(DATA.weight), lids = new Set(DATA.lids)
+    attribute(0, floats(DATA.pos), 3, gl.FLOAT, false)
+    attribute(1, shorts(DATA.nor), 3, gl.SHORT, true)
+    attribute(2, shorts(DATA.tex), 2, gl.SHORT, true)
+    attribute(3, bone, 4, gl.UNSIGNED_BYTE, false)
+    attribute(4, weight, 4, gl.UNSIGNED_BYTE, true)
+    attribute(5, Float32Array.from({ length: DATA.count }, (_, v) => {
+      let s = 0
+      for (let i = v * 4; i < v * 4 + 4; i++) if (lids.has(bone[i])) s += weight[i] / 255
+      return s
+    }), 1, gl.FLOAT, false)
+    attribute(6, PAINT ? floats(DATA.paint, 4096) : new Float32Array(DATA.count * 3), 3, gl.FLOAT, false)
+    const tris = new Uint16Array(bytes(DATA.tris).buffer)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer())
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tris, gl.STATIC_DRAW)
+    const empty = gl.createVertexArray()
+
+    const texture = (filter) => {
+      const t = gl.createTexture()
+      gl.bindTexture(gl.TEXTURE_2D, t)
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
+      return t
+    }
+    const target = (n, depth) => {
+      const f = gl.createFramebuffer()
+      const list = Array.from({ length: n }, () => {
+        const t = texture(gl.NEAREST)
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H)
+        return t
+      })
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f)
+      list.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0))
+      gl.drawBuffers(list.map((_, i) => gl.COLOR_ATTACHMENT0 + i))
+      if (depth) {
+        const r = gl.createRenderbuffer()
+        gl.bindRenderbuffer(gl.RENDERBUFFER, r)
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H)
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r)
+      }
+      return { f, list }
+    }
+    const shot = target(2, true), marked = target(1, false)
+    const skin = texture(gl.LINEAR)
+    let ready = false
+    const upload = () => {
+      gl.bindTexture(gl.TEXTURE_2D, skin)
+      if (PAINT) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]))
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, dye(coat))
+      ready = true
+    }
+    const bind = (p, name, unitNo, t) => {
+      gl.activeTexture(gl.TEXTURE0 + unitNo)
+      gl.bindTexture(gl.TEXTURE_2D, t)
+      gl.uniform1i(p.at(name), unitNo)
+    }
+
+    const world = new Float32Array(LENGTH), skinning = new Float32Array(LENGTH), look = new Float32Array(12), tmp = new Float32Array(12)
+    const detail = (unit * ratio * ss) / 372 // line sizes were tuned at 372 pixels to the unit
+
+    /**
+     * Draw a pose. `face` turns the head and the eyes on top of it; `mood` holds shut, pupil, swirl, coil and puff.
+     * Returns the top of the head and the mouth, in floor units from the cat's floor point.
+     */
+    function draw(pose, heading, face = {}, mood = {}) {
+      if (!ready) {
+        if (!PAINT && (!skinImage.complete || !skinImage.naturalWidth)) return null
+        upload()
+      }
+      const [ch, sh] = [Math.cos(heading), Math.sin(heading)]
+      for (let b = 0; b < BONES; b++) {
+        const p = DATA.parents[b]
+        if (p < 0) world.set(pose.subarray(b * 12, b * 12 + 12), b * 12)
+        else mul(world, b * 12, world, p * 12, pose, b * 12)
+      }
+      // In profile the face turns a little to the viewer.
+      const o = DATA.head * 12
+      const [hx, hy, hz] = [world[o + 3], world[o + 7], world[o + 11]]
+      const yaw = -(face.yaw || 0), nod = face.nod || 0
+      const [cy, sy, cn, sn] = [Math.cos(yaw), Math.sin(yaw), Math.cos(nod), Math.sin(nod)]
+      look.set([cy, -sy, 0, 0, cn * sy, cn * cy, -sn, 0, sn * sy, sn * cy, cn, 0])
+      for (let r = 0; r < 3; r++) look[r * 4 + 3] = [hx, hy, hz][r] - (look[r * 4] * hx + look[r * 4 + 1] * hy + look[r * 4 + 2] * hz)
+      for (let b = 0; b < BONES; b++) {
+        if (ON_HEAD[b]) { tmp.set(world.subarray(b * 12, b * 12 + 12)); mul(world, b * 12, look, 0, tmp, 0) }
+        if (b === DATA.rig.eyes[0] || b === DATA.rig.eyes[1]) spinAt(world, b * 12, face.eyeNod || 0, 0, -(face.eyeYaw || 0))
+        mul(skinning, b * 12, world, b * 12, BIND, b * 12)
+      }
+
+      gl.viewport(0, 0, W, H)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, shot.f)
+      gl.enable(gl.DEPTH_TEST)
+      gl.clearColor(0, 0, 0, 0)
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+      surface.use()
+      gl.bindVertexArray(mesh)
+      gl.uniform4fv(surface.at('B'), skinning)
+      gl.uniform2f(surface.at('turn'), ch, sh)
+      gl.uniform4f(surface.at('view'), VIEW.x, VIEW.y, VIEW.w, VIEW.h)
+      gl.uniform1f(surface.at('pivot'), DATA.pivot)
+      gl.uniform1f(surface.at('puff'), mood.puff || 0)
+      gl.uniform3fv(surface.at('tint'), coat.iris)
+      gl.uniform1f(surface.at('usePaint'), PAINT ? 1 : 0)
+      gl.uniform3f(surface.at('iris'), mood.pupil || 23, mood.swirl || 0, mood.coil || 0)
+      bind(surface, 'skin', 0, skin)
+      gl.drawElements(gl.TRIANGLES, tris.length, gl.UNSIGNED_SHORT, 0)
+
+      gl.disable(gl.DEPTH_TEST)
+      gl.bindVertexArray(empty)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, marked.f)
+      lines.use()
+      bind(lines, 'colour', 0, shot.list[0])
+      bind(lines, 'shape', 1, shot.list[1])
+      gl.uniform1f(lines.at('px'), detail)
+      gl.uniform1f(lines.at('calm'), 0.95 + (mood.puff || 0) * 4)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+
+      gl.viewport(0, 0, w, h)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      finish.use()
+      bind(finish, 'colour', 0, shot.list[0])
+      bind(finish, 'marks', 1, marked.list[0])
+      gl.uniform1i(finish.at('ss'), ss)
+      gl.uniform1f(finish.at('px'), detail)
+      gl.uniform1f(finish.at('shut'), mood.shut || 0)
+      gl.uniform2f(finish.at('rim'), 4.6 * detail, 17 * detail)
+      gl.uniform3fv(finish.at('line'), coat.line)
+      gl.uniform3fv(finish.at('ink'), coat.ink)
+      gl.uniform3fv(finish.at('lash'), coat.lash)
+      gl.uniform3f(finish.at('paper'), 1, 0.99, 0.965)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+
+      const place = (p) => {
+        const [mx, my, mz] = [0, 4, 8].map((r) => world[o + r] * p[0] + world[o + r + 1] * p[1] + world[o + r + 2] * p[2] + world[o + r + 3])
+        const f = DATA.pivot - my, r = -mx
+        return { x: f * ch - r * sh, y: (f * sh + r * ch) * SIN - mz * COS }
+      }
+      return { ...place(DATA.top || [0, 0.83, 0]), mouth: place(MOUTH) }
+    }
+    const wear = (name) => { if (COATS[name] && COATS[name] !== coat) { coat = COATS[name]; if (!PAINT) ready = false } }
+    return { canvas, draw, wear, unit, dispose: () => gl.getExtension('WEBGL_lose_context')?.loseContext() }
+  }

@@ -1,0 +1,14 @@
+{
+  "name": "cursor-cat",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:2d": "node src/build.mjs",
+    "bake": "bash bake.sh",
+    "pack": "node src/3d/pack.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1"
+  }
+}

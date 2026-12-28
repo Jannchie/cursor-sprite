@@ -1,0 +1,607 @@
+  // ------------------------------------------------------------------- gait
+  // Walking, worked out live. The body is a weight that can only speed up, brake and turn
+  // so fast. Each paw picks a spot on the floor and stays there until it is lifted again.
+  // Everything soft - spine, head, tail, ears - trails behind on springs.
+  // Lengths are floor units, angles radians, times seconds.
+
+  const { rig: RIG } = DATA
+  const TOP = 10.5 // top speed
+  const PUSH = 17, BRAKE = 23, GRIP = 27 // hardest speeding up, braking and cornering
+  const JERK = 210 // how fast the push itself can change
+  const LEGS = ['HL', 'HR', 'FL', 'FR']
+
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
+  const lerp = (a, b, t) => a + (b - a) * t
+
+  /** A damped spring; `wobble` below 1 lets it swing past and settle. */
+  class Spring {
+    constructor(pace, wobble) { this.pace = pace; this.wobble = wobble; this.x = 0; this.v = 0 }
+    to(goal, dt) {
+      const n = Math.ceil(dt / 0.008), h = dt / n
+      for (let i = 0; i < n; i++) {
+        this.v += ((goal - this.x) * this.pace * this.pace - 2 * this.wobble * this.pace * this.v) * h
+        this.x += this.v * h
+      }
+      return this.x
+    }
+  }
+
+  const HOME_WORLD = new Float32Array(LENGTH)
+  for (let b = 0; b < BONES; b++) {
+    const p = DATA.parents[b]
+    if (p < 0) HOME_WORLD.set(HOME.subarray(b * 12, b * 12 + 12), b * 12)
+    else mul(HOME_WORLD, b * 12, HOME_WORLD, p * 12, HOME, b * 12)
+  }
+  const spot = (m, b) => [m[b * 12 + 3], m[b * 12 + 7], m[b * 12 + 11]]
+  const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const LEG = Object.fromEntries(LEGS.map((n) => {
+    const [up, low, foot] = RIG.legs[n]
+    const ankle = spot(HOME_WORLD, foot)
+    return [n, {
+      up, low, foot, hind: n[0] === 'H',
+      a: apart(spot(HOME_WORLD, up), spot(HOME_WORLD, low)), b: apart(spot(HOME_WORLD, low), ankle),
+      ahead: DATA.pivot - ankle[1], aside: -ankle[0], floor: ankle[2], // where the paw rests, seen from the cat
+    }]
+  }))
+
+  /** Rotate the 3x4 matrix at `o` about its own origin: roll about Y, then nod about X, then yaw about Z. */
+  function spinAt(m, o, nod, roll, yaw) {
+    const turn = (i, j, a) => {
+      if (!a) return
+      const c = Math.cos(a), s = Math.sin(a)
+      for (let k = 0; k < 3; k++) {
+        const p = m[o + i * 4 + k], q = m[o + j * 4 + k]
+        m[o + i * 4 + k] = c * p - s * q
+        m[o + j * 4 + k] = s * p + c * q
+      }
+    }
+    turn(2, 0, roll)
+    turn(1, 2, nod)
+    turn(0, 1, yaw)
+  }
+
+  /** Turn `v` the way that takes direction `from` to `to` without any twist. */
+  function tilt(from, to, v) {
+    const x = from[1] * to[2] - from[2] * to[1], y = from[2] * to[0] - from[0] * to[2], z = from[0] * to[1] - from[1] * to[0]
+    const c = from[0] * to[0] + from[1] * to[1] + from[2] * to[2], k = (x * v[0] + y * v[1] + z * v[2]) / (1 + Math.max(c, -0.995))
+    return [c * v[0] + y * v[2] - z * v[1] + x * k, c * v[1] + z * v[0] - x * v[2] + y * k, c * v[2] + x * v[1] - y * v[0] + z * k]
+  }
+
+  function invert(out, m, o) {
+    const [a, b, c, x, d, e, f, y, g, h, i, z] = m.subarray(o, o + 12)
+    const A = e * i - f * h, B = f * g - d * i, C = d * h - e * g
+    const k = 1 / (a * A + b * B + c * C)
+    const r = [A * k, (c * h - b * i) * k, (b * f - c * e) * k, B * k, (a * i - c * g) * k, (c * d - a * f) * k, C * k, (b * g - a * h) * k, (a * e - b * d) * k]
+    for (let n = 0; n < 3; n++) {
+      out[n * 4] = r[n * 3]; out[n * 4 + 1] = r[n * 3 + 1]; out[n * 4 + 2] = r[n * 3 + 2]
+      out[n * 4 + 3] = -(r[n * 3] * x + r[n * 3 + 1] * y + r[n * 3 + 2] * z)
+    }
+  }
+
+  const MOODS = { crouch: 9, wag: 14, plane: 14, jaw: 18, chew: 14, tense: 8, rear: 10, lean: 11 }
+
+  class Walker {
+    constructor() {
+      this.x = this.z = this.heading = this.speed = this.push = this.spinning = 0
+      this.phase = 0
+      this.moving = false
+      this.first = 'HR'
+      this.trot = this.run = 0
+      this.ahead = new Spring(13, 0.42) // the body leaning over its paws
+      this.aside = new Spring(13, 0.5)
+      this.pitch = new Spring(12, 0.36)
+      this.roll = new Spring(12, 0.45)
+      this.height = new Spring(17, 0.45)
+      this.look = new Spring(15, 0.8)
+      this.bend = new Spring(11, 0.7)
+      this.nod = new Spring(12, 0.45)
+      this.ears = new Spring(20, 0.3)
+      this.tail = RIG.tail.map((_, i) => ({ yaw: new Spring(15 - i * 1.3, 0.3), lift: new Spring(14 - i * 1.2, 0.34) }))
+      this.paws = Object.fromEntries(LEGS.map((n) => [n, { x: 0, z: 0, h: 0, yaw: 0, swing: -1, from: null, rest: 0, tip: 0 }]))
+      this.world = new Float32Array(LENGTH)
+      this.onStep = this.onSkid = null
+      // How the cat carries itself. Set `want`; each follows on its own spring.
+      this.want = { crouch: 0, wag: 0, arch: 0, tense: 0, plane: 0, lean: 0, rear: 0, jaw: 0, chew: 0, chin: 0, sway: 0, tailUp: 0 }
+      this.mood = Object.fromEntries(Object.keys(this.want).map((k) => [k, new Spring(MOODS[k] || 11, 0.75)]))
+      this.long = new Spring(9, 0.6)
+      this.clock = 0
+      this.drift = false // whether sharp turns are taken as a skid
+      this.air = null // { z, v } while off the ground
+      this.whip = null // a sharp turn on planted forepaws
+      this.grip = null // forepaws held somewhere: { FL: [x, z, h], FR: ... }
+      this.blend = null
+      this.place(0, 0, 0)
+    }
+
+    /** Put the cat down somewhere, standing still. */
+    place(x, z, heading) {
+      Object.assign(this, { x, z, heading, speed: 0, push: 0, spinning: 0, moving: false })
+      this.stand()
+    }
+    /** Square the paws up under the body, as after a move that ends standing. */
+    stand() {
+      for (const n of LEGS) {
+        const [x, z] = this.under(n, this.x, this.z, this.heading, 1)
+        Object.assign(this.paws[n], { x, z, h: 0, yaw: this.heading, swing: -1, rest: 0, tip: 0 })
+      }
+      this.moving = false
+    }
+    /** Take over from another move: the paws start from where they were drawn, and step from there. */
+    adopt(x, z, heading, pose) {
+      const W = this.world, c = Math.cos(heading), s = Math.sin(heading)
+      for (let b = 0; b < BONES; b++) {
+        const p = DATA.parents[b]
+        if (p < 0) W.set(pose.subarray(b * 12, b * 12 + 12), b * 12)
+        else mul(W, b * 12, W, p * 12, pose, b * 12)
+      }
+      this.place(x, z, heading)
+      for (const n of LEGS) {
+        const o = LEG[n].foot * 12, p = this.paws[n]
+        const f = DATA.pivot - W[o + 7], r = -W[o + 3], h = Math.max(0, W[o + 11] - LEG[n].floor)
+        const [hx, hz] = [x + f * c - r * s, z + f * s + r * c]
+        const away = Math.hypot(hx - p.x, hz - p.z)
+        Object.assign(p, { x: hx, z: hz, h })
+        if (h > 0.015 || away > 0.2) this.lift(p)
+      }
+    }
+    under(n, x, z, heading, width) {
+      const { ahead, aside } = LEG[n]
+      const c = Math.cos(heading), s = Math.sin(heading)
+      return [x + ahead * c - aside * width * s, z + ahead * s + aside * width * c]
+    }
+
+    /**
+     * Head for a point and stop `short` of it. With `far` false only turn to `face`.
+     * `reverse` backs away from the point instead.
+     */
+    steer(dt, { x, z, short = 0, far = true, face = null, reverse = false, bold = false, slow = TOP, atLeast = 0 }) {
+      const dx = x - this.x, dz = z - this.z
+      const dist = Math.hypot(dx, dz)
+      const want = face ?? Math.atan2(dz, dx)
+      let off = wrap(want - this.heading)
+      // Either way round is as short for an about-turn, so take the one that shows its face.
+      const shown = Math.cos(this.heading) < 0 ? -1 : 1
+      if (Math.abs(off) > 2.5 && Math.sign(off) !== shown && this.spinning * shown > -1) off += TAU * shown
+      const wide = Math.abs(off)
+
+      if (this.whip || (this.drift && far && !this.air && !this.grip && wide > 1.15 && this.speed > 4.6)) return this.whirl(dt, want)
+
+      // Turning has weight too, and the faster it goes the wider it must swing.
+      const most = Math.min(8.5, GRIP / Math.max(0.1, Math.abs(this.speed)))
+      const still = dist < short * 0.3 && face === null
+      const spin = still ? 0 : clamp(Math.sign(off) * Math.min(wide * 9, Math.sqrt(2 * 60 * wide)), -most, most)
+      this.spinning += clamp(spin - this.spinning, -95 * dt, 95 * dt)
+      this.heading = wrap(this.heading + this.spinning * dt)
+
+      let goal = 0, hurry = 0.7
+      if (reverse) goal = -1.5
+      else if (far) {
+        // Room to stop in, less what it still covers while the brakes come on.
+        const left = Math.max(0, dist - short), room = Math.max(0, left - this.speed * 0.055)
+        const stroll = 1.25 + 0.6 * left + 0.13 * left * left // near things are walked to, far things chased
+        goal = Math.min(slow, TOP, Math.max(stroll, atLeast), Math.sqrt(2 * BRAKE * 0.55 * room), left * 5.5 + 0.12)
+        if (bold) goal = Math.max(5.5, Math.min(TOP, this.speed)) // no thought of stopping
+        hurry = atLeast ? 1.25 : 0.42 + 0.58 * smooth(1, 5, left)
+        // Never faster than the curve to the target allows; if it lies behind, stop and turn first.
+        if (wide > 0.12) goal = Math.min(goal, 0.75 * Math.sqrt((GRIP * dist) / (2 * Math.sin(Math.min(wide, Math.PI / 2)))))
+        goal *= 1 - smooth(1.2, 2.2, wide) * 0.96
+        if (left < 0.02) goal = 0
+      }
+      if (this.air) goal = this.speed // nothing to push against
+      const push = clamp((goal - this.speed) * 14, -BRAKE, PUSH * hurry * (1 - 0.45 * smooth(6, TOP, this.speed)))
+      this.push += clamp(push - this.push, -JERK * hurry * dt, JERK * hurry * dt)
+      const before = this.speed
+      this.speed += this.push * dt
+      if (!goal && Math.abs(this.speed) < 0.3 && before * this.speed <= 0.09) { this.speed *= Math.exp(-18 * dt); this.push *= Math.exp(-18 * dt) }
+      this.x += Math.cos(this.heading) * this.speed * dt
+      this.z += Math.sin(this.heading) * this.speed * dt
+      this.eyes = clamp(wrap(Math.atan2(dz, dx) - this.heading), -1, 1) * smooth(short * 0.3, short * 0.8, dist)
+      this.step(dt)
+    }
+
+    /** A turn too sharp to run: brake, plant the forepaws, and let the back end swing round them. */
+    whirl(dt, want) {
+      const arm = 0.24 // the body's middle is this far behind the planted paws
+      const t = (this.whip ??= { t: 0, vx: 0, vz: 0, planted: false, side: Math.sign(wrap(want - this.heading)) || 1 })
+      t.t += dt
+      const off = wrap(want - this.heading)
+      if (!t.planted) {
+        this.push += clamp(-33 - this.push, -JERK * 1.6 * dt, JERK * dt)
+        this.speed = Math.max(0, this.speed + this.push * dt)
+        this.spinning += clamp(Math.sign(off) * 1.5 - this.spinning, -60 * dt, 60 * dt)
+        this.heading = wrap(this.heading + this.spinning * dt)
+        this.x += Math.cos(this.heading) * this.speed * dt
+        this.z += Math.sin(this.heading) * this.speed * dt
+        if (this.speed < 4.2) {
+          t.planted = true
+          t.t = 0
+          t.vx = Math.cos(this.heading) * this.speed
+          t.vz = Math.sin(this.heading) * this.speed
+          t.side = Math.sign(off) || t.side
+          const run = (this.speed * this.speed) / (2 * 44)
+          for (const n of ['FL', 'FR']) { // where the slide will end
+            const [px, pz] = this.under(n, this.x + Math.cos(this.heading) * (run + 0.06), this.z + Math.sin(this.heading) * (run + 0.06), this.heading, 1.25)
+            this.lift(this.paws[n])
+            this.paws[n].fixed = [px, pz]
+          }
+        }
+      } else {
+        let c = Math.cos(this.heading), s = Math.sin(this.heading)
+        let fx = this.x + c * arm, fz = this.z + s * arm
+        const v = Math.hypot(t.vx, t.vz), left = Math.max(0, v - 44 * dt)
+        if (v) { t.vx *= left / v; t.vz *= left / v }
+        fx += t.vx * dt
+        fz += t.vz * dt
+        const spin = clamp(off * 11, -13, 13)
+        this.spinning += clamp(spin - this.spinning, -135 * dt, 135 * dt)
+        this.heading = wrap(this.heading + this.spinning * dt)
+        c = Math.cos(this.heading)
+        s = Math.sin(this.heading)
+        this.x = fx - c * arm
+        this.z = fz - s * arm
+        this.push += clamp(-12 - this.push, -JERK * dt, JERK * dt)
+        this.speed = 0
+        this.sliding = Math.abs(this.spinning)
+        if ((Math.abs(off) < 0.3 && t.t > 0.1) || t.t > 0.55) {
+          this.whip = null
+          this.sliding = 0
+          this.speed = 1.2
+          this.push = 6
+          for (const n of LEGS) this.paws[n].fixed = null
+        }
+      }
+      this.eyes = clamp(off, -1, 1)
+      this.step(dt)
+    }
+
+    /** Leave the ground. */
+    leap(up, ahead = this.speed) {
+      this.air = { z: 0, v: up, up }
+      this.speed = ahead
+      this.moving = true
+    }
+
+    step(dt) {
+      this.clock += dt
+      if (this.air) return this.fly(dt)
+      const s = Math.abs(this.speed), way = Math.sign(this.speed) || 1
+      const w = this.spinning
+      const effort = s + Math.abs(w) * 0.22
+      const soft = 1 - Math.exp(-15 * dt)
+      this.trot += (smooth(1.7, 2.9, s) - this.trot) * soft
+      this.run += (smooth(4.8, 7.2, s) - this.run) * soft
+      const { trot, run } = this
+
+      const beat = 1.25 + 1.05 * effort ** 0.6 // strides per second
+      // Share of a stride a paw is down: never so long that the body would outrun the leg.
+      const duty = Math.min(lerp(lerp(0.66, 0.46, trot), 0.23, run), (0.42 * beat) / Math.max(s, 0.1))
+      const late = {
+        HL: 0, HR: lerp(0.5, 0.11, run),
+        FL: lerp(lerp(0.25, 0.5, trot), 0.47, run), FR: lerp(lerp(0.75, 1, trot), 0.58, run),
+      }
+      const width = 1 - 0.35 * smooth(1, 8, s)
+      const down = duty / beat, up = (1 - duty) / beat
+
+      if (this.whip?.planted) this.moving = false
+      else if (effort > 0.32) {
+        if (!this.moving) { // set off with a hind paw, the one on the outside of the turn
+          this.moving = true
+          this.first = Math.abs(w) > 0.5 ? (w > 0 ? 'HL' : 'HR') : this.first === 'HL' ? 'HR' : 'HL'
+          this.phase = duty + late[this.first] + 0.01
+        }
+        this.phase = (this.phase + beat * dt) % 1
+      } else if (effort < 0.2) this.moving = false
+
+      const lifted = LEGS.filter((n) => this.paws[n].swing >= 0).length
+      let worst = null, gap = 0.035
+      for (const n of LEGS) {
+        const p = this.paws[n]
+        p.rest += dt
+        if (p.swing >= 0) continue
+        const hold = this.grip?.[n]
+        if (hold) { // held on to something: go there once, then follow only if it moves off
+          if (Math.hypot(p.x - hold[0], p.z - hold[1]) > 0.05 || Math.abs(p.h - (hold[2] || 0)) > 0.05) this.lift(p)
+          continue
+        }
+        if (p.h > 0.02) { this.lift(p); continue } // let go of
+        if (this.whip?.planted) {
+          if (LEG[n].hind) { // the back paws skid along the floor
+            const [sx, sz] = this.under(n, this.x, this.z, this.heading, 1.15)
+            if (Math.hypot(sx - p.x, sz - p.z) > 0.02) this.onSkid?.(p.x, p.z, dt)
+            const k = 1 - Math.exp(-24 * dt)
+            p.x += (sx - p.x) * k
+            p.z += (sz - p.z) * k
+            p.yaw = wrap(p.yaw + wrap(this.heading - p.yaw) * k)
+          }
+          continue
+        }
+        const [hx, hz] = this.under(n, this.x, this.z, this.heading, width)
+        const away = Math.hypot(p.x - hx, p.z - hz)
+        if (this.moving) {
+          const at = (((this.phase - late[n]) % 1) + 1) % 1
+          const due = at >= duty && at < duty + (1 - duty) * 0.6
+          const behind = ((p.x - hx) * Math.cos(this.heading) + (p.z - hz) * Math.sin(this.heading)) * way
+          if ((due && p.rest > down * 0.35) || behind < -0.25 || away > 0.36) this.lift(p, 0)
+        } else if (away + Math.abs(wrap(p.yaw - this.heading)) * 0.12 > gap) { gap = away; worst = p }
+      }
+      if (worst && lifted < 1) this.lift(worst, 0) // tidy the stance, one paw at a time
+
+      for (const n of LEGS) {
+        const p = this.paws[n]
+        const hold = this.grip?.[n]
+        if (p.swing < 0) { if (!hold) p.h = 0; p.tip *= Math.exp(-22 * dt); continue }
+        const pace = hold ? 6 : p.fixed ? 9 : this.moving ? Math.max(1 / up, 4.6) : 5.4
+        p.swing = Math.min(1, p.swing + pace * dt)
+        const q = p.swing, left = (1 - q) / pace
+        // Aim for where the body will be when half of the coming stand is over.
+        const ahead = this.moving ? left + down * 0.5 : left
+        const go = clamp(this.speed + this.push * Math.min(ahead, 0.12), -3, TOP)
+        const brace = this.moving ? clamp(-this.push / BRAKE, 0, 1) * smooth(0.8, 2.5, s) * (1 - smooth(3, 5.5, s)) * (LEG[n].hind ? 0.04 : 0.07) : 0
+        const veer = clamp(w * ahead, -1, 1), turned = this.heading + veer, mid = this.heading + veer / 2
+        const eager = this.moving ? 0.05 * run * (LEG[n].hind ? 0.8 : 1) : 0
+        const far = go * left + clamp(go * (ahead - left), -0.22, 0.22) + brace + eager
+        let [tx, tz] = this.under(n, this.x + Math.cos(mid) * far, this.z + Math.sin(mid) * far, turned, width)
+        if (p.fixed) [tx, tz] = p.fixed
+        if (hold) [tx, tz] = hold
+        const e = q * q * (3 - 2 * q)
+        // Swing the leg as the body sees it: it leaves and lands with the floor's speed, and in
+        // between is whipped forward under the belly. (Seen from the floor it would be left behind.)
+        const T = 1 / pace, flow = -go * 0.5 * T, cx = Math.cos(mid), cz = Math.sin(mid)
+        const q2 = q * q, q3 = q2 * q, bend = (q3 - 2 * q2 + q) + (q3 - q2)
+        // Where it will land, as the body will see it then.
+        let rx = tx - this.x - go * left * cx, rz = tz - this.z - go * left * cz
+        // That hardly changes as a rule. If it jumps, take the jump up gradually.
+        if (p.aim && Math.hypot(rx - p.aim[0], rz - p.aim[1]) > 3 * dt + 0.01) { p.miss[0] += p.aim[0] - rx; p.miss[1] += p.aim[1] - rz }
+        p.aim = [rx, rz]
+        const fade = Math.exp(-15 * dt)
+        p.miss[0] *= fade
+        p.miss[1] *= fade
+        rx += p.miss[0]
+        rz += p.miss[1]
+        p.x = this.x + lerp(p.from.rx, rx, e) + flow * cx * bend
+        p.z = this.z + lerp(p.from.rz, rz, e) + flow * cz * bend
+        p.to = p.to + wrap(turned - p.to) // unbroken, even through half a turn
+        p.yaw = lerp(p.from.yaw, p.to, e)
+        const high = (0.05 + 0.014 * Math.min(s, 8)) * (LEG[n].hind ? 0.9 : 1.1)
+        p.h = high * Math.sin(Math.PI * q ** 0.82) ** 1.15 * (p.fixed ? 0.5 : 1) + lerp(p.from.h, hold?.[2] || 0, e)
+        p.tip = (0.75 * Math.sin(Math.PI * Math.min(1, q * 1.5)) * (1 - q) - 0.22 * Math.sin(Math.PI * q) * q) * smooth(0, 1.5, s + 0.5)
+        if (q >= 1) {
+          p.swing = -1
+          p.h = hold?.[2] || 0
+          p.rest = 0
+          this.height.v -= 0.035 + 0.02 * Math.min(s, 8) // each landing is felt
+          if (!p.h) this.onStep?.(p.x, p.z, n, p.yaw)
+        }
+      }
+      this.soften(dt, s, w)
+    }
+
+    lift(p) {
+      p.swing = 0
+      p.from = { rx: p.x - this.x, rz: p.z - this.z, yaw: p.yaw, h: p.h }
+      p.to = p.yaw
+      p.aim = null
+      p.miss = [0, 0]
+    }
+
+    /** In the air: forepaws reach, hind paws trail, then all come down. */
+    fly(dt) {
+      const a = this.air
+      a.v -= 17 * dt
+      a.z = Math.max(0, a.z + a.v * dt)
+      const u = clamp(0.5 - a.v / (2 * a.up), 0, 1), far = smooth(1.5, 5, Math.abs(this.speed))
+      for (const n of LEGS) {
+        const p = this.paws[n], hind = LEG[n].hind
+        const reach = (hind ? -0.24 * (1 - u) + 0.1 * u : 0.24 - 0.08 * u) * far
+        const c = Math.cos(this.heading), s = Math.sin(this.heading)
+        const [tx, tz] = this.under(n, this.x + c * reach, this.z + s * reach, this.heading, 1 - 0.2 * far)
+        const k = 1 - Math.exp(-30 * dt)
+        p.x += (tx - p.x) * k + this.speed * c * dt * (1 - k)
+        p.z += (tz - p.z) * k + this.speed * s * dt * (1 - k)
+        p.h += (a.z + 0.05 * Math.sin(Math.PI * u) - p.h) * k
+        p.yaw = wrap(p.yaw + wrap(this.heading - p.yaw) * k)
+        p.tip += ((hind ? 0.7 : -0.25) * (1 - u) * far - p.tip) * k
+        p.swing = -1
+      }
+      if (a.z <= 0 && a.v < 0) {
+        this.air = null
+        this.height.v -= 1.5
+        this.pitch.v += 1.4 * far
+        for (const n of LEGS) { Object.assign(this.paws[n], { h: 0, rest: 0, tip: 0 }); this.onStep?.(this.paws[n].x, this.paws[n].z, n, this.heading) }
+        this.phase = 0.05
+      }
+      this.soften(dt, Math.abs(this.speed), this.spinning)
+    }
+
+    /** Run into something: stop dead, squash, and hop back a little. */
+    bump() {
+      this.speed = -1.9
+      this.push = 0
+      this.pitch.v -= 3.2
+      this.ahead.v += 1.6
+      this.height.v -= 0.7
+      this.nod.v -= 5
+      this.ears.v -= 4
+      for (const t of this.tail) t.lift.v += 5
+    }
+
+    /** Let weight act on the soft parts. */
+    soften(dt, s, w) {
+      const side = this.speed * w // sideways pull in a turn, positive to the cat's right
+      const { trot, run, push } = this
+      // At speed it runs with its weight forward, even while easing off; only at the very end does it sit back.
+      const keen = smooth(3, 6.5, s), pull = push < 0 ? push * (1 - 0.88 * keen) : push
+      this.ahead.to(clamp(pull * 0.0048, -0.12, 0.07) + 0.035 * keen, dt)
+      this.aside.to(clamp(side * 0.0042, -0.11, 0.11), dt)
+      this.pitch.to((pull > 0 ? pull * 0.0085 : pull * 0.0098) + 0.05 * keen, dt)
+      this.roll.to(clamp(side * 0.0105, -0.3, 0.3), dt)
+      this.height.to(-0.028 * smooth(0.1, 1.5, s) - 0.02 * trot - 0.02 * run - Math.abs(push) * 0.0016 - Math.abs(side) * 0.0008, dt)
+      this.look.to(this.eyes || 0, dt)
+      this.bend.to(clamp(w * 0.055, -0.34, 0.34), dt)
+      this.nod.to(clamp(-pull * 0.007, -0.16, 0.2), dt)
+      for (const k in this.want) this.mood[k].to(this.want[k], dt)
+      this.long.to(smooth(5.5, 9.5, s), dt)
+      this.ears.to(-0.035 * s - push * 0.012, dt)
+      let yaw = clamp(w * 0.075, -0.42, 0.42), lift = clamp(-pull * 0.011 - 0.018 * s, -0.36, 0.3)
+      const sway = Math.sin(this.phase * TAU) * 0.055 * smooth(0.2, 1, s) * (1 - 0.6 * run)
+      this.tail.forEach((t, i) => {
+        yaw = t.yaw.to(yaw + sway * (i ? 0.25 : 1), dt)
+        lift = t.lift.to(lift * (i ? 0.86 : 1), dt)
+      })
+    }
+
+    /** Turn `pose`, the standing cat, into the cat as it is now. `blend` eases over from whatever was shown before. */
+    pose(pose, dt = 0, blend = null) {
+      const W = this.world, s = Math.abs(this.speed)
+      const { trot, run } = this
+      const a = this.phase * TAU, t = this.clock
+      const busy = this.moving && !this.air ? smooth(0.1, 0.9, s) : 0
+      this.stir = lerp(this.stir ?? 0, busy, 1 - Math.exp(-14 * dt))
+      const m = Object.fromEntries(Object.entries(this.mood).map(([n, v]) => [n, v.x]))
+      const k = this.stir * (1 - run), g = this.stir * run
+      const gallop = g * Math.sin(a + 0.5)
+      const bob = k * (0.011 * Math.cos(a * 2 + 0.6) * (1 - trot) + 0.022 * Math.sin(a * 2 - 0.4) * trot) + g * 0.05 * (0.5 + 0.5 * Math.sin(a * 2 - 1.9))
+      // Each hip and shoulder reaches forward with its own paw.
+      const fore = lerp(0.25, 0.5, trot) * TAU
+      const hips = -k * 0.06 * Math.cos(a), shoulders = -k * 0.07 * Math.cos(a - fore), roll = k * 0.04 * Math.cos(a - 5.2)
+      const shake = m.tense * Math.sin(t * 78)
+      const rump = m.wag * Math.sin(t * 21)
+      const reel = m.sway * Math.sin(t * 4.3)
+      const chew = m.chew * Math.sin(t * 24)
+      const pitch = this.pitch.x + 0.13 * m.crouch + 0.24 * m.lean - 0.72 * m.rear + 0.07 * m.sway * Math.sin(t * 3.1)
+      const lean = this.roll.x + 0.2 * reel
+      const ahead = this.ahead.x + 0.13 * m.lean - 0.05 * m.crouch - 0.1 * m.rear
+      const high = this.height.x + bob - 0.155 * m.crouch - 0.07 * m.lean + 0.075 * m.arch + 0.05 * m.rear + 0.005 * shake + (this.air?.z || 0)
+      const long = this.long.x
+
+      // [nod, roll, yaw, slide back]
+      const extra = {
+        [RIG.hips]: [0.15 * gallop - 0.26 * m.arch, roll + 0.12 * rump, hips + 0.24 * rump, 0.05 * long],
+        [RIG.chest]: [-0.22 * gallop + 0.05 * run + 0.1 * m.crouch + 0.58 * m.arch - 0.08 * m.chin, -roll * 1.4 - 0.1 * rump, shoulders - hips - 0.2 * rump - this.bend.x - this.look.x * 0.16, -0.12 * long],
+        // The head keeps level while the body moves under it.
+        [RIG.head]: [-pitch * 0.75 + this.nod.x + 0.09 * gallop - bob * 0.9 + 0.05 * run - 0.16 * m.crouch - 0.3 * m.arch - 0.2 * m.chin + 0.34 * m.chew + 0.13 * chew, -lean * 0.7 + roll * 0.4 + 0.25 * m.sway * Math.sin(t * 4.3 - 1.1), -shoulders - 0.04 * rump + 0.1 * m.chew * Math.sin(t * 9) + 0.02 * shake, 0],
+        [RIG.jaw]: [1.15 * (m.jaw + 0.5 * m.chew + 0.5 * chew), 0, 0, 0],
+        [RIG.muzzle]: [-0.3 * m.jaw, 0, 0, 0],
+        [RIG.ears[0]]: [this.ears.x - 0.25 * m.plane, 0.85 * m.plane, 0, 0],
+        [RIG.ears[1]]: [this.ears.x - 0.25 * m.plane, -0.85 * m.plane, 0, 0],
+      }
+      RIG.tail.forEach((b, i) => {
+        extra[b] = [this.tail[i].lift.x + (i ? 0 : -0.32 * run) + m.tailUp * (i ? -0.12 : 0.55), 0,
+          this.tail[i].yaw.x - (i ? 0 : 0.2 * rump) + 0.12 * m.crouch * Math.sin(t * 7 - i * 0.6), 0]
+      })
+
+      for (let b = 0; b < BONES; b++) {
+        const p = DATA.parents[b], o = b * 12
+        if (p < 0) {
+          for (let i = 0; i < 12; i++) W[o + i] = pose[o + i]
+          if (b === RIG.root) { // tip the body about a point between hips and shoulders
+            const c = [0, 0.1, 0.34]
+            for (let i = 0; i < 3; i++) W[o + i * 4 + 3] -= c[i]
+            const q = [W[o + 3], W[o + 7], W[o + 11]]
+            spinAt(W, o, pitch, -lean, 0)
+            const r = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0])
+            spinAt(r, 0, pitch, -lean, 0)
+            for (let i = 0; i < 3; i++) W[o + i * 4 + 3] = r[i * 4] * q[0] + r[i * 4 + 1] * q[1] + r[i * 4 + 2] * q[2] + c[i]
+            W[o + 3] -= this.aside.x - 0.03 * rump
+            W[o + 7] -= ahead
+            W[o + 11] += high
+          }
+        } else mul(W, o, W, p * 12, pose, o)
+        const e = extra[b]
+        if (e) { spinAt(W, o, e[0], e[1], e[2]); W[o + 7] += e[3] }
+      }
+      this.locals(pose, 0)
+      blend?.apply(pose, dt, IS_LEG, 0)
+
+      // Legs last, once the hips and shoulders are where they will be seen.
+      for (let b = 0; b < BONES; b++) {
+        const p = DATA.parents[b], o = b * 12
+        if (p < 0) W.set(pose.subarray(o, o + 12), o)
+        else mul(W, o, W, p * 12, pose, o)
+        const leg = LEG_AT[b]
+        if (leg) this.reach(W, leg)
+      }
+      this.locals(pose, 1)
+      blend?.apply(pose, dt, IS_LEG, 1)
+    }
+
+    /** Write world matrices back as local ones, for the legs or for everything else. */
+    locals(pose, part) {
+      const W = this.world
+      for (let b = 0; b < BONES; b++) {
+        if (IS_LEG[b] !== part) continue
+        const p = DATA.parents[b]
+        if (p < 0) pose.set(W.subarray(b * 12, b * 12 + 12), b * 12)
+        else { invert(INV, W, p * 12); mul(pose, b * 12, INV, 0, W, b * 12) }
+      }
+    }
+
+    /** Two-bone leg to its paw's spot. Called on each of the leg's three bones in turn, top first. */
+    reach(W, { n, part }) {
+      const L = LEG[n], p = this.paws[n]
+      const c = Math.cos(this.heading), s = Math.sin(this.heading)
+      const dx = p.x - this.x, dz = p.z - this.z
+      const goal = [-(dz * c - dx * s), DATA.pivot - (dx * c + dz * s), L.floor + p.h]
+      const o = L[part] * 12
+      if (part === 'up') {
+        const hip = [W[o + 3], W[o + 7], W[o + 11]]
+        const to = goal.map((v, i) => v - hip[i])
+        const tight = Math.max(0, 0.22 - Math.hypot(...to)) // a paw right at the shoulder has no direction to fold in
+        to[1] -= L.hind ? 0 : tight * 1.2
+        to[2] -= tight * 1.2
+        const d = Math.hypot(...to)
+        const k = clamp(d / ((L.a + L.b) * 0.995), 1, 1.4) // give a little rather than let the paw slip
+        const A = L.a * k, B = L.b * k, D = clamp(d, Math.abs(A - B) + 0.01, (A + B) * 0.9995)
+        const dir = to.map((v) => v / d)
+        const along = (A * A + D * D - B * B) / (2 * D), out = Math.sqrt(Math.max(0, A * A - along * along))
+        const pole = tilt([0, 0, -1], dir, [0, 1, 0]) // elbows and hocks point backwards, whichever way the leg does
+        const m = Math.hypot(...pole)
+        const knee = hip.map((v, i) => v + dir[i] * along + (pole[i] / m) * out)
+        this[n] = { knee, k, end: hip.map((v, i) => v + dir[i] * D), A, B }
+        this.aim(W, L.up, knee.map((v, i) => (v - hip[i]) / A))
+        for (let i = 0; i < 3; i++) W[o + i * 4 + 1] *= k
+      } else if (part === 'low') {
+        const { knee, end, B, k } = this[n]
+        for (let i = 0; i < 3; i++) W[o + i * 4 + 3] = knee[i]
+        this.aim(W, L.low, end.map((v, i) => (v - knee[i]) / B))
+        for (let i = 0; i < 3; i++) W[o + i * 4 + 1] *= k
+      } else {
+        W.set(HOME_WORLD.subarray(o, o + 12), o)
+        spinAt(W, o, p.tip, 0, -wrap(p.yaw - this.heading))
+        for (let i = 0; i < 3; i++) W[o + i * 4 + 3] = this[n].end[i]
+      }
+    }
+    /** Lay bone `b` along `to`. Measured from its resting frame each time, so it cannot flip over. */
+    aim(W, b, to) {
+      const o = b * 12
+      for (let j = 0; j < 3; j++) {
+        const v = tilt(REST[b], to, [HOME_WORLD[o + j], HOME_WORLD[o + 4 + j], HOME_WORLD[o + 8 + j]])
+        for (let i = 0; i < 3; i++) W[o + i * 4 + j] = v[i]
+      }
+    }
+    /** Where a paw is actually drawn: [ahead, aside] of the cat. For tests. */
+    legSpot(n) { const e = this[n].end; return [DATA.pivot - e[1], -e[0]] }
+
+    get gait() {
+      const s = Math.abs(this.speed)
+      return !this.moving ? 'stand' : s < 2.3 ? 'walk' : s < 6 ? 'trot' : 'run'
+    }
+  }
+  const INV = new Float32Array(12)
+  const REST = {} // which way each leg bone points when standing
+  for (const n of LEGS) {
+    const { up, low, foot } = LEG[n]
+    for (const [b, c] of [[up, low], [low, foot]]) {
+      const a = spot(HOME_WORLD, b), d = spot(HOME_WORLD, c).map((v, i) => v - a[i]), m = Math.hypot(...d)
+      REST[b] = d.map((v) => v / m)
+    }
+  }
+  const LEG_AT = {}
+  for (const n of LEGS) for (const part of ['up', 'low', 'foot']) LEG_AT[LEG[n][part]] = { n, part }
+  const IS_LEG = Uint8Array.from(DATA.parents, (_, b) => { for (let i = b; i >= 0; i = DATA.parents[i]) if (LEG_AT[i]?.part === 'up') return 1; return 0 })
+  // Where a thing carried in the mouth would hang, as the head bone sees it.
+  const MOUTH = (() => {
+    const m = new Float32Array(12), p = DATA.mouthpos || [0, -0.55, 0.79]
+    invert(m, HOME_WORLD, RIG.head * 12)
+    return [0, 4, 8].map((r) => m[r] * p[0] + m[r + 1] * p[1] + m[r + 2] * p[2] + m[r + 3])
+  })()

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Kitty 走路测试</title>
+<style>
+  :root{color-scheme:light dark;--bg:#dfe8e3;--ink:#1d2129;--dim:#56605f;--line:#b9c7c0;--on-ink:#fff}
+  @media (prefers-color-scheme:dark){:root{--bg:#23262e;--ink:#eef1ef;--dim:#a3adab;--line:#454b56;--on-ink:#1d2129}}
+  body{margin:0;height:100vh;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 "HarmonyOS Sans SC","HarmonyOS Sans","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  canvas#floor{position:fixed;inset:0;width:100%;height:100%}
+  nav{position:relative;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:16px}
+  button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:40px;padding:0 14px}
+  button[aria-pressed=true]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+  :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  output{margin-left:12px;color:var(--dim)}
+</style>
+</head>
+<body>
+<canvas id="floor"></canvas>
+<nav id="bar"><output id="info"></output></nav>
+<script src="kitty.js"></script>
+<script>
+  const floor = document.getElementById('floor'), g = floor.getContext('2d'), info = document.getElementById('info')
+  const { SIN } = StickerCat
+  const prints = []
+  let show = true
+  const cat = StickerCat.start({ force: true, sleepAfter: 1e9, onStep: (x, y, paw, yaw) => { prints.push({ x, y, yaw, hind: paw[0] === 'H', t: performance.now() }); if (prints.length > 400) prints.shift() } })
+  const button = (text, act) => { const b = document.createElement('button'); b.textContent = text; b.onclick = act; info.before(b); return b }
+  const paces = [1, 0.5, 0.25, 0.1].map((p) => [p, button(`${p}x`, () => { cat.pace = p; sync() })])
+  const toggle = button('脚印', () => { show = !show; sync() })
+  const coats = [['black', '黑猫'], ['white', '白猫'], ['tuxedo', '黑白']].map(([n, t]) => [n, button(t, () => { cat.coat = n; sync() })])
+  const skid = button('甩尾', () => { cat.drift = !cat.drift; sync() })
+  function sync() {
+    for (const [n, b] of coats) b.setAttribute('aria-pressed', cat.coat === n)
+    skid.setAttribute('aria-pressed', cat.drift)
+    for (const [p, b] of paces) b.setAttribute('aria-pressed', cat.pace === p)
+    toggle.setAttribute('aria-pressed', show)
+  }
+  sync()
+  const GAIT = { stand: '站', walk: '走', trot: '小跑', run: '跑' }
+  function frame(now) {
+    const r = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight
+    if (floor.width !== Math.round(w * r) || floor.height !== Math.round(h * r)) { floor.width = Math.round(w * r); floor.height = Math.round(h * r) }
+    g.setTransform(r, 0, 0, r, 0, 0)
+    g.clearRect(0, 0, w, h)
+    const css = getComputedStyle(document.documentElement)
+    g.fillStyle = css.getPropertyValue('--line')
+    for (let y = 30; y < h; y += 60 * SIN) for (let x = 30; x < w; x += 60) { g.beginPath(); g.ellipse(x, y, 2.6, 2.6 * SIN, 0, 0, 7); g.fill() }
+    if (show) {
+      g.fillStyle = css.getPropertyValue('--ink')
+      for (const p of prints) {
+        const age = ((now - p.t) / 6000) * Math.max(cat.pace, 0.1)
+        if (age > 1) continue
+        g.globalAlpha = 0.4 * (1 - age)
+        const s = p.hind ? 0.85 : 1, c = Math.cos(p.yaw), d = Math.sin(p.yaw)
+        const pad = (f, a, q) => { g.beginPath(); g.ellipse(p.x + (f * c - a * d) * s, p.y + (f * d + a * c) * s * SIN, q * s, q * s * SIN, 0, 0, 7); g.fill() }
+        pad(5, 0, 4.2); pad(10.5, -4, 1.9); pad(12, 0, 1.9); pad(10.5, 4, 1.9)
+      }
+      g.globalAlpha = 1
+    }
+    const s = cat.state
+    info.textContent = `${GAIT[s.clip] || ''} ${Math.abs(s.speed)} px/秒`
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+</script>
+</body>
+</html>

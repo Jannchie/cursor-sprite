@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Kitty 动作表</title>
+<style>
+  :root{color-scheme:light dark;--bg:#dfe8e3;--ink:#1d2129;--dim:#56605f;--line:#b9c7c0;--on:#1d2129;--on-ink:#fff}
+  @media (prefers-color-scheme:dark){:root{--bg:#23262e;--ink:#eef1ef;--dim:#a3adab;--line:#454b56;--on:#eef1ef;--on-ink:#1d2129}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "HarmonyOS Sans SC","HarmonyOS Sans","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  main{max-width:1240px;margin:auto;padding:24px}
+  #top{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:32px;align-items:center}
+  #stage{position:relative;height:500px;overflow:hidden;cursor:grab;touch-action:none}
+  #stage:active{cursor:grabbing}
+  #stage canvas{position:absolute;pointer-events:none}
+  #controls{display:grid;gap:20px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:6px;min-height:40px;padding:0 14px;cursor:pointer}
+  button:hover{border-color:var(--ink)}
+  button[aria-pressed=true]{background:var(--on);color:var(--on-ink);border-color:var(--on)}
+  :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  input{width:100%;accent-color:var(--ink)}
+  #count{min-width:8em;color:var(--dim)}
+  section{border-top:1px solid var(--line);padding:16px 0}
+  h2{font-size:18px;margin:0 0 8px;display:flex;gap:12px;align-items:baseline}
+  h2 small{font-size:14px;font-weight:400;color:var(--dim)}
+  .strip{display:flex;flex-wrap:wrap}
+  .cell{padding:0;border:0;border-bottom:3px solid transparent;border-radius:0;min-height:0}
+  .cell.now{border-color:var(--ink)}
+  footer{color:var(--dim);font-size:14px;padding:16px 0}
+  a{color:inherit}
+  @media (max-width:900px){#top{grid-template-columns:1fr}#stage{min-height:0}}
+</style>
+</head>
+<body>
+<main>
+  <div id="top">
+    <div id="stage"></div>
+    <div id="controls">
+      <div class="row" id="clips"></div>
+      <a href="walk.html">走路测试页</a>
+      <div class="row">
+        <button id="prev">后退</button>
+        <button id="toggle">暂停</button>
+        <button id="next">前进</button>
+        <span id="count"></span>
+      </div>
+      <input id="scrub" type="range" min="0" max="1000" aria-label="进度">
+      <label class="row">朝向 <span id="angle"></span><input id="turn" type="range" min="0" max="359" aria-label="朝向"></label>
+      <div class="row" id="speeds"></div>
+      <div class="row" id="coats"></div>
+    </div>
+  </div>
+  <div id="strips"></div>
+  <footer>模型 <a href="https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667">Cute Little Kitty</a>，作者 Diskette96，<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>，已改为平面画风并增加步态和动作</footer>
+</main>
+<script src="kitty.js"></script>
+<script>
+  const { createView, sample, effects, shutness, clips, ready, VIEW, SIN, FINE } = StickerCat
+  const NAMES = { stand: '站', sit: '坐', sleep: '睡觉', pawL: '左爪', pawR: '右爪', paws: '双爪', drag: '抱住拖动', curl: '缩成球', ball: '翻滚', settle: '坐下', groom: '舔爪', lie: '趴下', toSide: '翻到侧面', side: '侧躺', toBelly: '翻肚皮', belly: '肚皮朝天', stretch: '伸懒腰', meow: '喵', purr: '咕噜转圈', fall: '转晕倒地' }
+  const CYCLE = { drag: 0.4, ball: 0.9 } // seconds per cycle shown here
+  const ORDER = Object.keys(NAMES).filter((n) => clips[n])
+  const $ = (id) => document.getElementById(id)
+  const UNIT = 205, SMALL = 32, SHOTS = 12
+  const pose = new Float32Array(StickerCat.size)
+  const long = (n) => clips[n].seconds || CYCLE[n]
+  const glance = (n) => (/ball|curl|fall|side|belly/i.test(n) ? 0 : clips[n].stride || n === 'purr' ? 0.7 : 1)
+  let clip = 'stand', heading = 45, time = 0, playing = true, speed = 1, last = 0
+  const cells = {}
+
+  const button = (parent, text, act, label) => {
+    const b = document.createElement('button')
+    b.textContent = text
+    if (label) b.setAttribute('aria-label', label)
+    b.onclick = act
+    parent.append(b)
+    return b
+  }
+  const u = () => (time / long(clip)) % 1
+  const seek = (v) => { playing = false; time = (((v % 1) + 1) % 1) * long(clip); sync() }
+  const clipButtons = ORDER.map((n) => [n, button($('clips'), NAMES[n], () => { clip = n; time = 0; playing = true; sync() })])
+  const speedButtons = [0.1, 0.25, 0.5, 1].map((s) => [s, button($('speeds'), `${s}x`, () => { speed = s; sync() })])
+  let coat = 'black'
+  const coatButtons = [['black', '黑猫'], ['white', '白猫'], ['tuxedo', '黑白']].map(([n, t]) => [n, button($('coats'), t, () => { coat = n; view.wear(n); thumb.wear(n); sync(true) })])
+  $('prev').onclick = () => seek(u() - 1 / 24)
+  $('next').onclick = () => seek(u() + 1 / 24)
+  $('toggle').onclick = () => { playing = !playing; sync() }
+  $('scrub').oninput = (e) => seek(e.target.value / 1000.001)
+  $('turn').oninput = (e) => { heading = +e.target.value; sync(true) }
+
+  // The stage: a floor that rolls under the cat by exactly the distance it walks.
+  const stage = $('stage'), floor = document.createElement('canvas'), fx = document.createElement('canvas')
+  const ratio = Math.min(2, devicePixelRatio || 1)
+  const view = createView(UNIT), thumb = createView(SMALL)
+  stage.append(floor, view.canvas, fx)
+  let cx = 0, cy = 0
+  function place() {
+    const w = stage.clientWidth, h = stage.clientHeight
+    for (const c of [floor, fx]) {
+      c.width = w * ratio
+      c.height = h * ratio
+      c.style.cssText = `left:0;top:0;width:${w}px;height:${h}px`
+    }
+    cx = w / 2
+    cy = h * 0.7
+    view.canvas.style.left = `${cx - VIEW.x * UNIT}px`
+    view.canvas.style.top = `${cy - VIEW.y * UNIT}px`
+  }
+  addEventListener('resize', place)
+  stage.onpointerdown = (e) => { stage.setPointerCapture(e.pointerId); aim(e) }
+  stage.onpointermove = (e) => { if (e.buttons) aim(e) }
+  function aim(e) {
+    const r = stage.getBoundingClientRect()
+    heading = Math.round((Math.atan2((e.clientY - r.top - cy) / SIN, e.clientX - r.left - cx) * 180) / Math.PI + 360) % 360
+    sync(true)
+  }
+
+  function rollFloor(a) {
+    const g = floor.getContext('2d'), c = clips[clip], gap = 62
+    const gone = c.stride || clip === 'ball' ? (time / long(clip)) * (c.stride || c.round) * UNIT : 0
+    const b = clip === 'ball' ? a + Math.PI / 2 : a // it rolls sideways
+    const ox = Math.cos(b) * gone, oz = Math.sin(b) * gone
+    g.setTransform(ratio, 0, 0, ratio, 0, 0)
+    g.clearRect(0, 0, floor.width, floor.height)
+    g.fillStyle = getComputedStyle(document.body).getPropertyValue('--dim')
+    const mod = (v) => ((v % gap) + gap) % gap
+    for (let z = -372 - mod(oz); z < 440; z += gap) {
+      for (let x = -372 - mod(ox); x < 440; x += gap) {
+        const fade = 1 - Math.hypot(x, z) / 270
+        if (fade <= 0) continue
+        g.globalAlpha = Math.min(0.55, fade)
+        g.beginPath()
+        g.ellipse(cx + x, cy + z * SIN, 3, 3 * SIN, 0, 0, 7)
+        g.fill()
+      }
+    }
+    g.globalAlpha = 1
+    g.fillStyle = '#f0654f'
+    g.beginPath()
+    g.ellipse(cx + Math.cos(a) * 235, cy + Math.sin(a) * 235 * SIN, 9, 9 * SIN, 0, 0, 7)
+    g.fill()
+  }
+
+  for (const n of ORDER) {
+    const c = clips[n], s = document.createElement('section'), h = document.createElement('h2')
+    h.textContent = NAMES[n]
+    const info = document.createElement('small')
+    info.textContent = c.stride ? `步幅 ${Math.round((c.stride * 200) / 2.45)} px` : c.seconds ? `${c.seconds.toFixed(2)} 秒` : '随滚动距离'
+    h.append(info)
+    const strip = document.createElement('div')
+    strip.className = 'strip'
+    cells[n] = Array.from({ length: SHOTS }, (_, i) => {
+      const at = clips[n].seconds && !clips[n].loop ? i / (SHOTS - 1.001) * 0.999 : i / SHOTS
+      const b = button(strip, '', () => { clip = n; seek(at); scrollTo({ top: 0, behavior: 'smooth' }) }, `${NAMES[n]} ${i + 1}/${SHOTS}`)
+      b.className = 'cell'
+      const k = document.createElement('canvas')
+      k.width = thumb.canvas.width
+      k.height = thumb.canvas.height
+      k.style.cssText = `display:block;width:${VIEW.w * SMALL}px;height:${VIEW.h * SMALL}px`
+      b.append(k)
+      return { b, k, at }
+    })
+    s.append(h, strip)
+    $('strips').append(s)
+  }
+
+  const side = (a, n) => (Math.cos(a) < 0 && n !== 'fall' ? -1 : 1)
+  function render(v, n, at, a) {
+    const spun = sample(pose, n, at) * side(a, n)
+    return v.draw(pose, a + spun, { yaw: 0.74 * Math.cos(a + spun) * glance(n), nod: -0.087 * glance(n) }, { shut: shutness(pose) })
+  }
+  let waiting = 0
+  function strips() { // redrawn a little after the heading settles
+    clearTimeout(waiting)
+    waiting = setTimeout(() => {
+      const a = (heading * Math.PI) / 180
+      for (const n of ORDER) for (const { k, at } of cells[n]) {
+        render(thumb, n, at, a)
+        const g = k.getContext('2d')
+        g.clearRect(0, 0, k.width, k.height)
+        g.drawImage(thumb.canvas, 0, 0)
+      }
+    }, 120)
+  }
+  function sync(turned) {
+    for (const [n, b] of clipButtons) b.setAttribute('aria-pressed', n === clip)
+    for (const [s, b] of speedButtons) b.setAttribute('aria-pressed', s === speed)
+    for (const [n, b] of coatButtons) b.setAttribute('aria-pressed', n === coat)
+    $('toggle').textContent = playing ? '暂停' : '播放'
+    $('turn').value = heading
+    $('angle').textContent = `${heading}°`
+    for (const n of ORDER) for (const { b } of cells[n]) b.classList.remove('now')
+    if (turned) strips()
+  }
+  function tick(now) {
+    if (playing) time += Math.min(0.1, (now - last) / 1000) * speed
+    last = now
+    const a = (heading * Math.PI) / 180, v = u()
+    rollFloor(a)
+    const head = render(view, clip, v, a)
+    const g = fx.getContext('2d'), k = (UNIT / FINE) * ratio
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.clearRect(0, 0, fx.width, fx.height)
+    g.setTransform(k, 0, 0, k, cx * ratio, cy * ratio)
+    if (head) effects(g, clip, a, v, time, head)
+    const near = cells[clip].reduce((m, c) => (c.at <= v + 1e-6 ? c : m), cells[clip][0])
+    if (!near.b.classList.contains('now')) { for (const c of cells[clip]) c.b.classList.remove('now'); near.b.classList.add('now') }
+    $('count').textContent = `${(v * long(clip)).toFixed(2)} / ${long(clip).toFixed(2)} 秒`
+    $('scrub').value = v * 1000
+    requestAnimationFrame(tick)
+  }
+  ready.then(() => {
+    place()
+    sync(true)
+    requestAnimationFrame((t) => { last = t; tick(t) })
+  })
+</script>
+</body>
+</html>

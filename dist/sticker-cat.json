@@ -1,0 +1,45 @@
+{
+  "image": "sticker-cat.png",
+  "size": 110,
+  "scale": 2,
+  "frameWidth": 160,
+  "frameHeight": 140,
+  "columns": 16,
+  "rows": 5,
+  "anchor": {
+    "x": 133,
+    "y": 90
+  },
+  "clips": {
+    "idle": {
+      "start": 0,
+      "frames": 16,
+      "fps": 8,
+      "loop": true
+    },
+    "walk": {
+      "start": 16,
+      "frames": 8,
+      "fps": 12,
+      "loop": true
+    },
+    "run": {
+      "start": 32,
+      "frames": 8,
+      "fps": 16,
+      "loop": true
+    },
+    "swat": {
+      "start": 48,
+      "frames": 6,
+      "fps": 18,
+      "loop": false
+    },
+    "sleep": {
+      "start": 64,
+      "frames": 12,
+      "fps": 6,
+      "loop": true
+    }
+  }
+}
