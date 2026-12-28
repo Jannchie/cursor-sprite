@@ -244,13 +244,14 @@
     ${(LOOK.patches || []).map(patch).join('\n    ')}
     return c;
   }
+  uniform vec3 mark; uniform vec4 claw; // colour of the markings; that of the claws, and whether it has one
   vec4 inked() { // colour, and in alpha which area this is: a line is drawn where areas meet
-    if (uv.y > 0.1) return vec4(vcol, 0.95 - 0.1 * floor(uv.y * 4.0 + 0.5));
+    if (uv.y > 0.1) return vec4(mix(vcol, claw.rgb, claw.a), 0.95 - 0.1 * floor(uv.y * 4.0 + 0.5));
     float turned = atan(at.x, ${num(LOOK.axis)} - at.y), a = abs(turned);
     float fray = 0.13 * abs(fract(atan(at.x, at.z - 0.44) * 1.6) * 2.0 - 1.0);
-    if (uv.x > 0.42 + fray) return vec4(marked(${vec(LOOK.mark)}), 0.95);
+    if (uv.x > 0.42 + fray) return vec4(marked(mark), 0.95);
     if (uv.x < -0.4 && at.z > 1.08 || at.z > 0.80 && atan(at.z - ${num(LOOK.capMiddle)}, length(vec2(at.x, at.y - ${num(LOOK.axis)}))) > radians(capEdge(a))) {
-      vec3 c = marked(${vec(LOOK.mark)});
+      vec3 c = marked(mark);
       ${LOOK.inner ? `if (uv.x < -0.5 && up.y < -0.35 ) { vec2 q = vec2(abs(at.x), at.z) - ${vec(LOOK.inner.at)}; q.x -= q.y * ${num(LOOK.inner.lean || 0)}; if (length(q / ${vec(LOOK.inner.size)}) < 1.0) c = ${vec(LOOK.inner.colour)}; }` : ''}
       vec2 e = vec2(abs(at.x), at.z);
       float fold = min(${[[9, 9, 9, 10], ...(LOOK.folds || [])].map(([a, b, c, d]) => `stroke(e, ${vec([a, b])}, ${vec([c, d])})`).reduce((a, b) => `min(${a}, ${b})`)}, 1.0);
@@ -390,13 +391,22 @@
 
   // Fur, the markings (muzzle, chest, paws, tail tip), lines, closed eyes, outline and iris.
   const COATS = {
-    mochi: { fur: [0.985, 0.98, 0.965], marks: [0.985, 0.98, 0.965], line: [0.10, 0.10, 0.12], lash: [0.10, 0.10, 0.12], ink: [0.10, 0.10, 0.12], iris: [0.995, 0.99, 0.98] },
+    kimera: { fur: [0.985, 0.98, 0.965], marks: [0.985, 0.98, 0.965], line: [0.10, 0.10, 0.12], lash: [0.10, 0.10, 0.12], ink: [0.10, 0.10, 0.12], iris: [0.995, 0.99, 0.98] },
     black: { fur: DATA.ink, marks: DATA.ink, line: [0.42, 0.4, 0.53], lash: [0.74, 0.72, 0.82], ink: DATA.ink, iris: [0.42, 0.86, 0.62] },
     white: { fur: [0.985, 0.978, 0.955], marks: [0.985, 0.978, 0.955], line: [0.66, 0.64, 0.72], lash: [0.3, 0.28, 0.37], ink: [0.2, 0.18, 0.26], iris: [0.3, 0.62, 0.92], whites: [0.79, 0.87, 0.94] },
     tuxedo: { fur: DATA.ink, marks: [0.985, 0.975, 0.945], line: DATA.line, lash: DATA.lash, ink: DATA.ink, iris: [0.42, 0.86, 0.62] },
   }
 
-  if (DATA.foreign) COATS[DATA.defaultCoat] = { ...COATS.mochi, line: DATA.line, lash: DATA.lash, ink: DATA.ink }
+  if (DATA.foreign) COATS[DATA.defaultCoat] = { ...COATS.kimera, line: DATA.line, lash: DATA.lash, ink: DATA.ink }
+
+  /** The coat of a name. Kimera comes in any colour: "kimera#f0563a" has that one where it is blue. */
+  function coatOf(called) {
+    const name = String(called).replace(/^mochi(?=#|$)/, 'kimera') // its name in 0.1
+    const [, base, hex] = /^(\w+)#([0-9a-f]{6})$/i.exec(name) || []
+    if (!hex || !PAINT || DATA.foreign || base !== DATA.defaultCoat) return COATS[name]
+    const mark = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    return { ...COATS[base], mark, claw: [...mark.map((v) => 0.45 * v + 0.55), 1] }
+  }
 
   /** The texture in another coat: flat colours are swapped one for one. */
   function dye(coat) {
@@ -432,7 +442,7 @@
   }
   const density = () => Math.min(3, window.devicePixelRatio || 1)
   function createView(unit, ratio = density(), coatName = DATA.defaultCoat || 'black') {
-    let coat = COATS[coatName] || COATS[DATA.defaultCoat] || COATS.black
+    let worn = coatName, coat = coatOf(worn) || COATS[DATA.defaultCoat] || COATS.black
     const canvas = document.createElement('canvas')
     const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true })
     if (!gl) return null
@@ -566,6 +576,7 @@
       gl.uniform4f(surface.at('view'), VIEW.x, VIEW.y, wide / unit, high / unit)
       gl.uniform1f(surface.at('pivot'), DATA.pivot)
       gl.uniform3fv(surface.at('tint'), coat.iris)
+      if (LOOK) { gl.uniform3fv(surface.at('mark'), coat.mark || LOOK.mark); gl.uniform4fv(surface.at('claw'), coat.claw || [0, 0, 0, 0]) }
       gl.uniform1f(surface.at('shut'), mood.shut || 0)
       // Any look to the side reads as a full sidelong glance; at rest the pupils already sit a little off centre.
       gl.uniform2f(surface.at('gaze'), GLANCE * Math.tanh(0.5 - (face.eyeYaw || 0) * 16), -(face.eyeNod || 0) * 0.16)
@@ -606,7 +617,13 @@
       }
       return { ...place(DATA.top || [0, 0.83, 0]), mouth: place(MOUTH) }
     }
-    const wear = (name) => { if (COATS[name] && COATS[name] !== coat) { coat = COATS[name]; if (!PAINT) ready = false } }
+    const wear = (name) => {
+      const next = name !== worn && coatOf(name)
+      if (!next) return
+      worn = name
+      coat = next
+      if (!PAINT) ready = false
+    }
     return { canvas, draw, wear, unit, dispose: () => gl.getExtension('WEBGL_lose_context')?.loseContext() }
   }
 
@@ -1816,11 +1833,15 @@
   const TEXT = 'input,textarea,[contenteditable]'
 
   // Every cat adds the coats it has to those of the page, so that a crowd can be made of cats from several files.
-  const kind = { single, createView, sample, shutness, reach: DATA.reach }
+  const kind = { single, createView, sample, shutness, reach: DATA.reach, dyes: !!PAINT } // dyes: one view does for all of its coats
   if (!DATA.foreign) for (const c of PAINT ? [DATA.defaultCoat] : ['black', 'white', 'tuxedo']) CLAN[c] = kind
+  if (!DATA.foreign && PAINT) Object.defineProperty(CLAN, 'mochi', { value: kind, configurable: true }) // the name of Kimera in 0.1; not listed
+
+  /** The engine that draws a coat, if it is on the page; what follows a # is the coat's colour. */
+  const kinOf = (coat) => CLAN[String(coat).split('#')[0]]
 
   /** One cat, or with `count` a crowd of them; see crowd below. */
-  const start = (options = {}) => (options.count === undefined ? (CLAN[options.coat]?.single || single)(options) : crowd(options))
+  const start = (options = {}) => (options.count === undefined ? (kinOf(options.coat)?.single || single)(options) : crowd(options))
 
   /** `stage` is what a cat in a crowd shares with the others. */
   function single(options, stage = null) {
@@ -1836,7 +1857,7 @@
     const cat = new Walker(), blend = new Blend()
     cat.drift = skid
     let giddy = dizzyAfter > 0 ? dizzyAfter : Infinity // circles round it until it topples; never at 0
-    let pace = 1, worn = COATS[coat] ? coat : DATA.defaultCoat || 'black'
+    let pace = 1, worn = coatOf(coat) ? coat : DATA.defaultCoat || 'black'
 
     // ------------------------------------------------------------ the page
     const root = stage?.root || document.createElement('div')
@@ -1900,7 +1921,7 @@
     let vx = 0, vz = 0 // its velocity over the floor, smoothed, in units a second
     let drift = 0 // how far it has crept since the cat dozed off
     let left = 0, right = 0, press = null, dragging = false, native = false, lastClick = -1e9
-    let swing = 0, travelled = 0, swings = [], aim = null, whirl = 0
+    let swing = 0, travelled = 0, swings = [], aim = null, whirl = 0, turnless = 0 // turned about the cat so far, and since when it has not turned on
     let toRoll = 0, sinceWheel = 1e9, tumble = 0, shaking = 0 // tumble: turns a second
     const squash = new Spring(19, 0.4) // flatter and longer than it is
 
@@ -1926,7 +1947,7 @@
       }
       if (Math.hypot(dx, dy) > 3) { // round and round is stirring
         const a = Math.atan2(dy, dx)
-        if (aim !== null && Math.abs(wrap(a - aim)) < 2) whirl += wrap(a - aim)
+        if (aim !== null && Math.abs(wrap(a - aim)) < 2) { whirl += wrap(a - aim); turnless = 0 }
         aim = a
       }
       hx = e.clientX
@@ -2056,7 +2077,8 @@
       sinceWheel += dt
       if (left) left += dt
       if (right) right += dt
-      whirl *= Math.exp(-dt / Math.min(giddy, 20))
+      turnless += dt
+      if (turnless > 0.25) whirl *= Math.exp(-dt / 0.6) // it only comes to itself once the pointer stops circling
       const speed = Math.hypot(hx - px, hy - py) / dt
       const ease = 1 - Math.exp(-24 * dt)
       vx += ((hx - px) / unit / dt - vx) * ease
@@ -2628,7 +2650,7 @@
       get paws() { return LEGS.map((n) => `${n}${cat.paws[n].swing.toFixed(2)}/${(cat[n]?.k || 1).toFixed(2)}`).join(' ') + (cat.whip ? ` whip ${cat.whip.planted}` : '') + (cat.air ? ' air' : '') },
       /** black, white or tuxedo */
       get coat() { return worn },
-      set coat(v) { if (COATS[v]) view.wear((worn = v)) },
+      set coat(v) { if (coatOf(v)) view.wear((worn = v)) },
       /** Whether sharp turns at speed are taken as a skid. */
       get drift() { return cat.drift },
       set drift(v) { cat.drift = !!v },
@@ -2658,14 +2680,16 @@
   function crowd(options) {
     const { size = 200, coat, coats = [coat || DATA.defaultCoat || 'black'], sleepAfter = 20000 } = options
     const unit = size / 2.45, most = 30
-    const root = document.createElement('div'), views = {}, cats = []
+    const root = document.createElement('div'), views = new Map(), cats = []
     const flock = new Flock(DATA.reach)
-    const kin = (coat) => CLAN[coat] || CLAN[DATA.defaultCoat || 'black']
+    const kin = (coat) => kinOf(coat) || CLAN[DATA.defaultCoat || 'black']
     let x = 0, y = 0, seen = false, raf = 0, last = performance.now(), pace = 1, busy = false, ratio = density()
 
     /** The picture is drawn on a shared view, then copied to the cat's own canvas. */
     function view(coat) {
-      const shared = (views[coat] ??= kin(coat).createView(unit, undefined, coat))
+      const from = kin(coat), key = from.dyes ? from : coat
+      if (!views.has(key)) views.set(key, from.createView(unit, undefined, coat))
+      const shared = views.get(key)
       if (!shared) return null
       const canvas = document.createElement('canvas')
       canvas.width = shared.canvas.width
@@ -2675,11 +2699,12 @@
       return {
         canvas,
         draw(...a) {
+          shared.wear(coat)
           const head = shared.draw(...a)
           if (head) { g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(shared.canvas, 0, 0) }
           return head
         },
-        wear() {},
+        wear(name) { if (kin(name) === from) coat = name },
       }
     }
     function add() {
@@ -2716,7 +2741,8 @@
       last = now
       if (density() !== ratio) { // the cats ask for views of the new size themselves
         ratio = density()
-        for (const k in views) { views[k]?.dispose(); delete views[k] }
+        for (const v of views.values()) v?.dispose()
+        views.clear()
       }
       if (seen && dt) flock.update(dt, x / unit, y / SIN / unit, innerWidth / unit, innerHeight / SIN / unit)
       for (const one of cats) one.tick(now)
@@ -2748,7 +2774,7 @@
         cancelAnimationFrame(raf)
         for (const n of heard) removeEventListener(n, onMove)
         for (const one of cats) one.stop()
-        for (const v of Object.values(views)) v?.dispose()
+        for (const v of views.values()) v?.dispose()
         root.remove()
       },
     }
@@ -2759,11 +2785,11 @@
 
   // ----------------------------------------------------------------- breed
   // Cats from other people's model files; the format is described in docs/model-format.md.
-  // A file holds data only. What it leaves out - bones, moves - is borrowed from Mochi, and
+  // A file holds data only. What it leaves out - bones, moves - is borrowed from Kimera, and
   // joints it has moved are moved in the borrowed moves as well.
 
   const FORMAT = 'cursor-sprite/1'
-  const BUILT_IN = ['shorthair', 'mochi', 'black', 'white', 'tuxedo']
+  const BUILT_IN = ['shorthair', 'kimera', 'mochi', 'black', 'white', 'tuxedo']
   const MESH = { pos: 6, nor: 6, tex: 4, paint: 6, bone: 4, weight: 4 } // bytes to a vertex
   const SKELETON = ['parents', 'rig', 'head', 'lids', 'bind', 'home', 'closed', 'stream', 'clips']
   const MANNERS = ['step', 'beat', 'bounce', 'lean', 'tail', 'ears', 'tempo']
@@ -2792,7 +2818,7 @@
 
     const own = SKELETON.filter((k) => k in file)
     if (own.length && own.length < SKELETON.length) say(`a skeleton of its own needs all of ${SKELETON.join(', ')}; missing ${SKELETON.filter((k) => !(k in file)).join(', ')}`)
-    else if (!own.length && !base) say('it borrows the bones and moves of Mochi: load dist/kitty.js first')
+    else if (!own.length && !base) say('it borrows the bones and moves of Kimera: load dist/kitty.js first')
     if (bad.length) return bad
     const body = own.length ? file : base, bones = Array.isArray(body.parents) ? body.parents.length : 0
     if (own.length) {
@@ -2827,7 +2853,7 @@
     const lo = [9, 9, 9], hi = [-9, -9, -9]
     new Int16Array(data.pos.buffer).forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v / 8192); hi[i % 3] = Math.max(hi[i % 3], v / 8192) })
     if (lo[2] < -0.06 || lo[2] > 0.06) say(`the paws must stand on z = 0; the lowest point is at ${lo[2].toFixed(3)}`)
-    if (hi[2] < 0.7 || hi[2] > 1.9) say(`it is ${hi[2].toFixed(2)} tall; 0.7 to 1.9 fits the picture (Mochi: 1.5)`)
+    if (hi[2] < 0.7 || hi[2] > 1.9) say(`it is ${hi[2].toFixed(2)} tall; 0.7 to 1.9 fits the picture (Kimera: 1.5)`)
     if (hi[0] > 0.9 || lo[0] < -0.9 || lo[1] < -0.9 || hi[1] > 1.3) say('it reaches out of the picture: keep x within 0.9 and y within -0.9 to 1.3')
 
     for (const k of ['reach', 'pivot']) if (k in file && !(file[k] > -1 && file[k] < 1.5)) say(`"${k}" must be a number of floor units`)
@@ -2914,7 +2940,7 @@
       if (!r.ok) throw new Error(`${source}: ${r.status}`)
       file = await r.json()
     } else if (source instanceof Blob) file = JSON.parse(await source.text())
-    const base = window.StickerCat.bases.mochi, bad = check(file, base)
+    const base = window.StickerCat.bases.kimera, bad = check(file, base)
     if (bad.length) throw new Error(`This model cannot be used:\n- ${bad.join('\n- ')}`)
     return adopt(file, base)
   }
@@ -2924,5 +2950,5 @@
   const bases = { ...window.StickerCat?.bases, kitty: DATA }
   /** The standard cat, unless another coat is asked for. */
   const start = (options = {}) => engine.start({ ...options, coat: options.coat ?? (engine.clan.shorthair && 'shorthair') })
-  window.StickerCat = { ...engine, start, bases, load, check: (file) => check(file, bases.mochi) }
+  window.StickerCat = { ...engine, start, bases, load, check: (file) => check(file, bases.kimera) }
 })()

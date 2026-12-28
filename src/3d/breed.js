@@ -1,10 +1,10 @@
   // ----------------------------------------------------------------- breed
   // Cats from other people's model files; the format is described in docs/model-format.md.
-  // A file holds data only. What it leaves out - bones, moves - is borrowed from Mochi, and
+  // A file holds data only. What it leaves out - bones, moves - is borrowed from Kimera, and
   // joints it has moved are moved in the borrowed moves as well.
 
   const FORMAT = 'cursor-sprite/1'
-  const BUILT_IN = ['shorthair', 'mochi', 'black', 'white', 'tuxedo']
+  const BUILT_IN = ['shorthair', 'kimera', 'mochi', 'black', 'white', 'tuxedo']
   const MESH = { pos: 6, nor: 6, tex: 4, paint: 6, bone: 4, weight: 4 } // bytes to a vertex
   const SKELETON = ['parents', 'rig', 'head', 'lids', 'bind', 'home', 'closed', 'stream', 'clips']
   const MANNERS = ['step', 'beat', 'bounce', 'lean', 'tail', 'ears', 'tempo']
@@ -33,7 +33,7 @@
 
     const own = SKELETON.filter((k) => k in file)
     if (own.length && own.length < SKELETON.length) say(`a skeleton of its own needs all of ${SKELETON.join(', ')}; missing ${SKELETON.filter((k) => !(k in file)).join(', ')}`)
-    else if (!own.length && !base) say('it borrows the bones and moves of Mochi: load dist/kitty.js first')
+    else if (!own.length && !base) say('it borrows the bones and moves of Kimera: load dist/kitty.js first')
     if (bad.length) return bad
     const body = own.length ? file : base, bones = Array.isArray(body.parents) ? body.parents.length : 0
     if (own.length) {
@@ -68,7 +68,7 @@
     const lo = [9, 9, 9], hi = [-9, -9, -9]
     new Int16Array(data.pos.buffer).forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v / 8192); hi[i % 3] = Math.max(hi[i % 3], v / 8192) })
     if (lo[2] < -0.06 || lo[2] > 0.06) say(`the paws must stand on z = 0; the lowest point is at ${lo[2].toFixed(3)}`)
-    if (hi[2] < 0.7 || hi[2] > 1.9) say(`it is ${hi[2].toFixed(2)} tall; 0.7 to 1.9 fits the picture (Mochi: 1.5)`)
+    if (hi[2] < 0.7 || hi[2] > 1.9) say(`it is ${hi[2].toFixed(2)} tall; 0.7 to 1.9 fits the picture (Kimera: 1.5)`)
     if (hi[0] > 0.9 || lo[0] < -0.9 || lo[1] < -0.9 || hi[1] > 1.3) say('it reaches out of the picture: keep x within 0.9 and y within -0.9 to 1.3')
 
     for (const k of ['reach', 'pivot']) if (k in file && !(file[k] > -1 && file[k] < 1.5)) say(`"${k}" must be a number of floor units`)
@@ -155,7 +155,7 @@
       if (!r.ok) throw new Error(`${source}: ${r.status}`)
       file = await r.json()
     } else if (source instanceof Blob) file = JSON.parse(await source.text())
-    const base = window.StickerCat.bases.mochi, bad = check(file, base)
+    const base = window.StickerCat.bases.kimera, bad = check(file, base)
     if (bad.length) throw new Error(`This model cannot be used:\n- ${bad.join('\n- ')}`)
     return adopt(file, base)
   }

@@ -741,7 +741,7 @@ def export():
                  legs={k: [index[b] for b in LEGS[k]] for k in ("HL", "HR", "FL", "FR")}),
         reach=REACH, pivot=PIVOT.y, head=index["Bone.002"], lids=lids, parents=parents, clips=clips,
         line=list(PALETTE["dark"]), ink=list(PALETTE["dark"]), lash=list(PALETTE["dark"]),
-        count=count, defaultCoat="mochi", top=[0, 0.68, 0], mouthpos=[0, -0.50, FACE["mouth"]],
+        count=count, defaultCoat="kimera", top=[0, 0.68, 0], mouthpos=[0, -0.50, FACE["mouth"]],
         look=dict(FACE, mark=PALETTE["blue"], fur=PALETTE["fur"], tongue=PALETTE["tongue"]),
         bind=pack(bind, 8192), home=pack(home, 8192), closed=pack(closed[lids], 8192), stream=pack(stream, 8192),
         pos=pack(pos, 8192), nor=pack(nor, 32767), tex=pack(tex, 32767), paint=pack(paint.ravel(), 4096),

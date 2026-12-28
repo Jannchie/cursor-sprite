@@ -8,7 +8,7 @@ const out = process.argv[4] || 'dist/kitty.js'
 const STANDARD = 'shorthair' // built from models/, by the same means as anyone's own cat
 const about = name === 'kitty'
   ? 'Cat: "Cute Little Kitty" by Diskette96, CC BY 4.0, changed. See CREDITS.md.'
-  : 'Cat: "Mochi", built from its own primitives for this project.'
+  : 'Cat: "Kimera", built from its own primitives for this project.'
 const read = (f) => readFileSync(f, 'utf8')
 const skin = existsSync(`${dir}/texture.png`) ? `'data:image/png;base64,${readFileSync(`${dir}/texture.png`).toString('base64')}'` : 'null'
 const js = `/* ${about}
@@ -23,10 +23,10 @@ ${['model', 'gait', 'blend', 'effects', 'flock', 'cat'].map((f) => read(`src/3d/
 ${read('src/3d/breed.js')}
   const DATA = ${read(`${dir}/${name}.json`)}
   const { kind, ...engine } = breed(DATA, ${skin})
-  const bases = { ...window.StickerCat?.bases, ${name}: DATA }
+  const bases = { ...window.StickerCat?.bases, ${name === 'mochi' ? 'kimera' : name}: DATA }
 ${name === 'mochi' ? `  adopt(${read(`models/${STANDARD}.json`).trim()}, DATA)\n` : ''}  /** The standard cat, unless another coat is asked for. */
   const start = (options = {}) => engine.start({ ...options, coat: options.coat ?? (engine.clan.${STANDARD} && '${STANDARD}') })
-  window.StickerCat = { ...engine, start, bases, load, check: (file) => check(file, bases.mochi) }
+  window.StickerCat = { ...engine, start, bases, load, check: (file) => check(file, bases.kimera) }
 })()
 `
 writeFileSync(out, js)

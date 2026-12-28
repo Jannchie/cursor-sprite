@@ -43,9 +43,9 @@ Copy [`dist/kitty.js`](dist/kitty.js) into the site and start it:
 | Option | Default | |
 |---|---|---|
 | `size` | `200` | Size of the cat in CSS pixels |
-| `coat` | `shorthair` | The cat: `shorthair` (American Shorthair) or `mochi` |
+| `coat` | `shorthair` | The cat: `shorthair` (American Shorthair), or `kimera`. Kimera comes in any colour: `kimera#f0563a` |
 | `count` | none | Number of cats, up to 30. They keep their distance and avoid one another on the way; `cat.count` can be changed at any time |
-| `coats` | none | Cats for a mixed flock, dealt in turn, such as `['shorthair', 'mochi']` |
+| `coats` | none | Cats for a mixed flock, dealt in turn, such as `['shorthair', 'kimera']` |
 | `sleepAfter` | `20000` | Milliseconds of rest before it falls asleep |
 | `dizzyAfter` | `2` | Turns of the pointer around the cat that make it dizzy; `0` never does |
 | `hideCursor` | `false` | Replace the system pointer with a dot |

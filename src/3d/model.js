@@ -237,13 +237,14 @@
     ${(LOOK.patches || []).map(patch).join('\n    ')}
     return c;
   }
+  uniform vec3 mark; uniform vec4 claw; // colour of the markings; that of the claws, and whether it has one
   vec4 inked() { // colour, and in alpha which area this is: a line is drawn where areas meet
-    if (uv.y > 0.1) return vec4(vcol, 0.95 - 0.1 * floor(uv.y * 4.0 + 0.5));
+    if (uv.y > 0.1) return vec4(mix(vcol, claw.rgb, claw.a), 0.95 - 0.1 * floor(uv.y * 4.0 + 0.5));
     float turned = atan(at.x, ${num(LOOK.axis)} - at.y), a = abs(turned);
     float fray = 0.13 * abs(fract(atan(at.x, at.z - 0.44) * 1.6) * 2.0 - 1.0);
-    if (uv.x > 0.42 + fray) return vec4(marked(${vec(LOOK.mark)}), 0.95);
+    if (uv.x > 0.42 + fray) return vec4(marked(mark), 0.95);
     if (uv.x < -0.4 && at.z > 1.08 || at.z > 0.80 && atan(at.z - ${num(LOOK.capMiddle)}, length(vec2(at.x, at.y - ${num(LOOK.axis)}))) > radians(capEdge(a))) {
-      vec3 c = marked(${vec(LOOK.mark)});
+      vec3 c = marked(mark);
       ${LOOK.inner ? `if (uv.x < -0.5 && up.y < -0.35 ) { vec2 q = vec2(abs(at.x), at.z) - ${vec(LOOK.inner.at)}; q.x -= q.y * ${num(LOOK.inner.lean || 0)}; if (length(q / ${vec(LOOK.inner.size)}) < 1.0) c = ${vec(LOOK.inner.colour)}; }` : ''}
       vec2 e = vec2(abs(at.x), at.z);
       float fold = min(${[[9, 9, 9, 10], ...(LOOK.folds || [])].map(([a, b, c, d]) => `stroke(e, ${vec([a, b])}, ${vec([c, d])})`).reduce((a, b) => `min(${a}, ${b})`)}, 1.0);
@@ -383,13 +384,22 @@
 
   // Fur, the markings (muzzle, chest, paws, tail tip), lines, closed eyes, outline and iris.
   const COATS = {
-    mochi: { fur: [0.985, 0.98, 0.965], marks: [0.985, 0.98, 0.965], line: [0.10, 0.10, 0.12], lash: [0.10, 0.10, 0.12], ink: [0.10, 0.10, 0.12], iris: [0.995, 0.99, 0.98] },
+    kimera: { fur: [0.985, 0.98, 0.965], marks: [0.985, 0.98, 0.965], line: [0.10, 0.10, 0.12], lash: [0.10, 0.10, 0.12], ink: [0.10, 0.10, 0.12], iris: [0.995, 0.99, 0.98] },
     black: { fur: DATA.ink, marks: DATA.ink, line: [0.42, 0.4, 0.53], lash: [0.74, 0.72, 0.82], ink: DATA.ink, iris: [0.42, 0.86, 0.62] },
     white: { fur: [0.985, 0.978, 0.955], marks: [0.985, 0.978, 0.955], line: [0.66, 0.64, 0.72], lash: [0.3, 0.28, 0.37], ink: [0.2, 0.18, 0.26], iris: [0.3, 0.62, 0.92], whites: [0.79, 0.87, 0.94] },
     tuxedo: { fur: DATA.ink, marks: [0.985, 0.975, 0.945], line: DATA.line, lash: DATA.lash, ink: DATA.ink, iris: [0.42, 0.86, 0.62] },
   }
 
-  if (DATA.foreign) COATS[DATA.defaultCoat] = { ...COATS.mochi, line: DATA.line, lash: DATA.lash, ink: DATA.ink }
+  if (DATA.foreign) COATS[DATA.defaultCoat] = { ...COATS.kimera, line: DATA.line, lash: DATA.lash, ink: DATA.ink }
+
+  /** The coat of a name. Kimera comes in any colour: "kimera#f0563a" has that one where it is blue. */
+  function coatOf(called) {
+    const name = String(called).replace(/^mochi(?=#|$)/, 'kimera') // its name in 0.1
+    const [, base, hex] = /^(\w+)#([0-9a-f]{6})$/i.exec(name) || []
+    if (!hex || !PAINT || DATA.foreign || base !== DATA.defaultCoat) return COATS[name]
+    const mark = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    return { ...COATS[base], mark, claw: [...mark.map((v) => 0.45 * v + 0.55), 1] }
+  }
 
   /** The texture in another coat: flat colours are swapped one for one. */
   function dye(coat) {
@@ -425,7 +435,7 @@
   }
   const density = () => Math.min(3, window.devicePixelRatio || 1)
   function createView(unit, ratio = density(), coatName = DATA.defaultCoat || 'black') {
-    let coat = COATS[coatName] || COATS[DATA.defaultCoat] || COATS.black
+    let worn = coatName, coat = coatOf(worn) || COATS[DATA.defaultCoat] || COATS.black
     const canvas = document.createElement('canvas')
     const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true })
     if (!gl) return null
@@ -559,6 +569,7 @@
       gl.uniform4f(surface.at('view'), VIEW.x, VIEW.y, wide / unit, high / unit)
       gl.uniform1f(surface.at('pivot'), DATA.pivot)
       gl.uniform3fv(surface.at('tint'), coat.iris)
+      if (LOOK) { gl.uniform3fv(surface.at('mark'), coat.mark || LOOK.mark); gl.uniform4fv(surface.at('claw'), coat.claw || [0, 0, 0, 0]) }
       gl.uniform1f(surface.at('shut'), mood.shut || 0)
       // Any look to the side reads as a full sidelong glance; at rest the pupils already sit a little off centre.
       gl.uniform2f(surface.at('gaze'), GLANCE * Math.tanh(0.5 - (face.eyeYaw || 0) * 16), -(face.eyeNod || 0) * 0.16)
@@ -599,6 +610,12 @@
       }
       return { ...place(DATA.top || [0, 0.83, 0]), mouth: place(MOUTH) }
     }
-    const wear = (name) => { if (COATS[name] && COATS[name] !== coat) { coat = COATS[name]; if (!PAINT) ready = false } }
+    const wear = (name) => {
+      const next = name !== worn && coatOf(name)
+      if (!next) return
+      worn = name
+      coat = next
+      if (!PAINT) ready = false
+    }
     return { canvas, draw, wear, unit, dispose: () => gl.getExtension('WEBGL_lose_context')?.loseContext() }
   }

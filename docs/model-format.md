@@ -4,7 +4,7 @@ A cat is one JSON file. It holds data only, no code. `StickerCat.load()` checks 
 
 ```js
 const name = await StickerCat.load('ginger.json') // an address, a File or Blob, or the parsed object
-StickerCat.start({ coat: name })                  // or among others: { count: 6, coats: [name, 'shorthair', 'mochi'] }
+StickerCat.start({ coat: name })                  // or among others: { count: 6, coats: [name, 'shorthair', 'kimera'] }
 ```
 
 `dist/crowd.html` accepts model files by file picker or drag and drop.
@@ -15,7 +15,7 @@ There are two ways to make a file: from a [recipe](#recipes), which needs no 3D 
 
 The cat faces −Y, up is +Z, and the paws stand on z = 0. x runs from side to side.
 
-| | Mochi |
+| | Kimera |
 |---|---|
 | Height, with ears | 1.5 (0.7 to 1.9 is accepted) |
 | Eyes | x ±0.196, z 0.985 |
@@ -28,7 +28,7 @@ The cat faces −Y, up is +Z, and the paws stand on z = 0. x runs from side to s
 | Field | Content |
 |---|---|
 | `format` | `"cursor-sprite/1"` |
-| `name` | 1–32 lowercase letters, digits or dashes. `shorthair`, `mochi`, `black`, `white` and `tuxedo` are taken |
+| `name` | 1–32 lowercase letters, digits or dashes. `shorthair`, `kimera`, `black`, `white` and `tuxedo` are taken |
 | `title`, `author`, `license` | Text |
 | `count` | Number of vertices, up to 65535 |
 
@@ -47,21 +47,21 @@ The mesh is little-endian binary in base64:
 
 ## Optional fields
 
-A field that is left out is borrowed from Mochi, so `dist/kitty.js` has to be loaded first.
+A field that is left out is borrowed from Kimera, so `dist/kitty.js` has to be loaded first.
 
 | Field | Content |
 |---|---|
-| `joints` | `{ name: [x, y, z] }`: joints that sit elsewhere than in Mochi. The borrowed moves are adapted. Names: `hips`, `chest`, `head`, `jaw`, `tail1`–`tail7`, `earL`, `earL2`, `earR`, `earR2`, and `HL`, `HR`, `FL`, `FR`, each also with `knee` and `foot` |
+| `joints` | `{ name: [x, y, z] }`: joints that sit elsewhere than in Kimera. The borrowed moves are adapted. Names: `hips`, `chest`, `head`, `jaw`, `tail1`–`tail7`, `earL`, `earL2`, `earR`, `earR2`, and `HL`, `HR`, `FL`, `FR`, each also with `knee` and `foot` |
 | `style` | How it moves, see below |
 | `look` | The face and markings, see below. Without it the cat has no drawn face |
 | `ink`, `line`, `lash` | Colours of the outline, inner lines and lashes, as three numbers from 0 to 1 |
 | `reach`, `pivot`, `top`, `mouthpos` | How far a paw reaches, the turning point, the top of the head and the mouth |
 
-A skeleton of its own needs all of `parents`, `rig`, `head`, `lids`, `bind`, `home`, `closed`, `stream` and `clips`, with every clip that Mochi has.
+A skeleton of its own needs all of `parents`, `rig`, `head`, `lids`, `bind`, `home`, `closed`, `stream` and `clips`, with every clip that Kimera has.
 
 ### `style`
 
-Factors from 0.4 to 2, where 1 is Mochi: `step` (length of a step), `beat` (rate of steps), `bounce`, `lean`, `tail`, `ears`, `tempo` (speed of moves). `moves` lists what it does when idle: `groom`, `stretch`, `meow`.
+Factors from 0.4 to 2, where 1 is Kimera: `step` (length of a step), `beat` (rate of steps), `bounce`, `lean`, `tail`, `ears`, `tempo` (speed of moves). `moves` lists what it does when idle: `groom`, `stretch`, `meow`.
 
 ### `look`
 
@@ -72,7 +72,7 @@ Colours are three numbers from 0 to 1 in a model file, and `#rrggbb` in a recipe
 | `mark`, `fur`, `tongue` | Colours. Required, as are the next six |
 | `eye`, `eyeSize` | `[x, z]` of the eye, and its half width and half height |
 | `mouth` | Height of the mouth |
-| `axis`, `round`, `capMiddle` | The y of the axis through the head, the radius at which the face is drawn, and the z from which the angles of `cap` are measured. The defaults fit a head like Mochi's |
+| `axis`, `round`, `capMiddle` | The y of the axis through the head, the radius at which the face is drawn, and the z from which the angles of `cap` are measured. The defaults fit a head like Kimera's |
 | `iris` | Colour of the iris, with a round pupil. Without it the eye is a scribble of ink |
 | `sly` | 0 to 1: how far the upper lids slant. Default 1 |
 | `muzzle` | `grin` (default) or `small`, a nose with a closed mouth |
@@ -88,7 +88,7 @@ A patch is an ellipsoid at `at` with half axes `size`, turned by `turn` degrees 
 
 ## Recipes
 
-A recipe says how a cat differs from Mochi. [`models/shorthair.recipe.json`](../models/shorthair.recipe.json) is the one to start from; [`models/ginger.recipe.json`](../models/ginger.recipe.json) is a smaller example.
+A recipe says how a cat differs from Kimera. [`models/shorthair.recipe.json`](../models/shorthair.recipe.json) is the one to start from; [`models/ginger.recipe.json`](../models/ginger.recipe.json) is a smaller example.
 
 ```sh
 uv run src/3d/sculpt.py my-cat.recipe.json --out my-cat.json
@@ -105,5 +105,5 @@ It needs [uv](https://docs.astral.sh/uv/) and takes a few seconds.
 | `shape.legs` | `width`, `claws` (`true` or `false`) |
 | `shape.ears` | `points` (from root to tip), `width`, `taper`, `flat` |
 | `shape.tail` | `points` (at least 8 of `[y, z]`), `radii` (`[position, radius]`), `tufts` |
-| `look` | As above; `null` removes what Mochi has |
+| `look` | As above; `null` removes what Kimera has |
 | `style` | As above |

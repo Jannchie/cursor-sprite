@@ -43,9 +43,9 @@
 | オプション | 既定値 | |
 |---|---|---|
 | `size` | `200` | 猫の大きさ（CSS ピクセル） |
-| `coat` | `shorthair` | 猫の外見：`shorthair`（アメリカンショートヘア）または `mochi` |
+| `coat` | `shorthair` | 猫の外見：`shorthair`（アメリカンショートヘア）または `kimera`。Kimera は任意の色を指定できる：`kimera#f0563a` |
 | `count` | なし | 猫の数（最大 30 匹）。互いに間隔を保ち、移動中は避け合う。実行中も `cat.count` で変更できる |
-| `coats` | なし | 混成の群れに順に割り当てる外見。例：`['shorthair', 'mochi']` |
+| `coats` | なし | 混成の群れに順に割り当てる外見。例：`['shorthair', 'kimera']` |
 | `sleepAfter` | `20000` | 静止してから眠るまでのミリ秒数 |
 | `dizzyAfter` | `2` | ポインターが猫の周りを何周すると目を回すか。`0` では目を回さない |
 | `hideCursor` | `false` | システムのポインターを隠し、点で置き換える |

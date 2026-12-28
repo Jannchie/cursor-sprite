@@ -9,11 +9,15 @@
   const TEXT = 'input,textarea,[contenteditable]'
 
   // Every cat adds the coats it has to those of the page, so that a crowd can be made of cats from several files.
-  const kind = { single, createView, sample, shutness, reach: DATA.reach }
+  const kind = { single, createView, sample, shutness, reach: DATA.reach, dyes: !!PAINT } // dyes: one view does for all of its coats
   if (!DATA.foreign) for (const c of PAINT ? [DATA.defaultCoat] : ['black', 'white', 'tuxedo']) CLAN[c] = kind
+  if (!DATA.foreign && PAINT) Object.defineProperty(CLAN, 'mochi', { value: kind, configurable: true }) // the name of Kimera in 0.1; not listed
+
+  /** The engine that draws a coat, if it is on the page; what follows a # is the coat's colour. */
+  const kinOf = (coat) => CLAN[String(coat).split('#')[0]]
 
   /** One cat, or with `count` a crowd of them; see crowd below. */
-  const start = (options = {}) => (options.count === undefined ? (CLAN[options.coat]?.single || single)(options) : crowd(options))
+  const start = (options = {}) => (options.count === undefined ? (kinOf(options.coat)?.single || single)(options) : crowd(options))
 
   /** `stage` is what a cat in a crowd shares with the others. */
   function single(options, stage = null) {
@@ -29,7 +33,7 @@
     const cat = new Walker(), blend = new Blend()
     cat.drift = skid
     let giddy = dizzyAfter > 0 ? dizzyAfter : Infinity // circles round it until it topples; never at 0
-    let pace = 1, worn = COATS[coat] ? coat : DATA.defaultCoat || 'black'
+    let pace = 1, worn = coatOf(coat) ? coat : DATA.defaultCoat || 'black'
 
     // ------------------------------------------------------------ the page
     const root = stage?.root || document.createElement('div')
@@ -93,7 +97,7 @@
     let vx = 0, vz = 0 // its velocity over the floor, smoothed, in units a second
     let drift = 0 // how far it has crept since the cat dozed off
     let left = 0, right = 0, press = null, dragging = false, native = false, lastClick = -1e9
-    let swing = 0, travelled = 0, swings = [], aim = null, whirl = 0
+    let swing = 0, travelled = 0, swings = [], aim = null, whirl = 0, turnless = 0 // turned about the cat so far, and since when it has not turned on
     let toRoll = 0, sinceWheel = 1e9, tumble = 0, shaking = 0 // tumble: turns a second
     const squash = new Spring(19, 0.4) // flatter and longer than it is
 
@@ -119,7 +123,7 @@
       }
       if (Math.hypot(dx, dy) > 3) { // round and round is stirring
         const a = Math.atan2(dy, dx)
-        if (aim !== null && Math.abs(wrap(a - aim)) < 2) whirl += wrap(a - aim)
+        if (aim !== null && Math.abs(wrap(a - aim)) < 2) { whirl += wrap(a - aim); turnless = 0 }
         aim = a
       }
       hx = e.clientX
@@ -249,7 +253,8 @@
       sinceWheel += dt
       if (left) left += dt
       if (right) right += dt
-      whirl *= Math.exp(-dt / Math.min(giddy, 20))
+      turnless += dt
+      if (turnless > 0.25) whirl *= Math.exp(-dt / 0.6) // it only comes to itself once the pointer stops circling
       const speed = Math.hypot(hx - px, hy - py) / dt
       const ease = 1 - Math.exp(-24 * dt)
       vx += ((hx - px) / unit / dt - vx) * ease
@@ -821,7 +826,7 @@
       get paws() { return LEGS.map((n) => `${n}${cat.paws[n].swing.toFixed(2)}/${(cat[n]?.k || 1).toFixed(2)}`).join(' ') + (cat.whip ? ` whip ${cat.whip.planted}` : '') + (cat.air ? ' air' : '') },
       /** black, white or tuxedo */
       get coat() { return worn },
-      set coat(v) { if (COATS[v]) view.wear((worn = v)) },
+      set coat(v) { if (coatOf(v)) view.wear((worn = v)) },
       /** Whether sharp turns at speed are taken as a skid. */
       get drift() { return cat.drift },
       set drift(v) { cat.drift = !!v },
@@ -851,14 +856,16 @@
   function crowd(options) {
     const { size = 200, coat, coats = [coat || DATA.defaultCoat || 'black'], sleepAfter = 20000 } = options
     const unit = size / 2.45, most = 30
-    const root = document.createElement('div'), views = {}, cats = []
+    const root = document.createElement('div'), views = new Map(), cats = []
     const flock = new Flock(DATA.reach)
-    const kin = (coat) => CLAN[coat] || CLAN[DATA.defaultCoat || 'black']
+    const kin = (coat) => kinOf(coat) || CLAN[DATA.defaultCoat || 'black']
     let x = 0, y = 0, seen = false, raf = 0, last = performance.now(), pace = 1, busy = false, ratio = density()
 
     /** The picture is drawn on a shared view, then copied to the cat's own canvas. */
     function view(coat) {
-      const shared = (views[coat] ??= kin(coat).createView(unit, undefined, coat))
+      const from = kin(coat), key = from.dyes ? from : coat
+      if (!views.has(key)) views.set(key, from.createView(unit, undefined, coat))
+      const shared = views.get(key)
       if (!shared) return null
       const canvas = document.createElement('canvas')
       canvas.width = shared.canvas.width
@@ -868,11 +875,12 @@
       return {
         canvas,
         draw(...a) {
+          shared.wear(coat)
           const head = shared.draw(...a)
           if (head) { g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(shared.canvas, 0, 0) }
           return head
         },
-        wear() {},
+        wear(name) { if (kin(name) === from) coat = name },
       }
     }
     function add() {
@@ -909,7 +917,8 @@
       last = now
       if (density() !== ratio) { // the cats ask for views of the new size themselves
         ratio = density()
-        for (const k in views) { views[k]?.dispose(); delete views[k] }
+        for (const v of views.values()) v?.dispose()
+        views.clear()
       }
       if (seen && dt) flock.update(dt, x / unit, y / SIN / unit, innerWidth / unit, innerHeight / SIN / unit)
       for (const one of cats) one.tick(now)
@@ -941,7 +950,7 @@
         cancelAnimationFrame(raf)
         for (const n of heard) removeEventListener(n, onMove)
         for (const one of cats) one.stop()
-        for (const v of Object.values(views)) v?.dispose()
+        for (const v of views.values()) v?.dispose()
         root.remove()
       },
     }

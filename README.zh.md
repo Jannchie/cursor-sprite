@@ -43,9 +43,9 @@
 | 选项 | 默认值 | |
 |---|---|---|
 | `size` | `200` | 猫的尺寸，单位为 CSS 像素 |
-| `coat` | `shorthair` | 猫的外形：`shorthair`（美国短毛猫）或 `mochi` |
+| `coat` | `shorthair` | 猫的外形：`shorthair`（美国短毛猫）或 `kimera`。Kimera 可指定任意颜色：`kimera#f0563a` |
 | `count` | 无 | 猫的数量，最多 30 只。各自保持间距，移动时相互避让；运行中可通过 `cat.count` 增减 |
-| `coats` | 无 | 混合猫群的外形列表，依次分配，例如 `['shorthair', 'mochi']` |
+| `coats` | 无 | 混合猫群的外形列表，依次分配，例如 `['shorthair', 'kimera']` |
 | `sleepAfter` | `20000` | 指针静止多少毫秒后入睡 |
 | `dizzyAfter` | `2` | 指针绕猫转多少圈后猫会眩晕；`0` 表示不会眩晕 |
 | `hideCursor` | `false` | 隐藏系统指针，以圆点代替 |
