@@ -1,6 +1,6 @@
 // Drives an unmodified kitty.js: gives it the desktop for a window, the system pointer for pointer
 // events, and frames only as often as it needs them.
-import { LOOKS } from '../shared/cat.js'
+import { filesOf, LOOKS } from '../shared/cat.js'
 import { createStage, monitorAt, restFor, windowOver, windowRound } from './stage.js'
 
 const { desktop } = window
@@ -43,7 +43,7 @@ function enter(x, y, onFeet) {
   document.body.style.width = `${stage.width}px`
   document.body.style.height = `${stage.height}px`
   cat = api.start({
-    size, coat: LOOKS[look].coat, sleepAfter: sleepAfter * 1000 || 1e12, force: true, hideCursor: false, contextMenu: true, ...(count > 1 && { count }),
+    size, coat: LOOKS[look][0], coats: LOOKS[look], sleepAfter: sleepAfter * 1000 || 1e12, force: true, hideCursor: false, contextMenu: true, ...(count > 1 && { count }),
   })
   if (!cat.active) throw new Error('WebGL2 is not available')
   // It appears an arm's length to the left of the first pointer it sees.
@@ -80,7 +80,7 @@ function feel(now) {
 /** Put on what the settings say. Only the number of a crowd can change without starting over. */
 async function dress() {
   const next = scene.cat
-  const it = await load(LOOKS[next.look].script)
+  const [it] = await Promise.all(filesOf(next.look).map(load))
   if (next !== scene.cat) return // changed again meanwhile
   const before = worn
   api = it
@@ -106,7 +106,6 @@ async function run() {
 
     const rest = restFor(cat.cats || [cat.state], performance.now() - movedAt)
     if (rest) await wait(rest)
-    cat.pace = rest > 50 ? 2 : 1 // a step is 50 ms at most, so a sleeping cat breathes a little slower
     await new Promise((ok) => nextFrame((t) => {
       tick?.(t)
       const w = worn.count > 1 ? windowOver(stage, scene.monitors) : windowRound(stage, api.VIEW, worn.size, cat.state.x, cat.state.y)

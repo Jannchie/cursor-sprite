@@ -1,12 +1,19 @@
 // What can be set about the cat. Used by the main process, the overlay and the settings window.
 
-/** The cats there are: the file that has each, and its coat if the file has several. */
+/** The file each coat is in. */
+export const FILES = { mochi: 'kitty.js', white: 'kitty-classic.js', black: 'kitty-classic.js', tuxedo: 'kitty-classic.js' }
+
+/** The coats of each look; a crowd is dealt them in turn. */
 export const LOOKS = {
-  mochi: { script: 'kitty.js' },
-  white: { script: 'kitty-classic.js', coat: 'white' },
-  black: { script: 'kitty-classic.js', coat: 'black' },
-  tuxedo: { script: 'kitty-classic.js', coat: 'tuxedo' },
+  mochi: ['mochi'],
+  white: ['white'],
+  black: ['black'],
+  tuxedo: ['tuxedo'],
+  mixed: ['mochi', 'black', 'white', 'tuxedo'],
 }
+
+/** The files a look needs. Once loaded, any of them can start the coats of all. */
+export const filesOf = (look) => [...new Set(LOOKS[look].map((coat) => FILES[coat]))]
 
 /** `sleepAfter` is in seconds, 0 for never. */
 export const DEFAULTS = { look: 'mochi', size: 200, sleepAfter: 20, count: 1 }

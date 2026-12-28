@@ -16,7 +16,7 @@ export function createOverlay(cat) {
     transparent: true,
     hasShadow: false,
     thickFrame: false,
-    resizable: false,
+    resizable: true, // or Electron holds it at the size it starts with; it has no edges to drag
     focusable: false,
     skipTaskbar: true,
     alwaysOnTop: true,

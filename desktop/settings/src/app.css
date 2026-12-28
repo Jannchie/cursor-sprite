@@ -45,3 +45,24 @@ body {
 .look[aria-checked='true'] {
   background: var(--fill-active);
 }
+
+/* 混搭：两排各两只，画布的空边叠在一起 */
+.look__crowd {
+  position: relative;
+  width: 100%;
+}
+
+.look__crowd canvas {
+  position: absolute;
+  top: 0.25rem;
+  left: 50%;
+  translate: -74%;
+}
+
+.look__crowd canvas:nth-child(even) {
+  translate: -26%;
+}
+
+.look__crowd canvas:nth-child(n + 3) {
+  top: 3.25rem;
+}

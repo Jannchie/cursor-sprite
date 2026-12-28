@@ -1,4 +1,4 @@
-import { LOOKS } from '../../shared/cat.js'
+import { FILES, LOOKS } from '../../shared/cat.js'
 import type { Look } from './desktop'
 
 /** kitty.js 里画一只猫要用到的几样 */
@@ -31,35 +31,41 @@ const load = (src: string) => (loaded[src] ??= new Promise((ok, fail) => {
 const HEADING = Math.PI / 4
 const EVERY = 40 // 毫秒，预览不用满帧
 
-/** 在 host 里画一只坐着的猫；lively() 为真时舔爪子。返回停止函数 */
+/** 在 host 里画坐着的猫，混搭是每种毛色一只；lively() 为真时舔爪子。返回停止函数 */
 export async function preview(host: HTMLElement, look: Look, lively: () => boolean): Promise<() => void> {
-  const { script, coat } = LOOKS[look] as { script: string; coat?: string }
-  const kitty = await load(script)
-  const view = kitty.createView(52, window.devicePixelRatio, coat)
-  if (!view) return () => {}
-  host.append(view.canvas)
-  const pose = new Float32Array(kitty.size)
-  let clip = 'sit', time = Math.random() * 2, last = performance.now(), raf = 0
+  const coats = LOOKS[look]
+  const cats = (await Promise.all(coats.map(async c => ({ c, kitty: await load(FILES[c as keyof typeof FILES]) })))).flatMap(({ c, kitty }) => {
+    const view = kitty.createView(coats.length > 1 ? 30 : 48, window.devicePixelRatio, c)
+    if (!view) return []
+    host.append(view.canvas)
+    // 姿势的数据和文件里的骨骼对应，两个文件的不能混用
+    return [{ kitty, pose: new Float32Array(kitty.size), view, clip: 'sit', time: Math.random() * 2 }]
+  })
+  let last = performance.now(), raf = 0
 
   function frame(now: number) {
     raf = requestAnimationFrame(frame)
     if (now - last < EVERY) return
-    time += Math.min(0.1, (now - last) / 1000)
+    const dt = Math.min(0.1, (now - last) / 1000)
     last = now
-    const long = kitty.clips[clip].seconds
-    if (time >= long) {
-      time %= long
-      clip = lively() ? 'groom' : 'sit'
-    } else if (clip === 'sit' && lively()) {
-      clip = 'groom'
-      time = 0
+    for (const cat of cats) {
+      const { kitty, pose } = cat
+      cat.time += dt
+      const long = kitty.clips[cat.clip].seconds
+      if (cat.time >= long) {
+        cat.time %= long
+        cat.clip = lively() ? 'groom' : 'sit'
+      } else if (cat.clip === 'sit' && lively()) {
+        cat.clip = 'groom'
+        cat.time = 0
+      }
+      const heading = HEADING + kitty.sample(pose, cat.clip, cat.time / kitty.clips[cat.clip].seconds)
+      cat.view.draw(pose, heading, { yaw: 0.74 * Math.cos(heading), nod: -0.087 }, { shut: kitty.shutness(pose) })
     }
-    const heading = HEADING + kitty.sample(pose, clip, time / kitty.clips[clip].seconds)
-    view!.draw(pose, heading, { yaw: 0.74 * Math.cos(heading), nod: -0.087 }, { shut: kitty.shutness(pose) })
   }
   raf = requestAnimationFrame(frame)
   return () => {
     cancelAnimationFrame(raf)
-    view.dispose()
+    for (const { view } of cats) view.dispose()
   }
 }

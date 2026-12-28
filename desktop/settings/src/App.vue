@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RButton, RSelect, RSlider, RSwitch, useScheme } from '@roku-ui/vue'
 import { computed, onMounted, ref, watch } from 'vue'
-import { DEFAULTS, LIMITS } from '../../shared/cat.js'
+import { DEFAULTS, LIMITS, LOOKS } from '../../shared/cat.js'
 import icon from '../../icon.png'
 import { type Cat, desktop, type Look, type State } from './desktop'
 import LookCard from './LookCard.vue'
@@ -14,6 +14,7 @@ const looks: { id: Look; name: string }[] = [
   { id: 'white', name: '白猫' },
   { id: 'black', name: '黑猫' },
   { id: 'tuxedo', name: '黑白猫' },
+  { id: 'mixed', name: '混搭' },
 ]
 
 /** 先在页面上改，主进程随后送回来的是同样的值 */
@@ -21,6 +22,8 @@ function setCat(patch: Partial<Cat>) {
   Object.assign(state.value!.cat, patch)
   desktop.setCat(patch)
 }
+/** 混搭至少四只才凑得齐 */
+const pick = (look: Look) => setCat({ look, ...(look === 'mixed' && state.value!.cat.count < LOOKS.mixed.length && { count: LOOKS.mixed.length }) })
 const field = <K extends 'size' | 'sleepAfter' | 'count'>(key: K) => computed<number>({
   get: () => state.value!.cat[key],
   set: v => setCat({ [key]: v }),
@@ -52,7 +55,7 @@ function onKey(e: KeyboardEvent) {
   e.preventDefault()
   const at = looks.findIndex(l => l.id === state.value!.cat.look)
   const next = (at + step + looks.length) % looks.length
-  setCat({ look: looks[next].id })
+  pick(looks[next].id)
   ;(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role=radio]')[next].focus()
 }
 
@@ -83,10 +86,10 @@ onMounted(async () => {
   <main v-if="state" class="scroll">
     <section class="section">
       <h2 class="section-title mb-2">模型</h2>
-      <div class="panel grid grid-cols-4 gap-1 p-2" role="radiogroup" aria-label="模型" @keydown="onKey">
+      <div class="panel grid grid-cols-5 gap-1 p-2" role="radiogroup" aria-label="模型" @keydown="onKey">
         <LookCard
           v-for="l in looks" :key="l.id" :look="l.id" :name="l.name" :chosen="state.cat.look === l.id"
-          :tabindex="state.cat.look === l.id ? 0 : -1" @click="setCat({ look: l.id })"
+          :tabindex="state.cat.look === l.id ? 0 : -1" @click="pick(l.id)"
         />
       </div>
       <p class="text-text-3 mt-2 text-xs">

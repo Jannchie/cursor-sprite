@@ -49,13 +49,13 @@ export function windowOver(stage, monitors) {
   return { rect: [b.x, b.y, b.w, b.h - 1], corner: stage.fromScreen(b.x, b.y) }
 }
 
-const ASLEEP = ['lie', 'sleep', 'toSide', 'side', 'toBelly', 'belly']
+const RESTING = ['sit', 'lie', 'sleep', 'toSide', 'side', 'toBelly', 'belly']
+const REST = 24 // ms; with the wait for the screen that follows, about 30 frames a second
 
 /**
  * How long to wait before the next frame, in ms; 0 is as soon as the screen wants one. The liveliest
  * cat decides. `quiet` is how long the pointer has been still.
  */
 export function restFor(cats, quiet) {
-  if (quiet < 1500) return 0
-  return Math.min(...cats.map(({ clip, mode, speed }) => (mode !== 'free' || speed ? 0 : ASLEEP.includes(clip) ? 200 : clip === 'sit' ? 50 : 0)))
+  return quiet > 1500 && cats.every(({ clip, mode, speed }) => mode === 'free' && !speed && RESTING.includes(clip)) ? REST : 0
 }

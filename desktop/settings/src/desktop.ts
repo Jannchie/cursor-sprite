@@ -1,5 +1,5 @@
 /** 主进程给的接口，见 main/settings-preload.cjs */
-export type Look = 'mochi' | 'white' | 'black' | 'tuxedo'
+export type Look = 'mochi' | 'white' | 'black' | 'tuxedo' | 'mixed'
 
 export interface Cat {
   look: Look
