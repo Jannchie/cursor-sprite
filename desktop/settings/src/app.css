@@ -46,7 +46,7 @@ body {
   background: var(--fill-active);
 }
 
-/* 混搭：两排各两只，画布的空边叠在一起 */
+/* 混搭：四角各一只，第五只在中间，画布的空边叠在一起 */
 .look__crowd {
   position: relative;
   width: 100%;
@@ -54,9 +54,9 @@ body {
 
 .look__crowd canvas {
   position: absolute;
-  top: 0.25rem;
+  top: -0.25rem;
   left: 50%;
-  translate: -74%;
+  translate: -78%;
 }
 
 .look__crowd canvas:nth-child(even) {
@@ -65,4 +65,33 @@ body {
 
 .look__crowd canvas:nth-child(n + 3) {
   top: 3.25rem;
+}
+
+.look__crowd canvas:nth-child(5) {
+  top: 1.5rem;
+  translate: -52%;
+}
+
+/* 颜色：选中的底下是实心块 */
+.tint {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  background: none;
+  border-radius: var(--radius-md);
+}
+
+.tint:hover {
+  background: var(--fill);
+}
+
+.tint[aria-pressed='true'] {
+  background: var(--fill-active);
+}
+
+.tint span {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
 }

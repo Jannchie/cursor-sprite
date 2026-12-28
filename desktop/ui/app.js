@@ -1,6 +1,6 @@
 // Drives an unmodified kitty.js: gives it the desktop for a window, the system pointer for pointer
 // events, and frames only as often as it needs them.
-import { filesOf, LOOKS } from '../shared/cat.js'
+import { coatsOf, filesOf } from '../shared/cat.js'
 import { createStage, monitorAt, restFor, windowOver, windowRound } from './stage.js'
 
 const { desktop } = window
@@ -37,13 +37,14 @@ const send = (type, x, y, buttons, button = -1) =>
 
 /** Put a cat at a point of the screen, sized for the monitor there. */
 function enter(x, y, onFeet) {
-  const { look, size, sleepAfter, count } = worn
+  const { size, sleepAfter, dizzyAfter, count } = worn
   cat?.stop()
   stage = createStage(scene.monitors, monitorAt(scene.monitors, x, y).scale)
   document.body.style.width = `${stage.width}px`
   document.body.style.height = `${stage.height}px`
+  const coats = coatsOf(worn)
   cat = api.start({
-    size, coat: LOOKS[look][0], coats: LOOKS[look], sleepAfter: sleepAfter * 1000 || 1e12, force: true, hideCursor: false, contextMenu: true, ...(count > 1 && { count }),
+    size, coat: coats[0], coats, sleepAfter: sleepAfter * 1000 || 1e12, dizzyAfter, force: true, hideCursor: false, contextMenu: true, ...(count > 1 && { count }),
   })
   if (!cat.active) throw new Error('WebGL2 is not available')
   // It appears an arm's length to the left of the first pointer it sees.
@@ -77,7 +78,7 @@ function feel(now) {
   pointer = now
 }
 
-/** Put on what the settings say. Only the number of a crowd can change without starting over. */
+/** Put on what the settings say, starting over only for what a cat cannot change as it goes. */
 async function dress() {
   const next = scene.cat
   const [it] = await Promise.all(filesOf(next.look).map(load))
@@ -86,7 +87,8 @@ async function dress() {
   api = it
   worn = next
   if (!cat || !before) return
-  const same = ['look', 'size', 'sleepAfter'].every((k) => before[k] === next[k])
+  cat.dizzyAfter = next.dizzyAfter
+  const same = ['look', 'color', 'size', 'sleepAfter'].every((k) => before[k] === next[k])
   if (same && before.count > 1 && next.count > 1) cat.count = next.count
   else if (!same || before.count !== next.count) restart()
 }

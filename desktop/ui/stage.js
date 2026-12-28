@@ -30,13 +30,13 @@ export function createStage(monitors, scale) {
 
 /**
  * The window round a cat of a size standing at (x, y) on the stage: its rect on screen, and the spot
- * of the stage that belongs in its corner.
+ * of the stage that belongs in its corner. Both are on whole pixels, or the cat would be blurred.
  */
 export function windowRound(stage, view, size, x, y) {
   const unit = size / 2.45
-  const corner = [x - (view.x + PAD) * unit, y - (view.y + PAD) * unit]
+  const [left, top] = stage.toScreen(x - (view.x + PAD) * unit, y - (view.y + PAD) * unit).map(Math.round)
   const long = (v) => Math.ceil((v + PAD * 2) * unit * stage.scale)
-  return { rect: [...stage.toScreen(...corner).map(Math.round), long(view.w), long(view.h)], corner }
+  return { rect: [left, top, long(view.w), long(view.h)], corner: stage.fromScreen(left, top) }
 }
 
 /**

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { RButton, RSelect, RSlider, RSwitch, useScheme } from '@roku-ui/vue'
+import { RButton, RColorField, RSelect, RSlider, RSwitch, useScheme } from '@roku-ui/vue'
 import { computed, onMounted, ref, watch } from 'vue'
-import { DEFAULTS, LIMITS, LOOKS } from '../../shared/cat.js'
+import { COLORS, DEFAULTS, LIMITS, LOOKS } from '../../shared/cat.js'
 import icon from '../../icon.png'
 import { type Cat, desktop, type Look, type State } from './desktop'
 import LookCard from './LookCard.vue'
@@ -10,7 +10,8 @@ const { scheme } = useScheme()
 const state = ref<State>()
 
 const looks: { id: Look; name: string }[] = [
-  { id: 'mochi', name: 'Mochi' },
+  { id: 'shorthair', name: '美国短毛猫' },
+  { id: 'kimera', name: 'Kimera' },
   { id: 'white', name: '白猫' },
   { id: 'black', name: '黑猫' },
   { id: 'tuxedo', name: '黑白猫' },
@@ -22,19 +23,31 @@ function setCat(patch: Partial<Cat>) {
   Object.assign(state.value!.cat, patch)
   desktop.setCat(patch)
 }
-/** 混搭至少四只才凑得齐 */
-const pick = (look: Look) => setCat({ look, ...(look === 'mixed' && state.value!.cat.count < LOOKS.mixed.length && { count: LOOKS.mixed.length }) })
-const field = <K extends 'size' | 'sleepAfter' | 'count'>(key: K) => computed<number>({
+/** 混搭要够数才凑得齐每一种 */
+const pick = (look: Look) => setCat({ look, count: Math.max(state.value!.cat.count, LOOKS[look].length) })
+
+/** 原来的颜色存成空的，但色块和输入框要有值可显示 */
+const ORIGINAL = '#74a2be'
+const colorNames = ['原来的蓝', '红', '绿', '黄', '蓝']
+const color = computed({
+  get: () => state.value!.cat.color || ORIGINAL,
+  set: v => setCat({ color: !v || v === ORIGINAL ? '' : v }),
+})
+const field = <K extends 'size' | 'sleepAfter' | 'dizzyAfter' | 'count'>(key: K) => computed<number>({
   get: () => state.value!.cat[key],
   set: v => setCat({ [key]: v }),
 })
 const size = field('size')
 const count = field('count')
 const sleepAfter = field('sleepAfter')
+const dizzyAfter = field('dizzyAfter')
 
 const seconds = (v: number) => (v === 0 ? '从不' : v % 60 ? `${v} 秒` : `${v / 60} 分钟`)
-const sleeps = computed(() =>
-  [...new Set([10, 20, 60, 300, 0, sleepAfter.value])].sort((a, b) => (a || Infinity) - (b || Infinity)).map(value => ({ value, label: seconds(value) })))
+/** 常用的几个值，加上现在的值；0（从不）排最后 */
+const choices = (values: number[], now: number, label: (v: number) => string) =>
+  [...new Set([...values, now])].sort((a, b) => (a || Infinity) - (b || Infinity)).map(value => ({ value, label: label(value) }))
+const sleeps = computed(() => choices([10, 20, 60, 300, 0], sleepAfter.value, seconds))
+const circles = computed(() => choices([1, 2, 3, 5, 10, 0], dizzyAfter.value, v => (v ? `${v} 圈` : '从不')))
 
 const paused = computed({ get: () => state.value!.paused, set: on => desktop.setPaused(on) })
 const autostart = computed({ get: () => state.value!.autostart, set: on => desktop.setAutostart(on) })
@@ -86,11 +99,20 @@ onMounted(async () => {
   <main v-if="state" class="scroll">
     <section class="section">
       <h2 class="section-title mb-2">模型</h2>
-      <div class="panel grid grid-cols-5 gap-1 p-2" role="radiogroup" aria-label="模型" @keydown="onKey">
+      <div class="panel grid grid-cols-6 gap-1 p-2" role="radiogroup" aria-label="模型" @keydown="onKey">
         <LookCard
-          v-for="l in looks" :key="l.id" :look="l.id" :name="l.name" :chosen="state.cat.look === l.id"
+          v-for="l in looks" :key="l.id" :look="l.id" :name="l.name" :color="state.cat.color" :chosen="state.cat.look === l.id"
           :tabindex="state.cat.look === l.id ? 0 : -1" @click="pick(l.id)"
         />
+      </div>
+      <div v-if="LOOKS[state.cat.look].includes('kimera')" class="mt-3 flex items-center gap-1" role="group" aria-label="Kimera 的颜色">
+        <button
+          v-for="(c, i) in COLORS" :key="c" type="button" class="tint" :aria-label="colorNames[i]" :aria-pressed="state.cat.color === c"
+          @click="setCat({ color: c })"
+        >
+          <span :style="{ background: c || ORIGINAL }" />
+        </button>
+        <RColorField v-model="color" label="Kimera 的其他颜色" class="ml-2 w-32" />
       </div>
       <p class="text-text-3 mt-2 text-xs">
         白猫、黑猫、黑白猫改自 Diskette96 的 <a class="text-link" href="#" @click.prevent="desktop.openLink('model')">Cute Little Kitty</a>（<a class="text-link" href="#" @click.prevent="desktop.openLink('license')">CC BY 4.0</a>）
@@ -118,6 +140,12 @@ onMounted(async () => {
           <p class="form-row__label">指针静止多久后睡觉</p>
           <div class="form-row__control">
             <RSelect v-model="sleepAfter" :options="sleeps" label="指针静止多久后睡觉" />
+          </div>
+        </div>
+        <div class="form-row">
+          <p class="form-row__label">绕多少圈后头晕</p>
+          <div class="form-row__control">
+            <RSelect v-model="dizzyAfter" :options="circles" label="绕多少圈后头晕" />
           </div>
         </div>
         <div class="form-row">

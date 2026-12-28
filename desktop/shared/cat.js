@@ -1,28 +1,50 @@
 // What can be set about the cat. Used by the main process, the overlay and the settings window.
 
-/** The file each coat is in. */
-export const FILES = { mochi: 'kitty.js', white: 'kitty-classic.js', black: 'kitty-classic.js', tuxedo: 'kitty-classic.js' }
+/** The file each breed is in. */
+export const FILES = {
+  shorthair: 'kitty.js', kimera: 'kitty.js',
+  white: 'kitty-classic.js', black: 'kitty-classic.js', tuxedo: 'kitty-classic.js',
+}
 
-/** The coats of each look; a crowd is dealt them in turn. */
+/** The breeds of each look. */
 export const LOOKS = {
-  mochi: ['mochi'],
+  shorthair: ['shorthair'],
+  kimera: ['kimera'],
   white: ['white'],
   black: ['black'],
   tuxedo: ['tuxedo'],
-  mixed: ['mochi', 'black', 'white', 'tuxedo'],
+  mixed: ['shorthair', 'kimera', 'black', 'white', 'tuxedo'],
 }
 
-/** The files a look needs. Once loaded, any of them can start the coats of all. */
-export const filesOf = (look) => [...new Set(LOOKS[look].map((coat) => FILES[coat]))]
+/** Colours Kimera is offered in, besides any other; '' is the one it was drawn in. */
+export const COLORS = ['', '#f0563a', '#7fb82e', '#fdbb1e', '#2ea3e6']
 
-/** `sleepAfter` is in seconds, 0 for never. */
-export const DEFAULTS = { look: 'mochi', size: 200, sleepAfter: 20, count: 1 }
-export const LIMITS = { size: [80, 320], sleepAfter: [0, 3600], count: [1, 12] }
+/** The files a look needs. Once loaded, any of them can start the breeds of all. */
+export const filesOf = (look) => [...new Set(LOOKS[look].map((breed) => FILES[breed]))]
+
+/** `sleepAfter` is in seconds, `dizzyAfter` in circles round the cat; 0 for never. */
+export const DEFAULTS = { look: 'shorthair', color: '', size: 200, sleepAfter: 20, dizzyAfter: 2, count: 1 }
+export const LIMITS = { size: [80, 320], sleepAfter: [0, 3600], dizzyAfter: [0, 20], count: [1, 12] }
+
+/**
+ * What each cat of the largest crowd wears. The breeds take turns, so that there are as many of one
+ * as of another. The first Kimera has the colour asked for, and the next ones each another.
+ */
+export function coatsOf({ look, color }) {
+  const breeds = LOOKS[look], colors = [color, ...COLORS.filter((c) => c !== color)]
+  let kimeras = 0
+  return Array.from({ length: LIMITS.count[1] }, (_, i) => {
+    const breed = breeds[i % breeds.length]
+    return breed === 'kimera' ? breed + colors[kimeras++ % colors.length] : breed
+  })
+}
 
 /** Settings made only of known values: whatever is missing, broken or out of range comes from `base`. */
 export function normalize(raw, base = DEFAULTS) {
   const out = { ...base }
-  if (typeof raw?.look === 'string' && Object.hasOwn(LOOKS, raw.look)) out.look = raw.look
+  const look = raw?.look === 'mochi' ? 'kimera' : raw?.look // its name up to 0.1.1
+  if (typeof look === 'string' && Object.hasOwn(LOOKS, look)) out.look = look
+  if (typeof raw?.color === 'string' && /^(#[0-9a-f]{6})?$/i.test(raw.color)) out.color = raw.color.toLowerCase()
   for (const [key, [least, most]] of Object.entries(LIMITS)) {
     const v = raw?.[key]
     if (Number.isInteger(v) && v >= least && v <= most) out[key] = v

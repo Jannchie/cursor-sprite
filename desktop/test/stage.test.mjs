@@ -51,3 +51,12 @@ test('frames slow down only when nothing is going on, for any cat', () => {
   assert.equal(restFor([sleep, { ...sit, clip: 'walk', speed: 90 }], 5000), 0)
   assert.equal(restFor([{ ...sit, mode: 'startle' }], 5000), 0)
 })
+
+test('the window round a cat shows the stage on whole pixels at any scale', () => {
+  for (const scale of [1, 1.25, 1.5, 1.75]) {
+    const stage = createStage([{ ...main, scale }], scale)
+    const { rect, corner } = windowRound(stage, VIEW, 210, 700.37, 500.81)
+    for (const [i, v] of stage.toScreen(...corner).entries()) assert.ok(Math.abs(v - rect[i]) < 1e-6)
+    assert.ok(rect.every(Number.isInteger))
+  }
+})

@@ -33,7 +33,7 @@ export function createSettingsWindow(state, actions) {
     }
     window = new BrowserWindow({
       width: 600,
-      height: 700,
+      height: 780,
       useContentSize: true,
       show: false,
       resizable: false,
