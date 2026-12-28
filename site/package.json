@@ -1,0 +1,19 @@
+{
+  "name": "cursor-sprite-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "vite build && cd .. && wrangler deploy -c site/wrangler.jsonc"
+  },
+  "dependencies": {
+    "@roku-ui/vue": "1.0.0-alpha.21",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.2",
+    "vite": "^8.4.6",
+    "wrangler": "^4.177.0"
+  }
+}

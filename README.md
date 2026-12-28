@@ -40,6 +40,8 @@ Copy [`dist/kitty.js`](dist/kitty.js) into the site and start it:
 </script>
 ```
 
+[Live demo](https://cursor.jannchie.com) of the web version.
+
 | Option | Default | |
 |---|---|---|
 | `size` | `200` | Size of the cat in CSS pixels |
