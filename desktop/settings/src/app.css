@@ -32,7 +32,7 @@ body {
 /* 模型卡片：选中的是实心块 */
 .look {
   display: grid;
-  place-items: center;
+  place-content: center;
   overflow: hidden;
   background: none;
   border-radius: var(--radius-lg);

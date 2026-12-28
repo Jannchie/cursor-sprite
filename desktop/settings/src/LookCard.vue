@@ -14,6 +14,6 @@ onBeforeUnmount(() => stop())
 
 <template>
   <button type="button" class="look" role="radio" :aria-checked="chosen" :aria-label="name" @pointerenter="hovered = true" @pointerleave="hovered = false">
-    <span ref="host" :class="look === 'mixed' ? 'look__crowd' : 'grid place-items-center'" class="h-34" aria-hidden="true" />
+    <span ref="host" :class="look === 'mixed' ? 'look__crowd' : 'grid place-content-center'" class="h-34" aria-hidden="true" />
   </button>
 </template>
