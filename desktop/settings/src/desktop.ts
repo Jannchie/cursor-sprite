@@ -1,6 +1,7 @@
 /** 主进程给的接口，见 main/settings-preload.cjs */
 export type Breed = 'shorthair' | 'kimera' | 'white' | 'black' | 'tuxedo'
-export type Look = Breed | 'mixed'
+/** own: 开头的是导入的猫 */
+export type Look = Breed | 'mixed' | `own:${string}`
 
 export interface Cat {
   look: Look
@@ -20,8 +21,15 @@ export type Update =
   | { state: 'ready'; version: string }
   | { state: 'error'; message: string }
 
+/** 导入的猫；同名的再导入一次，stamp 会变 */
+export interface Model {
+  name: string
+  stamp: number
+}
+
 export interface State {
   cat: Cat
+  models: Model[]
   paused: boolean
   autostart: boolean
   /** 直接从源码运行时没有开机启动和更新 */
@@ -34,6 +42,11 @@ interface Desktop {
   state(): Promise<State>
   onState(listener: (state: State) => void): void
   setCat(patch: Partial<Cat>): Promise<void>
+  /** 模型文件的原文，没有就是 null */
+  model(name: string): Promise<string | null>
+  /** 存下并换上，返回 stamp */
+  saveModel(model: { name: string; text: string }): Promise<number>
+  removeModel(name: string): Promise<void>
   setPaused(on: boolean): Promise<void>
   setAutostart(on: boolean): Promise<void>
   checkUpdate(): Promise<void>

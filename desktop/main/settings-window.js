@@ -16,7 +16,7 @@ export function createSettingsWindow(state, actions) {
   /** Only the page itself, and only its own frame. */
   const ours = (e) => !!window && e.sender === window.webContents && e.senderFrame === window.webContents.mainFrame
   ipcMain.handle('settings:state', (e) => (ours(e) ? state() : null))
-  ipcMain.handle('settings:do', (e, name, value) => { if (ours(e) && Object.hasOwn(allowed, name)) allowed[name](value) })
+  ipcMain.handle('settings:do', (e, name, value) => (ours(e) && Object.hasOwn(allowed, name) ? allowed[name](value) : undefined))
   ipcMain.on('settings:paint', (e, colors) => {
     const { symbol, background } = colors ?? {}
     if (!ours(e) || ![symbol, background].every((c) => /^#[0-9a-f]{6}$/.test(c))) return
@@ -33,7 +33,7 @@ export function createSettingsWindow(state, actions) {
     }
     window = new BrowserWindow({
       width: 600,
-      height: 780,
+      height: 796,
       useContentSize: true,
       show: false,
       resizable: false,

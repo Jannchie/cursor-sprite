@@ -1,7 +1,8 @@
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, Menu, nativeImage, Tray } from 'electron'
-import { normalize } from '../shared/cat.js'
+import { DEFAULTS, normalize, ownName } from '../shared/cat.js'
+import { createModels } from './models.js'
 import { createOverlay } from './overlay.js'
 import { readSettings, writeSettings } from './settings.js'
 import { createSettingsWindow } from './settings-window.js'
@@ -15,23 +16,33 @@ let tray // kept, or it would be collected and vanish
 function run() {
   Menu.setApplicationMenu(null)
   const file = join(app.getPath('userData'), 'settings.json')
-  let cat = readSettings(file), paused = false, writing = null
-  const overlay = createOverlay(cat)
+  const models = createModels(join(app.getPath('userData'), 'models'))
+  let cat = models.present(readSettings(file)), paused = false, writing = null
+  /** What the overlay shows. The stamp tells it when a model came anew under the same name. */
+  const shown = () => ({ ...cat, stamp: models.stamp(ownName(cat.look)) })
+  const overlay = createOverlay(shown(), models.read, (look) => { if (look === cat.look) actions.cat({ look: DEFAULTS.look }) })
   const updates = createUpdates(changed)
   const autostart = () => app.isPackaged && app.getLoginItemSettings().openAtLogin
 
   const state = () => ({
-    cat, paused, autostart: autostart(), packaged: app.isPackaged, version: app.getVersion(), update: updates.current,
+    cat, models: models.list(), paused, autostart: autostart(), packaged: app.isPackaged, version: app.getVersion(), update: updates.current,
   })
   const save = () => { clearTimeout(writing); writing = null; writeSettings(file, cat) }
   const actions = {
     cat(patch) {
-      cat = normalize(patch, cat)
-      overlay.setCat(cat)
+      cat = models.present(normalize(patch, cat))
+      overlay.setCat(shown())
       clearTimeout(writing)
       writing = setTimeout(save, 300) // a slider on the move sets it many times
       changed()
     },
+    model: (name) => models.read(name),
+    saveModel({ name, text } = {}) {
+      const stamp = models.save(name, text)
+      actions.cat({ look: `own:${name}` })
+      return stamp
+    },
+    removeModel(name) { models.remove(name); actions.cat({}) },
     paused(on) { paused = on === true; overlay.pause(paused); changed() },
     autostart(on) {
       if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: on === true })

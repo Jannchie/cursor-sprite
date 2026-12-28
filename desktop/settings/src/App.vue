@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { RButton, RColorField, RSelect, RSlider, RSwitch, useScheme } from '@roku-ui/vue'
+import { RButton, RColorField, RConfirmHost, RSelect, RSlider, RSwitch, useConfirm, useScheme } from '@roku-ui/vue'
 import { computed, onMounted, ref, watch } from 'vue'
-import { COLORS, DEFAULTS, LIMITS, LOOKS } from '../../shared/cat.js'
+import { breedsOf, COLORS, DEFAULTS, LIMITS, ownName } from '../../shared/cat.js'
 import icon from '../../icon.png'
-import { type Cat, desktop, type Look, type State } from './desktop'
+import { type Cat, desktop, type Look, type Model, type State } from './desktop'
+import ImportModel from './ImportModel.vue'
 import LookCard from './LookCard.vue'
+import { owned, unusable } from './preview'
 
 const { scheme } = useScheme()
 const state = ref<State>()
 
-const looks: { id: Look; name: string }[] = [
+const builtIn: { id: Look; name: string; model?: Model }[] = [
   { id: 'shorthair', name: '美国短毛猫' },
   { id: 'kimera', name: 'Kimera' },
   { id: 'white', name: '白猫' },
@@ -17,6 +19,20 @@ const looks: { id: Look; name: string }[] = [
   { id: 'tuxedo', name: '黑白猫' },
   { id: 'mixed', name: '混搭' },
 ]
+const looks = computed(() => [
+  ...builtIn,
+  ...state.value!.models.map(model => ({ id: `own:${model.name}` as const, name: owned[model.name]?.title ?? model.name, model })),
+])
+
+const importing = ref(false)
+/** 选中的那只导入的猫 */
+const own = computed(() => {
+  const name = ownName(state.value!.cat.look)
+  return name && { name, ...(owned[name] ?? { title: name, author: '', license: '' }) }
+})
+async function remove(name: string, title: string) {
+  if (await useConfirm().confirm({ title: `删除 ${title}？`, message: `${unusable.has(name) ? '这个模型已损坏，用不了。' : ''}模型文件会从这台电脑上删除，无法恢复。`, confirmLabel: '删除', danger: true })) desktop.removeModel(name)
+}
 
 /** 先在页面上改，主进程随后送回来的是同样的值 */
 function setCat(patch: Partial<Cat>) {
@@ -24,7 +40,7 @@ function setCat(patch: Partial<Cat>) {
   desktop.setCat(patch)
 }
 /** 混搭要够数才凑得齐每一种 */
-const pick = (look: Look) => setCat({ look, count: Math.max(state.value!.cat.count, LOOKS[look].length) })
+const pick = (look: Look) => setCat({ look, count: Math.max(state.value!.cat.count, breedsOf(look).length) })
 
 /** 原来的颜色存成空的，但色块和输入框要有值可显示 */
 const ORIGINAL = '#74a2be'
@@ -66,9 +82,11 @@ function onKey(e: KeyboardEvent) {
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
   if (!step) return
   e.preventDefault()
-  const at = looks.findIndex(l => l.id === state.value!.cat.look)
-  const next = (at + step + looks.length) % looks.length
-  pick(looks[next].id)
+  const { length } = looks.value
+  let next = looks.value.findIndex(l => l.id === state.value!.cat.look)
+  do next = (next + step + length) % length
+  while (unusable.has(looks.value[next].model?.name ?? ''))
+  pick(looks.value[next].id)
   ;(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role=radio]')[next].focus()
 }
 
@@ -98,14 +116,17 @@ onMounted(async () => {
   </header>
   <main v-if="state" class="scroll">
     <section class="section">
-      <h2 class="section-title mb-2">模型</h2>
+      <div class="section-head mb-2">
+        <h2 class="section-title">模型</h2>
+        <RButton icon="i-jannchie-import" size="sm" @click="importing = true">导入</RButton>
+      </div>
       <div class="panel grid grid-cols-6 gap-1 p-2" role="radiogroup" aria-label="模型" @keydown="onKey">
         <LookCard
-          v-for="l in looks" :key="l.id" :look="l.id" :name="l.name" :color="state.cat.color" :chosen="state.cat.look === l.id"
-          :tabindex="state.cat.look === l.id ? 0 : -1" @click="pick(l.id)"
+          v-for="l in looks" :key="l.id + (l.model?.stamp ?? '')" :look="l.id" :model="l.model" :name="l.name" :color="state.cat.color" :chosen="state.cat.look === l.id"
+          :tabindex="state.cat.look === l.id ? 0 : -1" @click="l.model && unusable.has(l.model.name) ? remove(l.model.name, l.name) : pick(l.id)"
         />
       </div>
-      <div v-if="LOOKS[state.cat.look].includes('kimera')" class="mt-3 flex items-center gap-1" role="group" aria-label="Kimera 的颜色">
+      <div v-if="breedsOf(state.cat.look).includes('kimera')" class="mt-3 flex items-center gap-1" role="group" aria-label="Kimera 的颜色">
         <button
           v-for="(c, i) in COLORS" :key="c" type="button" class="tint" :aria-label="colorNames[i]" :aria-pressed="state.cat.color === c"
           @click="setCat({ color: c })"
@@ -113,6 +134,10 @@ onMounted(async () => {
           <span :style="{ background: c || ORIGINAL }" />
         </button>
         <RColorField v-model="color" label="Kimera 的其他颜色" class="ml-2 w-32" />
+      </div>
+      <div v-if="own" class="mt-3 flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate">{{ own.title }}<span class="text-text-3 ml-2 text-xs">{{ [own.author, own.license].filter(Boolean).join('，') }}</span></p>
+        <RButton icon="i-jannchie-trash" size="sm" @click="remove(own.name, own.title)">删除</RButton>
       </div>
       <p class="text-text-3 mt-2 text-xs">
         白猫、黑猫、黑白猫改自 Diskette96 的 <a class="text-link" href="#" @click.prevent="desktop.openLink('model')">Cute Little Kitty</a>（<a class="text-link" href="#" @click.prevent="desktop.openLink('license')">CC BY 4.0</a>）
@@ -178,4 +203,6 @@ onMounted(async () => {
       </div>
     </section>
   </main>
+  <ImportModel v-model:open="importing" />
+  <RConfirmHost confirm-label="确定" cancel-label="取消" />
 </template>

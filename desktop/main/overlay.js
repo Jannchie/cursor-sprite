@@ -9,7 +9,8 @@ const file = (path) => fileURLToPath(new URL(path, import.meta.url))
 const WM_INPUT = 0x00ff
 const LOOK = 500 // ms between looks at what is fullscreen and which monitors there are
 
-export function createOverlay(cat) {
+/** `model` gives the text of a cat of one's own; `broken` hears of a look that could not be worn. */
+export function createOverlay(cat, model, broken) {
   const window = new BrowserWindow({
     show: false,
     frame: false,
@@ -55,6 +56,8 @@ export function createOverlay(cat) {
   }
 
   ipcMain.handle('scene', () => scene)
+  ipcMain.handle('model', (_, name) => model(name))
+  ipcMain.on('broken', (_, look) => broken(look))
   // One call a frame: the window goes to where the cats are, and the pointer comes back.
   ipcMain.handle('frame', (_, rect) => {
     if (rect && !scene.hidden) {

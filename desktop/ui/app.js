@@ -1,6 +1,6 @@
 // Drives an unmodified kitty.js: gives it the desktop for a window, the system pointer for pointer
 // events, and frames only as often as it needs them.
-import { coatsOf, filesOf } from '../shared/cat.js'
+import { coatsOf, DEFAULTS, filesOf, ownName } from '../shared/cat.js'
 import { createStage, monitorAt, restFor, windowOver, windowRound } from './stage.js'
 
 const { desktop } = window
@@ -31,6 +31,18 @@ const load = (src) => (loaded[src] ??= new Promise((ok, fail) => {
   script.onerror = fail
   document.head.append(script)
 }))
+
+const taken = {}
+/** Have the engine take in a cat of one's own. False if its file is gone or no good. */
+async function takeIn(it, name, stamp) {
+  if (taken[name] === stamp) return true
+  try {
+    const text = await desktop.model(name)
+    if (!text || (await it.load(text)) !== name) return false
+  } catch { return false }
+  taken[name] = stamp
+  return true
+}
 
 const send = (type, x, y, buttons, button = -1) =>
   document.body.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, buttons, button, pointerType: 'mouse', bubbles: true }))
@@ -80,15 +92,20 @@ function feel(now) {
 
 /** Put on what the settings say, starting over only for what a cat cannot change as it goes. */
 async function dress() {
-  const next = scene.cat
+  const wanted = scene.cat, own = ownName(wanted.look)
+  let next = wanted
   const [it] = await Promise.all(filesOf(next.look).map(load))
-  if (next !== scene.cat) return // changed again meanwhile
+  if (own && !(await takeIn(it, own, next.stamp))) {
+    next = { ...next, look: DEFAULTS.look, stamp: 0 }
+    desktop.broken(wanted.look)
+  }
+  if (wanted !== scene.cat) return // changed again meanwhile
   const before = worn
   api = it
   worn = next
   if (!cat || !before) return
   cat.dizzyAfter = next.dizzyAfter
-  const same = ['look', 'color', 'size', 'sleepAfter'].every((k) => before[k] === next[k])
+  const same = ['look', 'stamp', 'color', 'size', 'sleepAfter'].every((k) => before[k] === next[k])
   if (same && before.count > 1 && next.count > 1) cat.count = next.count
   else if (!same || before.count !== next.count) restart()
 }
