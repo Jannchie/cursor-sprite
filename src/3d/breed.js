@@ -145,17 +145,24 @@
   }
 
   /**
-   * Take in a cat from a model file: an address, a File or Blob, or the parsed object. Returns its name,
-   * to be used as `coat` or among `coats`; throws with a list of what is wrong.
+   * Take in a cat from a model file or a recipe: an address, the text itself, a File or Blob, or the
+   * parsed object. Returns its name, to be used as `coat` or among `coats`; throws with a list of what
+   * is wrong. The text may have words or a code fence around it, as in the answer of a chat assistant.
    */
   async function load(source) {
     let file = source
-    if (typeof source === 'string' || source instanceof URL) {
+    const refuse = (bad) => { if (bad.length) throw new Error(`This model cannot be used:\n- ${bad.join('\n- ')}`) }
+    if (source instanceof Blob) file = await source.text()
+    else if (source instanceof URL || (typeof source === 'string' && !source.includes('{'))) {
       const r = await fetch(source)
       if (!r.ok) throw new Error(`${source}: ${r.status}`)
-      file = await r.json()
-    } else if (source instanceof Blob) file = JSON.parse(await source.text())
-    const base = window.StickerCat.bases.kimera, bad = check(file, base)
-    if (bad.length) throw new Error(`This model cannot be used:\n- ${bad.join('\n- ')}`)
+      file = await r.text()
+    }
+    if (typeof file === 'string') {
+      try { file = JSON.parse(file.slice(file.indexOf('{'), file.lastIndexOf('}') + 1)) } catch (e) { refuse([`not valid JSON: ${e.message}`]) }
+    }
+    if (sculpt.isRecipe(file)) { refuse(sculpt.wrong(file)); file = sculpt.model(file) }
+    const base = window.StickerCat.bases.kimera
+    refuse(check(file, base))
     return adopt(file, base)
   }

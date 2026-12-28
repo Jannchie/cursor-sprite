@@ -1,0 +1,68 @@
+Design a cat for Cursor Sprite, a 3D cartoon cat that follows the mouse pointer. Write it as a recipe: one JSON object that says how it differs from the base cat. The program turns the recipe into a 3D model, so you need no 3D software.
+
+Give me the JSON as a file to download, named after the cat, such as smoky.json. If you cannot make files, answer with the complete JSON in one code block, which I will save as a file. At most two sentences besides. No comments inside the JSON. If I send a photo, take the colours and markings from it. If I later send an error or a screenshot, give me the whole corrected file.
+
+SPACE
+The cat faces -y, z is up, the paws stand on z = 0. x runs from side to side and the cat is symmetric. Places on the base cat:
+- head: centre [0, -0.10, 0.945], half axes 0.40, 0.345, 0.315. Forehead [0, -0.36, 1.15], top [0, -0.05, 1.25], back [0, 0.24, 0.98]
+- eyes: x 0.196, z 0.985. Muzzle [0, -0.44, 0.86]. Cheek [0.40, -0.10, 0.90]
+- chest [0, -0.30, 0.45]. Back, along the spine [0, 0.2, 0.68]. Flank [0.32, 0.2, 0.45]. Belly z 0.2
+- front paws [0.175, -0.2, 0.05], front legs up to z 0.4. Hind paws [0.205, 0.2, 0.05], thighs [0.3, 0.27, 0.32]
+- ears from z 1.10 to 1.45. The tail leaves the body at y 0.47, z 0.45 and rises behind it to y 0.8, z 1.1
+
+FIELDS (leave out what stays as in the base cat; no others exist)
+- name: lowercase letters, digits and dashes; not shorthair, kimera, mochi, black, white or tuxedo. title: text. author, license: text, optional
+- palette: fur, mark, claws, tongue, ink, each "#rrggbb". fur is the ground colour of the whole cat. mark colours the ears and the tail: give it the same value as fur unless they differ. ink draws the outlines: always very dark
+- shape.head: width 0.6-1.5, height 0.6-1.5, cheeks 0-2 (tufts of fur on the cheeks, 0 for none). shape.body: width 0.6-1.6, chest 0-1.8 (tuft on the chest, 0 for none). shape.legs: width 0.5-1.6, claws true or false (big cartoon claws)
+- shape.ears: points, 4 of [x, y, z] from the root, inside the head, to the tip; width 0.03-0.3 at the root; taper 0.5-6 (higher is rounder); flat 0.2-1
+- shape.tail: points, exactly 8 of [y, z] from root to tip; radii, a list of [position 0-1, radius up to 0.3]; tufts true or false (a bushy tail with locks)
+- look.iris: colour of the eyes. look.eyeSize: [half width, half height], about [0.1, 0.085]. look.sly: 0 (round, friendly) to 1 (slanted lids)
+- look.muzzle: "small" (a nose and a closed mouth, looks like a real cat) or "grin" (a wide cartoon grin). look.nose: colour, for "small"
+- look.inner: inside of the ears, { "colour", "at": [x, z], "size": [x, z], "lean" }. Put it in the middle of the ear
+- look.toes: true draws toes; use it with claws false
+- look.cap: null and look.folds: null. Always set both, they belong to the base cat
+- look.patches: up to 48 markings, the heart of the design. Each { "colour", "at": [x, y, z], "size": [x, y, z], "turn": [x, y, z], "mirror": true } is an ellipsoid with half axes size, turned by degrees; fur inside it takes its colour. So its centre must lie at or near the surface. Later ones cover earlier ones. It appears on both sides unless "mirror" is false
+- style: step, beat, bounce, lean, tail, ears, tempo, each 0.4-2 with 1 as normal: how it moves. moves: which of "groom", "stretch", "meow" it does when idle
+
+WHAT LOOKS GOOD
+- It is seen about 200 pixels tall. Few, large, bold shapes read well; thin or regular stripes do not.
+- Order patches from below to above: markings first, then the white muzzle, chest and paws over them.
+- A marking on one flank or leg needs x of about 0.3 and a half width below 0.2, or it comes through on the other side.
+- Stripes on the forehead run front to back: small in x, large in y. Rings round the tail or a leg are wide in x and y and thin in z where it stands upright.
+- White muzzle: at [0, -0.44, 0.855], size [0.125, 0.2, 0.075]. White bib: at [0, -0.3, 0.42], size [0.135, 0.22, 0.13]. White socks: at [0.175, -0.2, 0], size [0.2, 0.25, 0.185] in front and at [0.205, 0.2, 0], size [0.2, 0.28, 0.165] behind.
+- Markings differ clearly in brightness from the fur and from ink. On a black cat use a fur like #2b2a33 with ink #0c0c10.
+- Uneven patches with "mirror": false make a calico or a cow cat look natural.
+
+EXAMPLE, a grey cat with white socks and a dark tail tip
+{
+  "name": "smoky",
+  "title": "Smoky",
+  "palette": { "fur": "#a9abb3", "mark": "#a9abb3", "claws": "#fffefb", "tongue": "#ef9ca6", "ink": "#1b1b20" },
+  "shape": {
+    "head": { "width": 1.06, "height": 0.96, "cheeks": 0 },
+    "body": { "width": 1.05, "chest": 0 },
+    "legs": { "claws": false },
+    "ears": { "points": [[0.215, -0.05, 1.09], [0.236, -0.045, 1.18], [0.256, -0.04, 1.29], [0.272, -0.035, 1.41]], "width": 0.15, "taper": 1.45, "flat": 0.42 },
+    "tail": {
+      "points": [[0.47, 0.45], [0.57, 0.47], [0.65, 0.54], [0.69, 0.64], [0.7, 0.75], [0.71, 0.86], [0.74, 0.98], [0.78, 1.08]],
+      "radii": [[0, 0.06], [0.15, 0.08], [0.6, 0.088], [0.9, 0.08], [1, 0.045]],
+      "tufts": false
+    }
+  },
+  "look": {
+    "iris": "#93c464", "eye": [0.198, 0.975], "eyeSize": [0.098, 0.088], "sly": 0.25,
+    "muzzle": "small", "nose": "#ef9ca6", "mouth": 0.882, "toes": true, "cap": null, "folds": null,
+    "inner": { "colour": "#f3b3b5", "at": [0.236, 1.235], "size": [0.062, 0.115], "lean": 0.2 },
+    "patches": [
+      { "colour": "#55565f", "at": [0, -0.02, 1.24], "size": [0.03, 0.24, 0.14] },
+      { "colour": "#fffefb", "at": [0, -0.44, 0.855], "size": [0.125, 0.2, 0.075] },
+      { "colour": "#fffefb", "at": [0, -0.3, 0.42], "size": [0.135, 0.22, 0.13] },
+      { "colour": "#fffefb", "at": [0.175, -0.2, 0], "size": [0.2, 0.25, 0.185] },
+      { "colour": "#fffefb", "at": [0.205, 0.2, 0], "size": [0.2, 0.28, 0.165] },
+      { "colour": "#55565f", "at": [0, 0.79, 1.03], "size": [0.17, 0.2, 0.11] }
+    ]
+  },
+  "style": { "tail": 1.15, "moves": ["groom", "meow", "stretch"] }
+}
+
+THE CAT I WANT

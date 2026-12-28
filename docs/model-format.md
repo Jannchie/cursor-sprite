@@ -1,15 +1,15 @@
 # Model format `cursor-sprite/1`
 
-A cat is one JSON file. It holds data only, no code. `StickerCat.load()` checks the whole file and either takes it in or throws an error that lists what is wrong.
+A cat is one JSON file: a complete model, or a short [recipe](#recipes) from which the model is built on loading. It holds data only, no code. `StickerCat.load()` checks the whole file and either takes it in or throws an error that lists what is wrong.
 
 ```js
-const name = await StickerCat.load('ginger.json') // an address, a File or Blob, or the parsed object
+const name = await StickerCat.load('ginger.json') // an address, the text itself, a File or Blob, or the parsed object
 StickerCat.start({ coat: name })                  // or among others: { count: 6, coats: [name, 'shorthair', 'kimera'] }
 ```
 
-`dist/crowd.html` accepts model files by file picker or drag and drop.
+`dist/crowd.html` accepts model files by file picker or drag and drop, as does <https://cursor.jannchie.com>. Words or a code fence around the JSON do no harm.
 
-There are two ways to make a file: from a [recipe](#recipes), which needs no 3D software, or by exporting a mesh from any 3D tool in the layout below.
+There are two ways to make a cat: write a [recipe](#recipes), which needs no 3D software and which an AI can do from [this prompt](cat-prompt.txt), or export a mesh from any 3D tool in the layout below.
 
 ## Space
 
@@ -90,11 +90,11 @@ A patch is an ellipsoid at `at` with half axes `size`, turned by `turn` degrees 
 
 A recipe says how a cat differs from Kimera. [`models/shorthair.recipe.json`](../models/shorthair.recipe.json) is the one to start from; [`models/ginger.recipe.json`](../models/ginger.recipe.json) is a smaller example.
 
+`StickerCat.load()` takes a recipe as it is and builds the mesh in about a second. To spare a page that second, build the model file beforehand with [uv](https://docs.astral.sh/uv/):
+
 ```sh
 uv run src/3d/sculpt.py my-cat.recipe.json --out my-cat.json
 ```
-
-It needs [uv](https://docs.astral.sh/uv/) and takes a few seconds.
 
 | Field | Content |
 |---|---|

@@ -20,13 +20,14 @@ const js = `/* ${about}
   const breed = (DATA, SKIN) => {
 ${['model', 'gait', 'blend', 'effects', 'flock', 'cat'].map((f) => read(`src/3d/${f}.js`)).join('\n')}  }
 
+${read('src/3d/sculpt.js')}
 ${read('src/3d/breed.js')}
   const DATA = ${read(`${dir}/${name}.json`)}
   const { kind, ...engine } = breed(DATA, ${skin})
   const bases = { ...window.StickerCat?.bases, ${name === 'mochi' ? 'kimera' : name}: DATA }
 ${name === 'mochi' ? `  adopt(${read(`models/${STANDARD}.json`).trim()}, DATA)\n` : ''}  /** The standard cat, unless another coat is asked for. */
   const start = (options = {}) => engine.start({ ...options, coat: options.coat ?? (engine.clan.${STANDARD} && '${STANDARD}') })
-  window.StickerCat = { ...engine, start, bases, load, check: (file) => check(file, bases.kimera) }
+  window.StickerCat = { ...engine, start, bases, load, check: (file) => check(file, bases.kimera), sculpt: sculpt.model }
 })()
 `
 writeFileSync(out, js)
