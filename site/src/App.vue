@@ -1,6 +1,7 @@
 <script setup>
-import { RButton, RColorField, RSlider } from '@roku-ui/vue'
-import { onMounted, reactive, ref, shallowReactive, useTemplateRef, watch } from 'vue'
+import { RButton, RColorField, RDropzone, RSlider } from '@roku-ui/vue'
+import { onMounted, reactive, ref, shallowReactive, watch } from 'vue'
+import PROMPT from '../../docs/cat-prompt.txt?raw'
 import { portraits } from './portrait.js'
 import { lang, T } from './words.js'
 
@@ -17,7 +18,7 @@ const BLUE = '#6f9fc0', COLOURS = [BLUE, '#f0563a', '#7fb82e', '#fdbb1e', '#2ea3
 const colour = ref(BLUE)
 const size = ref(touch ? 150 : 260)
 const wrong = ref('')
-const file = useTemplateRef('file')
+const busy = ref(false)
 let flock = null, x = innerWidth * 0.8, y = innerHeight * (touch ? 0.8 : 0.5)
 
 const point = (clientX, clientY) => dispatchEvent(new PointerEvent('pointermove', { clientX, clientY, pointerType: 'mouse' }))
@@ -59,6 +60,8 @@ const vDraw = (canvas, { value }) => {
 }
 async function take(files) {
   wrong.value = ''
+  busy.value = true
+  await new Promise((done) => setTimeout(done, 50)) // let the page say so: a recipe keeps the page busy for a second
   for (const f of files) {
     try {
       const id = await window.StickerCat.load(f)
@@ -67,11 +70,12 @@ async function take(files) {
       if (!chosen.value.includes(id)) chosen.value = [id, ...chosen.value]
     } catch (e) { wrong.value += `${f.name}: ${e.message}\n` }
   }
+  busy.value = false
   start()
 }
-const onFile = (e) => { take([...e.target.files]); e.target.value = '' }
+// A file may be dropped anywhere, not only on the area for it.
 addEventListener('dragover', (e) => e.preventDefault())
-addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) take([...e.dataTransfer.files]) })
+addEventListener('drop', (e) => { if (e.defaultPrevented) return; e.preventDefault(); if (e.dataTransfer.files.length) take([...e.dataTransfer.files]) })
 
 const script = (src) => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no })))
 onMounted(async () => {
@@ -116,10 +120,11 @@ onMounted(async () => {
       </template>
       <span>{{ T.size }}</span><div class="size"><RSlider v-model="size" :label="T.size" :min="80" :max="360" :step="10" /><span class="num">{{ size }}</span></div>
     </div>
-    <p class="more">
-      <RButton @click="file.click()">{{ T.load }}</RButton><a class="btn" :href="`${REPO}/blob/main/docs/model-format.md`">{{ T.format }}</a>
-      <input ref="file" type="file" accept=".json" multiple hidden @change="onFile">
-    </p>
+
+    <h2>{{ T.own }}</h2>
+    <p>{{ T.how }}</p>
+    <p class="more own"><RButton :copy="PROMPT" :copied-label="T.copied">{{ T.prompt }}</RButton><a class="btn" :href="`${REPO}/blob/main/docs/model-format.md`">{{ T.format }}</a></p>
+    <RDropzone :label="T.load" accept=".json,.txt" multiple :disabled="busy" @files="take">{{ busy ? T.busy : T.load }}</RDropzone>
     <p v-if="wrong" class="wrong" role="alert">{{ wrong }}</p>
   </main>
 </template>

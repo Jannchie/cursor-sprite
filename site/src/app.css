@@ -39,5 +39,6 @@ body { background: var(--ground) radial-gradient(rgb(29 27 38 / 16%) 1px, transp
 .code { position: relative; margin: 12px 0; padding: 14px 52px 14px 16px; border-radius: 12px; background: var(--fill); font: 13px/1.7 var(--font-mono); overflow-x: auto }
 .code > :last-child { position: absolute; top: 8px; right: 8px }
 .more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.own { margin: 12px 0 !important }
 .wrong { margin-top: 12px !important; color: var(--danger); white-space: pre-wrap; overflow-wrap: anywhere }
 @media (max-width: 640px) { .cats { display: grid; grid-template-columns: repeat(5, 1fr) } .cat { width: auto } }
