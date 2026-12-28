@@ -1,0 +1,74 @@
+<p align="center">
+  <h1 align="center">Cursor Sprite</h1>
+  <p align="center">
+    <a href="README.md">English</a> · <a href="README.zh.md">中文</a> · 日本語
+  </p>
+  <p align="center">
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license" /></a>
+    <a href="https://harl.jannchie.com/u/jannchie?project=cursor-sprite"><img src="https://harl.jannchie.com/badge/jannchie/tokens.svg?project=cursor-sprite&amp;range=all&amp;lang=ja" alt="Harness Tokens" /></a>
+    <a href="https://harl.jannchie.com/u/jannchie?project=cursor-sprite"><img src="https://harl.jannchie.com/badge/jannchie/cost.svg?project=cursor-sprite&amp;range=all&amp;lang=ja" alt="Harness 費用" /></a>
+    <a href="https://harl.jannchie.com/u/jannchie?project=cursor-sprite"><img src="https://harl.jannchie.com/badge/jannchie/hours.svg?project=cursor-sprite&amp;range=all&amp;lang=ja" alt="Harness 時間" /></a>
+  </p>
+</p>
+
+マウスポインターを追いかける猫。ウェブページ上でも、Windows のデスクトップ全体でも動作する。ウェブ版は単一の JavaScript ファイルで、依存関係はない。
+
+![座る、手を出す、立つ、眠る](docs/hero.webp)
+
+猫はボーン付きの 3D モデルで、WebGL2 により線画調に描画される。歩行は連番画像ではなく毎フレーム計算される。接地した足は次の一歩までページ上に固定されるため、足を滑らせることなく任意の方向へ向きを変えられる。
+
+- ポインターを追従し、静止すると座り、毛づくろいをし、眠る
+- クリックでポインターに手を出し、ホイール操作で転がる
+- キャンバスはポインターイベントを受け取らず、クリック、リンク、テキスト選択を妨げない
+- タッチ専用端末、および視差効果を減らす設定が有効な環境では起動しない
+
+## デスクトップ版
+
+[Releases](https://github.com/Jannchie/cursor-sprite/releases/latest) からインストーラーを入手する。64 ビット版の Windows 10 以降が必要である。インストーラーにはコード署名がないため、初回実行時に SmartScreen の警告が表示される場合がある。
+
+猫はすべてのウィンドウの上で動き、クリックもフォーカスも奪わない。トレイアイコンをクリックすると、4 種類の猫の選択、大きさ、数（最大 12 匹）、自動起動を設定できる。更新は GitHub Releases から取得する。画面表示は中国語のみ。
+
+## ウェブ版
+
+[`dist/kitty.js`](dist/kitty.js) をサイトに配置して起動する。
+
+```html
+<script src="kitty.js"></script>
+<script>
+  const cat = StickerCat.start({ size: 200 })
+  // cat.stop() で猫とイベントリスナーを取り除く
+</script>
+```
+
+| オプション | 既定値 | |
+|---|---|---|
+| `size` | `200` | 猫の大きさ（CSS ピクセル） |
+| `count` | なし | 猫の数（最大 30 匹）。互いに間隔を保ち、移動中は避け合う。実行中も `cat.count` で変更できる |
+| `sleepAfter` | `20000` | 静止してから眠るまでのミリ秒数 |
+| `hideCursor` | `false` | システムのポインターを隠し、点で置き換える |
+| `contextMenu` | `false` | ページの右クリックメニューを残す。無効時、右ボタンは猫のもう一方の前足の操作に使う。入力欄のメニューは維持され、Shift + 右クリックでは常にメニューが開く |
+| `force` | `false` | タッチ端末や視差効果を減らす設定でも起動する |
+
+[`dist/kitty-classic.js`](dist/kitty-classic.js) は初期版の猫で、API は共通である。毛色を選ぶ `coat` オプション（`black`、`white`、`tuxedo`）を備える。
+
+`cat.play(name)` で動作を指定する：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` は猫の頭上に読み込み表示を出す。
+
+## 外部リソース
+
+本プロジェクトの操作への反応とその実装は、Bitan 氏の [Cat cursor](https://www.catcursor.space/) を大いに参考にしている。Windows、macOS、Linux に対応した有料のデスクトップアプリである。
+
+| リソース | 用途 | ライセンス |
+|---|---|---|
+| Diskette96 氏の [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) | 初期版の猫：`dist/kitty-classic.js`、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json`。現在の猫は独自に制作したメッシュを使用し、このモデルのボーン名のみを引き継ぐ。[変更点](assets/cute-little-kitty/CREDITS.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Electron](https://www.electronjs.org)、[electron-updater](https://www.electron.build)、[Koffi](https://koffi.dev)、[Vue](https://vuejs.org)、[Roku UI](https://www.npmjs.com/package/@roku-ui/vue) | デスクトップ版 | MIT（Roku UI は ISC） |
+| [Blender](https://www.blender.org) | モデルの生成と姿勢の収録。配布物には含まれない | GPL |
+| [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) | 初期 2D 版のフレーム描画。配布物には含まれない | MIT |
+
+`dist/kitty.js` は実行時に外部のライブラリ、フォント、画像を読み込まない。
+
+## ライセンス
+
+コードは [MIT ライセンス](LICENSE)で公開する。ただし、次の 2 点を除く。
+
+- **猫のキャラクター**：キャラクターデザイン、`assets/mochi/`、`docs/hero.webp`、および `dist/kitty.js` に埋め込まれたモデルデータは MIT ライセンスの対象外であり、利用は許諾されない。
+- **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/kitty-classic.js` 内のモデル、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` は、Diskette96 氏の [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) またはその派生物であり、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) に従う。詳細は [CREDITS](assets/cute-little-kitty/CREDITS.md) を参照。

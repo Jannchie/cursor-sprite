@@ -1,0 +1,74 @@
+<p align="center">
+  <h1 align="center">Cursor Sprite</h1>
+  <p align="center">
+    <a href="README.md">English</a> · 中文 · <a href="README.ja.md">日本語</a>
+  </p>
+  <p align="center">
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license" /></a>
+    <a href="https://harl.jannchie.com/u/jannchie?project=cursor-sprite"><img src="https://harl.jannchie.com/badge/jannchie/tokens.svg?project=cursor-sprite&amp;range=all&amp;lang=zh-CN" alt="Harness Tokens" /></a>
+    <a href="https://harl.jannchie.com/u/jannchie?project=cursor-sprite"><img src="https://harl.jannchie.com/badge/jannchie/cost.svg?project=cursor-sprite&amp;range=all&amp;lang=zh-CN" alt="Harness 费用" /></a>
+    <a href="https://harl.jannchie.com/u/jannchie?project=cursor-sprite"><img src="https://harl.jannchie.com/badge/jannchie/hours.svg?project=cursor-sprite&amp;range=all&amp;lang=zh-CN" alt="Harness 时长" /></a>
+  </p>
+</p>
+
+跟随鼠标指针的猫，可用于网页，也可在整个 Windows 桌面上运行。网页版为单个 JavaScript 文件，无依赖。
+
+![坐下、伸爪、站立与睡觉](docs/hero.webp)
+
+猫是带骨骼的 3D 模型，由 WebGL2 绘制成带墨线的平面画风。步态逐帧计算，不使用序列帧：每只爪子落地后固定在页面上，直到下一次迈步，因此可朝任意方向转身，且脚下不打滑。
+
+- 跟随指针移动；指针静止时坐下、舔毛、入睡
+- 点击时伸爪拍打指针，滚动滚轮时随之翻滚
+- 画布不接收指针事件，不影响点击、链接与文本选择
+- 在仅支持触屏的设备上，或系统要求减少动态效果时，不启动
+
+## 桌面版
+
+从 [Releases](https://github.com/Jannchie/cursor-sprite/releases/latest) 下载安装包，需要 64 位 Windows 10 或更高版本。安装包未经代码签名，首次运行时 SmartScreen 可能显示警告。
+
+猫在所有窗口之上活动，不拦截点击，也不抢占焦点。单击托盘图标可选择四种猫，并设置大小、数量（最多 12 只）与开机启动。更新来自 GitHub Releases。
+
+## 网页版
+
+将 [`dist/kitty.js`](dist/kitty.js) 复制到站点并启动：
+
+```html
+<script src="kitty.js"></script>
+<script>
+  const cat = StickerCat.start({ size: 200 })
+  // cat.stop() 移除猫及其事件监听
+</script>
+```
+
+| 选项 | 默认值 | |
+|---|---|---|
+| `size` | `200` | 猫的尺寸，单位为 CSS 像素 |
+| `count` | 无 | 猫的数量，最多 30 只。各自保持间距，移动时相互避让；运行中可通过 `cat.count` 增减 |
+| `sleepAfter` | `20000` | 指针静止多少毫秒后入睡 |
+| `hideCursor` | `false` | 隐藏系统指针，以圆点代替 |
+| `contextMenu` | `false` | 保留页面的右键菜单。关闭时右键用于控制猫的另一只前爪；输入框的菜单不受影响，Shift + 右键始终可打开菜单 |
+| `force` | `false` | 在触屏设备上或要求减少动态效果时仍然启动 |
+
+[`dist/kitty-classic.js`](dist/kitty-classic.js) 为早期版本的猫，接口相同，另有毛色选项 `coat`：`black`、`white`、`tuxedo`。
+
+`cat.play(name)` 播放指定动作：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` 在猫头顶显示加载指示。
+
+## 外部资源
+
+本项目的交互与实现大量参考了 Bitan 的 [Cat cursor](https://www.catcursor.space/)，一款支持 Windows、macOS 与 Linux 的付费桌面应用。
+
+| 资源 | 用途 | 许可 |
+|---|---|---|
+| Diskette96 的 [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) | 早期版本的猫：`dist/kitty-classic.js`、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json`。当前的猫使用独立制作的网格，仅沿用该模型的骨骼命名。[修改说明](assets/cute-little-kitty/CREDITS.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Electron](https://www.electronjs.org)、[electron-updater](https://www.electron.build)、[Koffi](https://koffi.dev)、[Vue](https://vuejs.org)、[Roku UI](https://www.npmjs.com/package/@roku-ui/vue) | 桌面版 | MIT，Roku UI 为 ISC |
+| [Blender](https://www.blender.org) | 生成模型与录制姿态，不随成品分发 | GPL |
+| [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) | 绘制早期 2D 版本的帧，不随成品分发 | MIT |
+
+`dist/kitty.js` 运行时不加载任何外部库、字体或图片。
+
+## 许可证
+
+代码采用 [MIT 许可证](LICENSE)，以下两项除外：
+
+- **猫的形象**：角色设计、`assets/mochi/`、`docs/hero.webp` 以及 `dist/kitty.js` 中内嵌的模型数据不在 MIT 许可范围内，未授予使用许可。
+- **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/kitty-classic.js` 中的模型、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` 为 Diskette96 的 [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) 或其衍生内容，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，详见 [CREDITS](assets/cute-little-kitty/CREDITS.md)。
