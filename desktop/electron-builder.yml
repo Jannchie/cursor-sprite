@@ -1,0 +1,32 @@
+appId: com.jannchie.cursor-sprite
+productName: Cursor Sprite
+directories:
+  output: release
+files:
+  - main/**
+  - shared/**
+  - ui/**
+  - settings-dist/**
+  - icon.png
+  - package.json
+# 图标里的白猫来自 CC BY 4.0 的模型，署名要随应用分发
+extraResources:
+  - from: ../dist/CREDITS.md
+    to: CREDITS.md
+# koffi 的预编译包自带，不用针对 Electron 重编
+npmRebuild: false
+electronLanguages: [zh-CN, en-US]
+win:
+  target: nsis
+  executableName: cursor-sprite
+  icon: icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: cursor-sprite-setup-${version}.${ext}
+# 应用从这里找新版本
+publish:
+  provider: github
+  owner: Jannchie
+  repo: cursor-sprite

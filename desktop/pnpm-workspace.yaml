@@ -1,0 +1,4 @@
+packages: ['.']
+# electron-builder packs node_modules as it finds them.
+nodeLinker: hoisted
+onlyBuiltDependencies: [electron]

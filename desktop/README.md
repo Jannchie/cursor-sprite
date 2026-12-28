@@ -1,0 +1,29 @@
+# Cursor Sprite 桌面版
+
+让 `dist/` 里的猫在整个 Windows 桌面上跟着鼠标跑。单击托盘图标打开设置。
+
+```sh
+cd desktop
+pnpm install
+pnpm start      # 运行
+pnpm test
+pnpm run check  # 检查设置界面是否符合 Roku UI
+pnpm run build  # 安装包在 release/
+```
+
+猫本身不在这里维护，每次运行和构建都从 `../dist/` 复制 `kitty.js` 和 `kitty-classic.js`。
+
+- `main/overlay.js`：猫所在的透明窗口，不接收点击，也不抢焦点。一只猫时窗口跟着猫走，多只时铺满桌面
+- `main/win32.js`：读取光标、按键和滚轮，识别全屏程序
+- `ui/`：把系统光标转成网页的 pointer 事件，并控制帧率
+- `settings/`：设置窗口（Vue、Roku UI）
+- `shared/cat.js`：可以设置的项目和取值范围
+- `main/update.js`：从 GitHub Release 更新
+
+## 发版
+
+推送 `v1.2.3` 形式的标签，GitHub Actions 会构建并发布 Release，已安装的应用会自动更新。版本号以标签为准。安装包没有代码签名，首次安装时 Windows 可能弹出 SmartScreen 提示。
+
+## 图标
+
+`icon.png` 由 `dist/kitty-classic.js` 的白猫渲染，模型为 Diskette96 的 [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。署名文件随应用安装在 `resources/CREDITS.md`。

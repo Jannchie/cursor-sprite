@@ -1,0 +1,51 @@
+name: Desktop Release
+
+# 推一个 v1.2.3 这样的标签就发版，版本号以标签为准：git tag v1.2.3 && git push origin v1.2.3
+# 不需要额外的 secret
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: 检查标签
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::标签要写成 v1.2.3"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::只能从 main 上发版"; exit 1; }
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: desktop/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      # 更新地址跟着仓库走，仓库改名也不用改配置
+      - run: >
+          pnpm run build
+          -c.extraMetadata.version="${GITHUB_REF_NAME#v}"
+          -c.publish.owner="$GITHUB_REPOSITORY_OWNER"
+          -c.publish.repo="${GITHUB_REPOSITORY#*/}"
+      # 先传到草稿里，传齐了再公开：应用不会看到只有一半文件的版本
+      - name: 发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes \
+            release/*.exe release/*.exe.blockmap release/latest.yml
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

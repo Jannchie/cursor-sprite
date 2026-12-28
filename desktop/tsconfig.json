@@ -1,0 +1,5 @@
+{
+  "extends": "@vue/tsconfig/tsconfig.dom.json",
+  "compilerOptions": { "noEmit": true, "allowJs": true, "types": ["vite/client"] },
+  "include": ["settings/src", "shared"]
+}

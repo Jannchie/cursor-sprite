@@ -1,0 +1,47 @@
+/* 写两遍，盖过随后加载的 tokens.css */
+:root:root {
+  --font-sans: 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'Microsoft YaHei UI', system-ui, sans-serif;
+  /* 和 main/settings-window.js 的 TITLE_BAR 一样 */
+  --title-bar: 2.5rem;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+}
+
+.title-bar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  height: var(--title-bar);
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  -webkit-app-region: drag;
+}
+
+.scroll {
+  height: calc(100vh - var(--title-bar));
+  padding: 0.5rem 1.5rem 1.5rem;
+  overflow-y: auto;
+}
+
+/* 模型卡片：选中的是实心块 */
+.look {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: none;
+  border-radius: var(--radius-lg);
+}
+
+.look:hover {
+  background: var(--fill);
+}
+
+.look[aria-checked='true'] {
+  background: var(--fill-active);
+}
