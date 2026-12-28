@@ -13,7 +13,7 @@
 
 A cat that follows the mouse pointer, across a web page or the whole Windows desktop. For the web it is one JavaScript file with no dependencies.
 
-![Sitting, pawing, standing and sleeping](docs/hero.webp)
+![A cat following the pointer, jumping, pawing, rolling, dizzy, asleep, and a flock of cats](docs/demo.gif)
 
 The cat is a rigged 3D model drawn with ink outlines in WebGL2. Its gait is computed on every frame rather than played from a sprite sheet: each paw is planted on the page and stays there until the next step, so the cat can turn to any heading without its feet sliding.
 
@@ -60,7 +60,20 @@ Copy [`dist/kitty.js`](dist/kitty.js) into the site and start it:
 
 ### Your own cat
 
-`StickerCat.load(file)` takes in a model file and returns its name for `coat` or `coats`. [Model format](docs/model-format.md) describes the file and how to make one from a recipe without 3D software; the [make-cat-model](.claude/skills/make-cat-model/SKILL.md) skill lets Claude Code do it from a description. [`dist/crowd.html`](dist/crowd.html) is a page for trying out cats and model files.
+Any AI chat can design a cat; no 3D software is involved. Describe the cat at the end of this prompt, or add a photo of one:
+
+```text
+Read https://cursor.jannchie.com/cat-prompt.txt and follow it. The cat I want: a chubby orange cat with folded ears
+```
+
+For an AI without web access, copy the [whole prompt](docs/cat-prompt.txt) instead. The AI answers with a `.json` file. Import it in the settings of the Windows app (0.1.3 or later) or on [the demo page](https://cursor.jannchie.com), or load it in code:
+
+```js
+const name = await StickerCat.load('my-cat.json') // an address, a File or the text itself
+StickerCat.start({ coat: name })
+```
+
+[Model format](docs/model-format.md) describes these recipes and the complete model files that 3D software can export. The [make-cat-model](.claude/skills/make-cat-model/SKILL.md) skill lets Claude Code build a cat and check it from every side.
 
 ## External resources
 
@@ -79,5 +92,5 @@ The interactions and their implementation draw heavily on [Cat cursor](https://w
 
 The code is released under the [MIT License](LICENSE), with two exceptions:
 
-- **The cat's likeness**: the character design, `assets/mochi/`, `models/`, `docs/hero.webp` and the model data embedded in `dist/kitty.js` are not covered by the MIT License, and no permission to reuse them is granted.
+- **The cat's likeness**: the character design, `assets/mochi/`, `models/`, `docs/demo.gif` and the model data embedded in `dist/kitty.js` are not covered by the MIT License, and no permission to reuse them is granted.
 - **Cute Little Kitty**: `assets/cute-little-kitty/`, the model in `dist/kitty-classic.js`, `dist/sticker-cat.*`, `orig_texture.png`, `uv.json` are, or derive from, [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) by Diskette96, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [CREDITS](assets/cute-little-kitty/CREDITS.md).

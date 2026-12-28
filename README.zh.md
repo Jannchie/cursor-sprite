@@ -13,7 +13,7 @@
 
 跟随鼠标指针的猫，可用于网页，也可在整个 Windows 桌面上运行。网页版为单个 JavaScript 文件，无依赖。
 
-![坐下、伸爪、站立与睡觉](docs/hero.webp)
+![猫跟随指针、跳跃、伸爪、翻滚、眩晕、睡觉，以及一群猫](docs/demo.gif)
 
 猫是带骨骼的 3D 模型，由 WebGL2 绘制成带墨线的平面画风。步态逐帧计算，不使用序列帧：每只爪子落地后固定在页面上，直到下一次迈步，因此可朝任意方向转身，且脚下不打滑。
 
@@ -60,7 +60,20 @@
 
 ### 自制模型
 
-`StickerCat.load(file)` 载入模型文件并返回名称，用于 `coat` 或 `coats`。[模型格式](docs/model-format.md)说明文件规范，以及无需三维软件、由配方生成模型的方法；[make-cat-model](.claude/skills/make-cat-model/SKILL.md) skill 可让 Claude Code 根据描述制作模型。[`dist/crowd.html`](dist/crowd.html) 为试用页面，可预览各种猫并导入模型文件。
+无需三维软件，任何 AI 对话工具都可以设计一只猫。在以下 prompt 末尾描述想要的猫，也可附上照片：
+
+```text
+阅读 https://cursor.jannchie.com/cat-prompt.txt 并按其要求回答。我想要的猫：一只胖橘猫，折耳
+```
+
+如果 AI 无法访问网页，可改为复制[完整 prompt](docs/cat-prompt.txt)。AI 会给出一个 `.json` 文件，可在 Windows 版（0.1.3 起）的设置窗口或[演示页面](https://cursor.jannchie.com)导入，也可在代码中载入：
+
+```js
+const name = await StickerCat.load('my-cat.json') // 地址、File 对象或文本
+StickerCat.start({ coat: name })
+```
+
+[模型格式](docs/model-format.md)说明这种配方，以及可由三维软件导出的完整模型文件。[make-cat-model](.claude/skills/make-cat-model/SKILL.md) skill 可让 Claude Code 制作模型并从各个角度检查。
 
 ## 外部资源
 
@@ -79,5 +92,5 @@
 
 代码采用 [MIT 许可证](LICENSE)，以下两项除外：
 
-- **猫的形象**：角色设计、`assets/mochi/`、`models/`、`docs/hero.webp` 以及 `dist/kitty.js` 中内嵌的模型数据不在 MIT 许可范围内，未授予使用许可。
+- **猫的形象**：角色设计、`assets/mochi/`、`models/`、`docs/demo.gif` 以及 `dist/kitty.js` 中内嵌的模型数据不在 MIT 许可范围内，未授予使用许可。
 - **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/kitty-classic.js` 中的模型、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` 为 Diskette96 的 [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) 或其衍生内容，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，详见 [CREDITS](assets/cute-little-kitty/CREDITS.md)。

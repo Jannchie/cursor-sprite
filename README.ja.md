@@ -13,7 +13,7 @@
 
 マウスポインターを追いかける猫。ウェブページ上でも、Windows のデスクトップ全体でも動作する。ウェブ版は単一の JavaScript ファイルで、依存関係はない。
 
-![座る、手を出す、立つ、眠る](docs/hero.webp)
+![ポインターを追い、跳び、手を出し、転がり、目を回し、眠る猫と、猫の群れ](docs/demo.gif)
 
 猫はボーン付きの 3D モデルで、WebGL2 により線画調に描画される。歩行は連番画像ではなく毎フレーム計算される。接地した足は次の一歩までページ上に固定されるため、足を滑らせることなく任意の方向へ向きを変えられる。
 
@@ -60,7 +60,20 @@
 
 ### 自作モデル
 
-`StickerCat.load(file)` はモデルファイルを読み込み、`coat` や `coats` に指定する名前を返す。[モデル形式](docs/model-format.md)（英語）に、ファイルの仕様と、3D ソフトを使わずレシピから作成する方法を記載している。[make-cat-model](.claude/skills/make-cat-model/SKILL.md) スキルを使うと、Claude Code が説明文からモデルを作成できる。[`dist/crowd.html`](dist/crowd.html) は猫の表示とモデルファイルの読み込みを試すページである。
+3D ソフトは不要で、AI チャットに猫を設計させることができる。次のプロンプトの末尾に作りたい猫を書く。写真を添えてもよい。
+
+```text
+https://cursor.jannchie.com/cat-prompt.txt を読み、その指示に従ってください。作りたい猫：太った茶トラで、耳が折れている
+```
+
+ウェブを閲覧できない AI には、[プロンプトの全文](docs/cat-prompt.txt)をコピーして渡す。AI が作った `.json` ファイルは、Windows 版（0.1.3 以降）の設定画面または[デモページ](https://cursor.jannchie.com)で読み込む。コードからも読み込める。
+
+```js
+const name = await StickerCat.load('my-cat.json') // アドレス、File、またはテキスト
+StickerCat.start({ coat: name })
+```
+
+[モデル形式](docs/model-format.md)（英語）に、このレシピと、3D ソフトから書き出せる完全なモデルファイルの仕様を記載している。[make-cat-model](.claude/skills/make-cat-model/SKILL.md) スキルを使うと、Claude Code がモデルを作成し、あらゆる角度から確認できる。
 
 ## 外部リソース
 
@@ -79,5 +92,5 @@
 
 コードは [MIT ライセンス](LICENSE)で公開する。ただし、次の 2 点を除く。
 
-- **猫のキャラクター**：キャラクターデザイン、`assets/mochi/`、`models/`、`docs/hero.webp`、および `dist/kitty.js` に埋め込まれたモデルデータは MIT ライセンスの対象外であり、利用は許諾されない。
+- **猫のキャラクター**：キャラクターデザイン、`assets/mochi/`、`models/`、`docs/demo.gif`、および `dist/kitty.js` に埋め込まれたモデルデータは MIT ライセンスの対象外であり、利用は許諾されない。
 - **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/kitty-classic.js` 内のモデル、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` は、Diskette96 氏の [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) またはその派生物であり、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) に従う。詳細は [CREDITS](assets/cute-little-kitty/CREDITS.md) を参照。
