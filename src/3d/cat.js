@@ -108,7 +108,7 @@
     let still = 0 // seconds since it last moved
     let vx = 0, vz = 0 // its velocity over the floor, smoothed, in units a second
     let drift = 0 // how far it has crept since the cat dozed off
-    let left = 0, right = 0, press = null, dragging = false, native = false, lastClick = -1e9
+    let left = 0, right = 0, press = null, dragging = false, native = false, combo = 0, button = -1 // clicks in quick succession, and with which button
     let swing = 0, travelled = 0, swings = [], aim = null, whirl = 0, turnless = 0 // turned about the cat so far, and since when it has not turned on
     let toRoll = 0, sinceWheel = 1e9, tumble = 0, shaking = 0 // tumble: turns a second
     const squash = new Spring(19, 0.4) // flatter and longer than it is
@@ -162,10 +162,15 @@
       still = 0
       if (!mine()) return
       if (!inText(e)) mark('tap', hx / unit, hy / SIN / unit)
-      const now = tapped = performance.now()
+      const now = performance.now()
+      combo = e.button === button && now - tapped < 350 ? combo + 1 : 0
+      button = e.button
+      tapped = now
       spot = { x: hx, y: hy }
-      if (e.button === 0) { strike = now - lastClick < 350 ? 'paws' : 'pawL'; lastClick = now }
-      else strike = e.button === 2 ? 'pawR' : e.button === 1 ? 'paws' : ''
+      // One paw, then both; whoever goes on clicking gets one after the other.
+      const blow = button === 1 || (button === 0 && combo === 1) ? 'paws' : button === 0 ? (combo && combo % 2 === 0 ? 'pawR' : 'pawL') : button === 2 ? (combo % 2 ? 'pawL' : 'pawR') : ''
+      if (!strike) strike = blow
+      else if (blow && blows.length < 2) blows.push(blow)
       if (left && right) strike = ''
     }
     function onUp() {
@@ -199,6 +204,8 @@
     let opening = null, closing = null // the way into a move and out of it, if the model has one: { name, time }
     let clip = null, time = 0, phase = 0, back = false, spun = 0, facing = 0, mirrored = false // facing: how far a clip has turned it to the viewer, whom it then looks at
     let strike = '', wish = '', busy = false
+    const blows = [] // that are to follow the strike
+    let pounce = null, loft = 0 // on the way to one, and how high it is
     let chasing = false, hunt = false, leaping = false, gather = 0, ram = false, recoil = 0, rested = 0, fidget = 4, charge = 0, caught = 0
     let edge = null, scratch = 0, kick = 0
     let shy = !!modest, told = false, away = 0, peep = 0, side = 1, cover = null // told: the page says so itself; cover: what not to stand on
@@ -270,6 +277,7 @@
     /** Change where the pose comes from. Nothing on screen jumps; see blend.js. */
     function play(name, seconds = 0.34, reverse = false) {
       if (name === clip && !reverse) return
+      pounce = null
       if (spun) { cat.heading = wrap(cat.heading + spun); spun = 0 }
       const upright = !clip || /^(stand|sit|settle|hide|cry|paw|drag|groom|stretch|meow|purr)/.test(clip)
       if (!name && upright) cat.adopt(cat.x, cat.z, cat.heading, blend.shown)
@@ -293,7 +301,7 @@
 
     function step(dt) {
       since += dt
-      time += dt
+      time += /^paw/.test(clip) ? dt * 1.3 : dt
       still += dt
       sinceWheel += dt
       if (left) left += dt
@@ -318,6 +326,7 @@
       const dist = Math.hypot(dx, dz), toDot = Math.atan2(dz, dx), off = wrap(toDot - cat.heading)
       const w = cat.want
       for (const k in w) w[k] = 0
+      if (!strike) blows.length = 0
       Object.assign(feel, { pupil: 23, swirl: 0, puff: 0, attention: 1, glance: 1 })
 
       if (CLIPS.cheer) cheer(dt)
@@ -342,7 +351,9 @@
         still = 0
         return
       }
-      if (/^paw/.test(clip || '') && !done() && !grabbed && !(clip === 'pawL' && left > 0.24) && !(time > 0.26 && dist > R * 1.6)) return
+      if (pounce) return land(dt)
+      const struck = /^paw/.test(clip || '') ? time - hitAt() : 0 // the blow has fallen
+      if (struck && !done() && !grabbed && !(clip === 'pawL' && left > 0.24) && !(struck > 0.03 && strike) && !(struck > 0.07 && dist > R * 1.6)) return
 
       // --- being played with
       if (Math.abs(whirl) > TAU * giddy) { // it spins and topples the way it was stirred; the clip goes anticlockwise
@@ -477,13 +488,38 @@
       wary = { x: hx, y: hy }
       return true
     }
-    /** A click further off is answered with a hop towards it. */
-    function hopTo(s) {
-      const x = (seat ? seat.x : mx / unit) - cat.x, z = (seat ? seat.z : my / SIN / unit) - cat.z
-      const gap = Math.hypot(x, z) - (seat ? 0 : R)
-      if (gap < 0.3 || gap > 2.6 || s > 4 || Math.abs(wrap(Math.atan2(z, x) - cat.heading)) > 0.3) return
-      if (gap > 1) cat.bound(gap)
-      else { cat.leap(1.9, gap / 0.28); cat.push = 0 }
+    /** When in a clip of the forepaws they hit the floor, in seconds. */
+    const hitAt = () => (clip === 'paws' ? 0.52 : 0.42) * length()
+    /**
+     * Answer a click: from wherever it is, unless that is too far, it goes there in one bound, turning as it flies, and
+     * strikes as it comes down. If the next click is waiting already it wastes no time on drawing back.
+     */
+    function swat() {
+      const px = mx / unit, pz = my / SIN / unit, a = Math.atan2(cat.z - pz, cat.x - px)
+      const beside = seat && Math.hypot(seat.x - cat.x, seat.z - cat.z) > 0.3
+      const x = beside ? seat.x : px + Math.cos(a) * R, z = beside ? seat.z : pz + Math.sin(a) * R
+      const way = Math.hypot(x - cat.x, z - cat.z)
+      if (way > 4.5) return false
+      const chained = /^paw/.test(clip || ''), haste = chained || blows.length > 0
+      const turn = wrap(Math.atan2(pz - z, px - x) - cat.heading)
+      if (chained) clip = null // or the same paw could not go twice
+      play(strike, haste ? 0.08 : 0.11)
+      const long = Math.min(0.25, (haste ? 0.055 : 0.085) + 0.038 * way + 0.022 * Math.abs(turn))
+      pounce = { x: cat.x, z: cat.z, heading: cat.heading, dx: x - cat.x, dz: z - cat.z, turn, t: 0, long, high: way < 0.2 ? 0 : Math.min(0.55, 0.06 + 0.15 * way), from: haste ? 0.12 : 0 }
+      strike = blows.shift() || ''
+      rested = 0
+      hunt = leaping = ram = chasing = false
+      patting = mine()
+      return true
+    }
+    function land(dt) {
+      const p = pounce, t = Math.min(1, (p.t += dt / p.long)), k = 1 - (1 - t) ** 1.7 // off like a shot
+      cat.x = p.x + p.dx * k
+      cat.z = p.z + p.dz * k
+      cat.heading = wrap(p.heading + p.turn * k)
+      time = lerp(p.from * length(), hitAt() + 1e-3, t)
+      loft = p.high * 4 * t * (1 - t)
+      if (t === 1) pounce = null
     }
     /**
      * Where to sit so that what is being pointed at stays in sight: an arm's length off, on the side it comes
@@ -504,6 +540,10 @@
       const w = cat.want, s = Math.abs(cat.speed)
       w.plane = smooth(7, 14, s)
       feel.pupil = 23 + 4 * smooth(3, 8, s)
+      // The pointer has gone on: what was clicked is behind it, and there is nothing to pat at the new place.
+      if (spot && !left && !right && Math.hypot(hx - spot.x, hy - spot.y) > 0.3 * unit) { spot = null; strike = ''; patting = false }
+      seat = choose()
+      if (strike && swat()) return
       if (cat.air) {
         if (!cat.air.far) return go(dt, {})
         const [x, z] = past()
@@ -519,9 +559,6 @@
       // Near enough, it only follows with its eyes and head; after a while it shuffles into place.
       const lazy = still > 1.1
       const drawn = chasing && Math.hypot(vx, vz) > 0.5 && dist > R * 0.9 // keep walking beside a slow pointer, no stop and go
-      // The pointer has gone on: what was clicked is behind it, and there is nothing to pat at the new place.
-      if (spot && !left && !right && Math.hypot(hx - spot.x, hy - spot.y) > 0.3 * unit) { spot = null; strike = ''; patting = false }
-      seat = choose()
       if (wary && (strike || Math.hypot(hx - wary.x, hy - wary.y) > 0.4 * unit)) wary = null
       if (stage) stage.goal(wary ? { x: cat.x, z: cat.z } : seat)
       const gap = seat ? Math.hypot(seat.x - cat.x, seat.z - cat.z) : 0
@@ -529,13 +566,11 @@
       // Only just too near: a step back, while the pointer is still where it came to rest.
       backing = inWay && dist < R * (backing ? 1 : 0.84) && Math.abs(off) < 1.2 && s < 1
       if (backing) return go(dt, { far: false, reverse: true })
-      const round = strike && gap > 0.3 && performance.now() - tapped < 900 // first out of the way of what it is to pat
-      const far = wary ? dist > R + 1.3 || inWay : below ? gap > (chasing ? 0.12 : 0.45) : drawn || round || inWay || dist > R * (strike ? 1.14 : chasing ? 1.05 : lazy ? 1.25 : 1.4)
+      const far = wary ? dist > R + 1.3 || inWay : below ? gap > (chasing ? 0.12 : 0.45) : drawn || inWay || dist > R * (chasing ? 1.05 : lazy ? 1.25 : 1.4)
       chasing = far
       if (far) {
         rested = 0
         patting = false
-        if (strike && cat.landed > 0.1) hopTo(s)
         // The pointer stopped dead in front of a cat at full tilt.
         if (hideCursor && !ram && still > 0.05 && still < 0.4 && s > 5.2 && dist < 2 && Math.abs(off) < 0.35) ram = true
         if (still < 0.03 || Math.abs(off) > 0.8) ram = false
@@ -561,18 +596,7 @@
         } else return go(dt, { short: 0.2, bold: true })
       }
 
-      if (strike) {
-        if (dist < R * 0.6) return go(dt, { far: false, reverse: true })
-        if (Math.abs(off) > 0.08 && s < 1) return go(dt, { far: false, face: toDot })
-        if (s > 1) return hold(dt)
-        rested = 0
-        const name = strike
-        strike = ''
-        patting = mine()
-        return play(name, 0.16)
-      }
-
-      if (patting && performance.now() - tapped > 420 && !left && !right) {
+      if (patting && performance.now() - tapped > 600 && !left && !right) {
         patting = false
         if (dist < R * 1.6 && s < 0.5 && hopBack()) return go(dt, {})
       }
@@ -880,6 +904,7 @@
 
       let u = 0
       facing = 0
+      if (!pounce) loft = 0
       if (clip) {
         const c = CLIPS[clip]
         u = !c.seconds ? phase : c.loop ? (time / c.seconds) % 1 : clamp(time / c.seconds, 0, 1)
@@ -890,9 +915,10 @@
         facing = opening ? 0 : fronting(clip, u)
         spun += wrap(Math.PI / 2 - cat.heading) * facing
         if (mirrored) mirror(pose)
+        pose[DATA.rig.root * 12 + 11] += loft
         cat.soften(dt, 0, 0) // its springs go on settling meanwhile
         blend.apply(pose, dt)
-        if (/^paw/.test(clip) && !patted && u > (clip === 'paws' ? 0.52 : 0.42)) { patted = true; mark(clip === 'paws' ? 'pats' : 'pat', ...ahead(R)) }
+        if (/^paw/.test(clip) && !patted && time > hitAt()) { patted = true; mark(clip === 'paws' ? 'pats' : 'pat', ...ahead(R)) }
       } else {
         stood += dt / CLIPS.stand.seconds
         if (closing && (closing.time += dt * (1 + 0.15 * Math.abs(cat.speed))) >= CLIPS[closing.name].seconds) { closing = null; stood = 0 }
@@ -926,9 +952,9 @@
       if (Math.abs(cat.speed) < 0.05 && !cat.air) [l, t] = [Math.round(l * ratio) / ratio, Math.round(t * ratio) / ratio] // standing, it stands on whole pixels
       view.canvas.style.transform = `translate(${l}px,${t}px)`
       if (stage) view.canvas.style.zIndex = 10 + Math.max(0, Math.round(cat.z * 50)) // whoever is nearer hides those behind
-      const over = cat.over, up = clip ? 0 : over.h
+      const over = cat.over, up = clip ? loft : over.h
       shade.style.opacity = 0.2 * smooth(0, 0.2, up)
-      if (up) shade.style.transform = `translate(${over.x * unit}px,${over.z * unit * SIN}px) scale(${1 - 0.35 * Math.min(up, 1)})`
+      if (up) shade.style.transform = `translate(${(clip ? cat.x : over.x) * unit}px,${(clip ? cat.z : over.z) * unit * SIN}px) scale(${1 - 0.35 * Math.min(up, 1)})`
       const kx = knock.x.to(0, dt), ky = knock.y.to(0, dt), flat = mode === 'press' || mode === 'bite' ? 0.8 : 1
       dot.style.transform = `translate(${hx + kx}px,${hy + ky}px) scale(${2 - flat},${flat})`
       const covered = ASLEEP.includes(clip) && Math.hypot(hx / unit - cat.x, hy / SIN / unit - cat.z) < 1.1
