@@ -202,6 +202,7 @@
     let chasing = false, hunt = false, leaping = false, gather = 0, ram = false, recoil = 0, rested = 0, fidget = 4, charge = 0, caught = 0
     let edge = null, scratch = 0, kick = 0
     let shy = !!modest, told = false, away = 0, peep = 0, side = 1, cover = null // told: the page says so itself; cover: what not to stand on
+    let spell = 0, glad = false // see cheer()
     const feel = { pupil: 23, swirl: 0, puff: 0, attention: 1, glance: 1 } // wanted
     const felt = { pupil: new Spring(15, 0.7), swirl: new Spring(12, 1), puff: new Spring(16, 0.55), attention: new Spring(8, 1), glance: new Spring(9, 1) }
     felt.pupil.x = 23
@@ -270,7 +271,7 @@
     function play(name, seconds = 0.34, reverse = false) {
       if (name === clip && !reverse) return
       if (spun) { cat.heading = wrap(cat.heading + spun); spun = 0 }
-      const upright = !clip || /^(stand|sit|settle|hide|paw|drag|groom|stretch|meow|purr)/.test(clip)
+      const upright = !clip || /^(stand|sit|settle|hide|cry|paw|drag|groom|stretch|meow|purr)/.test(clip)
       if (!name && upright) cat.adopt(cat.x, cat.z, cat.heading, blend.shown)
       else if (!name) cat.place(cat.x, cat.z, cat.heading)
       else { cat.speed = cat.push = cat.spinning = 0; cat.air = cat.whip = cat.grip = null }
@@ -319,6 +320,7 @@
       for (const k in w) w[k] = 0
       Object.assign(feel, { pupil: 23, swirl: 0, puff: 0, attention: 1, glance: 1 })
 
+      if (CLIPS.cheer) cheer(dt)
       if (avert(dt)) return
 
       // --- things that must run their course
@@ -616,8 +618,25 @@
       else if (clip === 'toBelly' && done()) play('belly', 0.5)
     }
 
-    /** Woken: up in the air with every hair on end, then rather embarrassed. */
+    /** Now and then it runs with its arms thrown up: half of the time, decided anew every few steps. */
+    function cheer(dt) {
+      const runs = !clip && mode !== 'dizzy' && cat.speed > (spell > 0 ? 1.4 : 2.4)
+      const was = glad
+      spell = runs ? spell - dt : 0
+      if (!runs) glad = false
+      else if (spell <= 0) { glad = !glad && Math.random() < 0.5; spell = 1.2 + Math.random() * 1.4 }
+      if (glad !== was && !clip) blend.cut(0.3)
+    }
+
+    /** Woken: up in the air with every hair on end, then rather embarrassed. A model with a clip for it cries instead. */
     function startle(dt) {
+      if (CLIPS.cry) {
+        feel.attention = 0
+        drift = rested = 0
+        play('cry', 0.3)
+        if (done()) { play(null, 0.35); enter('free') }
+        return
+      }
       if (clip) {
         play(null, 0.26)
         cat.leap(3.1, 0)
@@ -878,6 +897,7 @@
         stood += dt / CLIPS.stand.seconds
         if (closing && (closing.time += dt * (1 + 0.15 * Math.abs(cat.speed))) >= CLIPS[closing.name].seconds) { closing = null; stood = 0 }
         if (closing) sample(pose, closing.name, closing.time / CLIPS[closing.name].seconds)
+        else if (glad) sample(pose, 'cheer', cat.phase)
         else sample(pose, 'stand', stood)
         cat.pose(pose, dt, blend)
       }

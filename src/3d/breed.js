@@ -54,7 +54,7 @@
       const isRod = (r) => isObject(r) && isBone(r.bone) && isList(r.from, 3) && isList(r.to, 3) && r.radius > 0 && r.radius < 0.5
       const rods = (v, more) => Array.isArray(v) && v.length <= 12 && v.every((r) => isRod(r) && more(r))
       if (solid !== undefined && !(isObject(solid) && rods(solid.arms, (r) => isBone(r.shoulder) && isList(r.way, 3)) && rods(solid.body, () => true))) return ['"rig.solid" must be { arms: [{ bone, shoulder, from, to, radius, way }], body: [{ bone, from, to, radius }] }, at most 12 of each']
-      const missing = Object.keys(bases.kimera?.clips || {}).filter((n) => n !== 'hide' && !file.clips?.[n])
+      const missing = Object.keys(bases.kimera?.clips || {}).filter((n) => !['hide', 'cry', 'cheer'].includes(n) && !file.clips?.[n])
       if (missing.length) return [`"clips": missing ${missing.join(', ')}`]
       let held = 0
       try { held = shorts(file.stream).length } catch { return ['"stream" is not base64'] }
