@@ -9,7 +9,7 @@ CursorSprite.start({ coat: name })                  // or among others: { count:
 
 `dist/crowd.html` accepts model files by file picker or drag and drop, as does <https://cursor.jannchie.com>. Words or a code fence around the JSON do no harm.
 
-There are two ways to make one: write a [recipe](#recipes), which makes characters on four legs, needs no 3D software and can be done by an AI from [this prompt](character-prompt.txt), or export a mesh from any 3D tool in the layout below.
+There are two ways to make one. A [recipe](#recipes) makes characters on four legs, needs no 3D software and can be written in any AI chat from [this prompt](character-prompt.txt). A complete model in the layout below can have any build. It comes from a script, as those of the [penguin](../models/penguin.py) and the [slime](../models/slime.py) do, or from a 3D tool such as Blender. An AI that can run programs can do either; the [make-character-model](../.claude/skills/make-character-model/SKILL.md) skill tells it how.
 
 ## Space
 

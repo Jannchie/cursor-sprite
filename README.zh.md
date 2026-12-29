@@ -13,7 +13,7 @@
 
 跟随鼠标指针的 3D 角色，可用于网页，也可在整个 Windows 桌面上运行。网页版为单个 JavaScript 文件，无依赖。
 
-**可以制作并导入任意喜欢的角色**：向 AI 描述角色或附上照片，即可得到能够导入的模型文件；也可使用三维软件制作的模型。内置角色有猫、企鹅与史莱姆。[制作方法](#制作并导入任意角色)
+**可以制作并导入任意喜欢的角色**：向 AI 描述角色或附上照片，即可得到能够导入的模型文件。内置角色有猫、企鹅与史莱姆。[制作方法](#制作并导入任意角色)
 
 ![猫跟随指针、跳跃、伸爪、翻滚、眩晕、睡觉，以及一群猫](docs/demo.gif)
 
@@ -28,23 +28,37 @@
 
 角色不限于内置的几种，制作方式有两种：
 
-- **由 AI 制作**：适用于四足体型，无需三维软件。
-- **由三维软件制作**：适用于任意体型，包括双足与无足，按[模型格式](docs/model-format.md)导出。
+- **AI 对话工具**：适用于四足体型，只需一段 prompt。
+- **能运行程序的 AI**，如 Claude Code：适用于任意体型，包括双足与无足。AI 编写建模脚本或操作 Blender，生成模型、骨骼与动作；内置的企鹅与史莱姆即由脚本生成。
 
-由 AI 制作时，在以下 prompt 末尾描述喜欢的角色，也可附上照片：
+### 使用 AI 对话工具
+
+在以下 prompt 末尾描述喜欢的角色，也可附上照片：
 
 ```text
 阅读 https://cursor.jannchie.com/character-prompt.txt 并按其要求回答。我想要的角色：一只胖橘猫，折耳
 ```
 
-如果 AI 无法访问网页，可改为复制[完整 prompt](docs/character-prompt.txt)。AI 会给出一个 `.json` 文件。两种方式得到的文件都可在 Windows 版（0.1.3 起）的设置窗口或[演示页面](https://cursor.jannchie.com)导入，也可在代码中载入：
+如果 AI 无法访问网页，可改为复制[完整 prompt](docs/character-prompt.txt)。AI 会给出一个 `.json` 文件。
+
+### 使用 Claude Code
+
+克隆本仓库，在其中启动 Claude Code 并描述角色。[make-character-model](.claude/skills/make-character-model/SKILL.md) skill 会指导其制作模型，并从各个角度检查：
+
+```text
+做一个角色：双足行走的小机器人，圆头，头顶有一根天线
+```
+
+### 导入
+
+两种方式得到的 `.json` 文件都可在 Windows 版（0.1.3 起）的设置窗口或[演示页面](https://cursor.jannchie.com)导入，也可在代码中载入：
 
 ```js
 const name = await CursorSprite.load('my-cat.json') // 地址、File 对象或文本
 CursorSprite.start({ coat: name })
 ```
 
-[模型格式](docs/model-format.md)说明这种配方，以及可由三维软件导出的完整模型文件。[make-character-model](.claude/skills/make-character-model/SKILL.md) skill 可让 Claude Code 制作模型并从各个角度检查。
+[模型格式](docs/model-format.md)说明 `.json` 文件的全部内容，也可据此从三维软件导出自己的模型。
 
 ## 桌面版
 

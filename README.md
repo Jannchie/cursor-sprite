@@ -13,7 +13,7 @@
 
 3D characters that follow the mouse pointer, across a web page or the whole Windows desktop. For the web it is one JavaScript file with no dependencies.
 
-**Any character can be made and imported**: describe one to an AI, or show it a photo, and it answers with a model file to import. Models made in 3D software work as well. Cats, a penguin and a slime are built in. [How to make one](#make-and-import-any-character)
+**Any character can be made and imported**: describe one to an AI, or show it a photo, and it answers with a model file to import. Cats, a penguin and a slime are built in. [How to make one](#make-and-import-any-character)
 
 ![A cat following the pointer, jumping, pawing, rolling, dizzy, asleep, and a flock of cats](docs/demo.gif)
 
@@ -28,23 +28,37 @@ Each character is a rigged 3D model drawn with ink outlines in WebGL2. The gait 
 
 The built-in characters are only a start. There are two ways to make another:
 
-- **With an AI**: for characters on four legs. No 3D software is involved.
-- **With 3D software**: for any build, on two legs or none included, exported in the [model format](docs/model-format.md).
+- **An AI chat**: for characters on four legs. One prompt is enough.
+- **An AI that can run programs**, such as Claude Code: for any build, on two legs or none included. It writes a modelling script or drives Blender, and makes the mesh, the bones and the moves. The built-in penguin and slime come from such scripts.
 
-For the first, describe the character at the end of this prompt, or add a photo of one:
+### With an AI chat
+
+Describe the character at the end of this prompt, or add a photo of one:
 
 ```text
 Read https://cursor.jannchie.com/character-prompt.txt and follow it. The character I want: a chubby orange cat with folded ears
 ```
 
-For an AI without web access, copy the [whole prompt](docs/character-prompt.txt) instead. The AI answers with a `.json` file. Import the file, made either way, in the settings of the Windows app (0.1.3 or later) or on [the demo page](https://cursor.jannchie.com), or load it in code:
+For an AI without web access, copy the [whole prompt](docs/character-prompt.txt) instead. The AI answers with a `.json` file.
+
+### With Claude Code
+
+Clone this repository, start Claude Code in it and describe the character. The [make-character-model](.claude/skills/make-character-model/SKILL.md) skill tells it how to build the model and check it from every side:
+
+```text
+Make a character: a small robot on two legs, with a round head and an antenna
+```
+
+### Importing it
+
+Import the `.json` file, made either way, in the settings of the Windows app (0.1.3 or later) or on [the demo page](https://cursor.jannchie.com), or load it in code:
 
 ```js
 const name = await CursorSprite.load('my-cat.json') // an address, a File or the text itself
 CursorSprite.start({ coat: name })
 ```
 
-[Model format](docs/model-format.md) describes these recipes and the complete model files that 3D software can export. The [make-character-model](.claude/skills/make-character-model/SKILL.md) skill lets Claude Code build a model and check it from every side.
+[Model format](docs/model-format.md) describes everything in the `.json` file, for exporting a model of your own from 3D software as well.
 
 ## Desktop app
 

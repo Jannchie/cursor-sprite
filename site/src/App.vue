@@ -130,7 +130,7 @@ onMounted(async () => {
       <h2>{{ T.own }}</h2>
       <div>
         <p class="how">{{ T.how }}</p>
-        <p class="more own"><RButton :copy="PROMPT" :copied-label="T.copied">{{ T.prompt }}</RButton><a class="btn" :href="`${REPO}/blob/main/docs/model-format.md`">{{ T.format }}</a></p>
+        <p class="more own"><RButton :copy="PROMPT" :copied-label="T.copied">{{ T.prompt }}</RButton><a class="btn" :href="`${REPO}/blob/main/.claude/skills/make-character-model/SKILL.md`">make-character-model skill</a><a class="btn" :href="`${REPO}/blob/main/docs/model-format.md`">{{ T.format }}</a></p>
         <RDropzone :label="T.load" accept=".json,.txt" multiple :disabled="busy" @files="take">{{ busy ? T.busy : T.load }}</RDropzone>
         <p v-if="wrong" class="wrong" role="alert">{{ wrong }}</p>
       </div>
