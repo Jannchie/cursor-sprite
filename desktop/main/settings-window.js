@@ -56,6 +56,5 @@ export function createSettingsWindow(state, actions) {
   return {
     open,
     send(next) { window?.webContents.send('settings:state', next) },
-    get window() { return window },
   }
 }

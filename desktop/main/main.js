@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, Menu, nativeImage, Tray } from 'electron'
-import { DEFAULTS, normalize, ownName } from '../shared/cat.js'
+import { keep, MOST, normalize, ownName } from '../shared/cat.js'
 import { createModels } from './models.js'
 import { createOverlay } from './overlay.js'
 import { readSettings, writeSettings } from './settings.js'
@@ -18,9 +18,9 @@ function run() {
   const file = join(app.getPath('userData'), 'settings.json')
   const models = createModels(join(app.getPath('userData'), 'models'))
   let cat = models.present(readSettings(file)), paused = false, writing = null
-  /** What the overlay shows. The stamp tells it when a model came anew under the same name. */
-  const shown = () => ({ ...cat, stamp: models.stamp(ownName(cat.look)) })
-  const overlay = createOverlay(shown(), models.read, (look) => { if (look === cat.look) actions.cat({ look: DEFAULTS.look }) })
+  /** What the overlay shows. The stamps tell it when a model came anew under the same name. */
+  const shown = () => ({ ...cat, stamps: Object.fromEntries(cat.cats.map(ownName).filter(Boolean).map((name) => [name, models.stamp(name)])) })
+  const overlay = createOverlay(shown(), models.read, (look) => { if (cat.cats.includes(look)) actions.cat({ cats: keep(cat.cats, (c) => c !== look) }) })
   const updates = createUpdates(changed)
   const autostart = () => app.isPackaged && app.getLoginItemSettings().openAtLogin
 
@@ -39,7 +39,8 @@ function run() {
     model: (name) => models.read(name),
     saveModel({ name, text } = {}) {
       const stamp = models.save(name, text)
-      actions.cat({ look: `own:${name}` })
+      const look = `own:${name}`
+      actions.cat(cat.cats.includes(look) || cat.cats.length >= MOST ? {} : { cats: [...cat.cats, look] })
       return stamp
     },
     removeModel(name) { models.remove(name); actions.cat({}) },

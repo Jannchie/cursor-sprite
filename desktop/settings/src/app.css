@@ -31,10 +31,8 @@ body {
 
 /* 模型卡片：选中的是实心块 */
 .look {
-  display: grid;
-  place-content: center;
+  position: relative;
   overflow: hidden;
-  background: none;
   border-radius: var(--radius-lg);
 }
 
@@ -42,34 +40,51 @@ body {
   background: var(--fill);
 }
 
-.look[aria-checked='true'] {
+.look--chosen,
+.look--chosen:hover {
   background: var(--fill-active);
 }
 
-/* 混搭：四角各一只，第五只在中间，画布的空边叠在一起 */
-.look__crowd {
-  position: relative;
+.look__pick {
+  display: grid;
+  place-content: center;
   width: 100%;
+  height: 7.5rem;
+  background: none;
+  border-radius: inherit;
 }
 
-.look__crowd canvas {
+.look__pick:focus-visible {
+  outline-offset: -2px;
+}
+
+.look__pick:disabled {
+  opacity: 0.4;
+}
+
+/* 平时不显示，免得每张卡片上都有 */
+.look__drop {
   position: absolute;
-  top: -0.25rem;
-  left: 50%;
-  translate: -78%;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--text-2);
+  background: none;
+  border-radius: var(--radius-md);
+  opacity: 0;
 }
 
-.look__crowd canvas:nth-child(even) {
-  translate: -26%;
+.look:hover .look__drop,
+.look--chosen .look__drop,
+.look__drop:focus-visible {
+  opacity: 1;
 }
 
-.look__crowd canvas:nth-child(n + 3) {
-  top: 3.25rem;
-}
-
-.look__crowd canvas:nth-child(5) {
-  top: 1.5rem;
-  translate: -52%;
+.look__drop:hover {
+  color: var(--text);
 }
 
 /* 颜色：选中的底下是实心块 */

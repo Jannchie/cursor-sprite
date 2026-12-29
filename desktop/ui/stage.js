@@ -29,18 +29,17 @@ export function createStage(monitors, scale) {
 }
 
 /**
- * The window round a cat of a size standing at (x, y) on the stage: its rect on screen, and the spot
+ * The window round a cat, whose floor unit takes `unit` CSS pixels, standing at (x, y) on the stage: its rect on screen, and the spot
  * of the stage that belongs in its corner. Both are on whole pixels, or the cat would be blurred.
  */
-export function windowRound(stage, view, size, x, y) {
-  const unit = size / 2.45
+export function windowRound(stage, view, unit, x, y) {
   const [left, top] = stage.toScreen(x - (view.x + PAD) * unit, y - (view.y + PAD) * unit).map(Math.round)
   const long = (v) => Math.ceil((v + PAD * 2) * unit * stage.scale)
   return { rect: [left, top, long(view.w), long(view.h)], corner: stage.fromScreen(left, top) }
 }
 
 /**
- * The window for several cats, over every monitor of the stage's scale. It stays put: a window that
+ * The window for several cats, or for one that leaves prints behind, over every monitor of the stage's scale. It stays put: a window that
  * followed them all would be moved and resized under those standing still, and shake them.
  */
 export function windowOver(stage, monitors) {
@@ -49,7 +48,7 @@ export function windowOver(stage, monitors) {
   return { rect: [b.x, b.y, b.w, b.h - 1], corner: stage.fromScreen(b.x, b.y) }
 }
 
-const RESTING = ['sit', 'lie', 'sleep', 'toSide', 'side', 'toBelly', 'belly']
+const RESTING = ['sit', 'lie', 'sleep', 'toSide', 'side', 'toBelly', 'belly', 'hide']
 const REST = 24 // ms; with the wait for the screen that follows, about 30 frames a second
 
 /**
@@ -57,5 +56,5 @@ const REST = 24 // ms; with the wait for the screen that follows, about 30 frame
  * cat decides. `quiet` is how long the pointer has been still.
  */
 export function restFor(cats, quiet) {
-  return quiet > 1500 && cats.every(({ clip, mode, speed }) => mode === 'free' && !speed && RESTING.includes(clip)) ? REST : 0
+  return quiet > 1500 && cats.every(({ clip, mode, speed }) => (mode === 'free' || mode === 'away') && !speed && RESTING.includes(clip)) ? REST : 0
 }

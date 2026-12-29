@@ -1,8 +1,7 @@
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULTS, isModelName, ownName } from '../shared/cat.js'
-
-export const LARGEST = 8 * 1024 * 1024 // bytes
+import { isModelName, keep, LARGEST, ownName } from '../shared/cat.js'
+import { writeWhole } from './write-whole.js'
 
 /** The cats people brought along, each the text of its file as it came: `<name>.json` in `dir`. */
 export function createModels(dir) {
@@ -26,9 +25,7 @@ export function createModels(dir) {
     save(name, text) {
       if (!isModelName(name)) throw new Error('not a name for a model')
       if (typeof text !== 'string' || !text || Buffer.byteLength(text) > LARGEST) throw new Error('not the text of a model, or too long')
-      mkdirSync(dir, { recursive: true })
-      writeFileSync(`${path(name)}.new`, text)
-      renameSync(`${path(name)}.new`, path(name))
+      writeWhole(path(name), text)
       return stamp(name)
     },
     /** Its text, or null. */
@@ -36,10 +33,9 @@ export function createModels(dir) {
       try { return stamp(name) ? readFileSync(path(name), 'utf8') : null } catch { return null }
     },
     remove(name) { if (isModelName(name)) rmSync(path(name), { force: true }) },
-    /** The settings, with the standard cat in place of one whose file is gone. */
+    /** The settings without the cats whose file is gone. */
     present(cat) {
-      const name = ownName(cat.look)
-      return name && !stamp(name) ? { ...cat, look: DEFAULTS.look } : cat
+      return { ...cat, cats: keep(cat.cats, (look) => !ownName(look) || stamp(ownName(look))) }
     },
   }
 }

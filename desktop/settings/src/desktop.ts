@@ -1,18 +1,20 @@
 /** 主进程给的接口，见 main/settings-preload.cjs */
-export type Breed = 'shorthair' | 'kimera' | 'white' | 'black' | 'tuxedo'
-/** own: 开头的是导入的猫 */
-export type Look = Breed | 'mixed' | `own:${string}`
+export type Breed = keyof typeof import('../../shared/cat.js').FILES
+/** Kimera 可以带颜色；own: 开头的是导入的模型 */
+export type Look = Breed | `kimera#${string}` | `own:${string}`
 
 export interface Cat {
-  look: Look
-  /** Kimera 的颜色，#rrggbb；空的是原来的蓝 */
-  color: string
+  /** 桌面上的每一只，至少一只 */
+  cats: Look[]
   size: number
   /** 秒；0 是从不 */
   sleepAfter: number
   /** 指针绕猫几圈；0 是从不 */
   dizzyAfter: number
-  count: number
+  /** 走过留下爪印 */
+  footprints: boolean
+  /** 输入密码时背过身去 */
+  shy: boolean
 }
 
 export type Update =
@@ -44,7 +46,7 @@ interface Desktop {
   setCat(patch: Partial<Cat>): Promise<void>
   /** 模型文件的原文，没有就是 null */
   model(name: string): Promise<string | null>
-  /** 存下并换上，返回 stamp */
+  /** 存下并加到桌面上，返回 stamp */
   saveModel(model: { name: string; text: string }): Promise<number>
   removeModel(name: string): Promise<void>
   setPaused(on: boolean): Promise<void>

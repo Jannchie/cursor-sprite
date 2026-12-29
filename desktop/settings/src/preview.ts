@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
-import { breedsOf, FILES, isModelName } from '../../shared/cat.js'
-import { type Breed, desktop, type Look, type Model } from './desktop'
+import { FILES, isModelName, LARGEST } from '../../shared/cat.js'
+import { load as loadEngine } from '../../shared/load.js'
+import { type Breed, desktop, type Model } from './desktop'
 
 interface Painter {
   createView(unit: number, ratio?: number, coat?: string): {
@@ -28,81 +29,75 @@ interface Kitty {
   load(source: string): Promise<string>
 }
 
-const loaded: Record<string, Promise<Kitty>> = {}
-/** 两个文件定义的是同一个全局变量，加载完马上取走 */
-const load = (src: string) => (loaded[src] ??= new Promise((ok, fail) => {
-  const script = document.createElement('script')
-  script.src = `../ui/${src}`
-  script.onload = () => {
-    const kitty = (window as unknown as { StickerCat: Kitty }).StickerCat
-    kitty.ready.then(() => ok(kitty))
-  }
-  script.onerror = fail
-  document.head.append(script)
-}))
+const load = loadEngine as (file: string) => Promise<Kitty>
 
 const HEADING = Math.PI / 4
 const EVERY = 40 // 毫秒，预览不用满帧
 const UNIT = 44
 
-const painted: Partial<Record<Breed, ReturnType<typeof prepare>>> = {}
+type View = NonNullable<ReturnType<Painter['createView']>>
+
+/** 摆出 clip 在 at（0–1）时的姿势，脸朝着看的人 */
+function draw(painter: Painter, view: View, pose: Float32Array, clip: string, at: number) {
+  const heading = HEADING + painter.sample(pose, clip, at)
+  view.draw(pose, heading, { yaw: 0.74 * Math.cos(heading), nod: -0.087 }, { shut: painter.shutness(pose) })
+}
+
+/** 一页最多十几个 WebGL 画布，所以每种骨骼只有一个，各张卡片从它拷贝 */
+const views = new Map<Painter, View | null>()
 async function prepare(breed: Breed) {
   const kitty = await load(FILES[breed])
   const painter = kitty.clan[breed]
-  return { kitty, painter, view: painter.createView(UNIT, window.devicePixelRatio, breed) }
+  if (!views.has(painter)) views.set(painter, painter.createView(UNIT, window.devicePixelRatio, breed))
+  return { kitty, painter, view: views.get(painter)! }
 }
 
-/** 在 host 里画坐着的猫，每个品种一只；color() 是 Kimera 的颜色，lively() 为真时舔爪子。返回停止函数 */
-export async function preview(host: HTMLElement, look: Look, color: () => string, lively: () => boolean): Promise<() => void> {
-  const breeds = breedsOf(look) as Breed[]
-  // 一页最多十几个 WebGL 画布，所以每个品种只有一个，各张卡片从它拷贝
-  const ready = await Promise.all(breeds.map(breed => (painted[breed] ??= prepare(breed))))
-  const cats = ready.flatMap(({ kitty, painter, view }, i) => {
-    if (!view) return []
-    const canvas = document.createElement('canvas')
-    const scale = breeds.length > 1 ? 0.6 : 1
-    canvas.width = Math.round(view.canvas.width * scale)
-    canvas.height = Math.round(view.canvas.height * scale)
-    canvas.style.width = `${canvas.width / window.devicePixelRatio}px`
-    host.append(canvas)
-    const g = canvas.getContext('2d')!
-    g.imageSmoothingQuality = 'high'
-    return [{ breed: breeds[i], kitty, painter, view, canvas, g, pose: new Float32Array(kitty.size), clip: 'sit', time: Math.random() * 2 }]
-  })
-  let last = performance.now(), raf = 0
+/** 和 view 一样大的画布 */
+function canvasLike(view: View) {
+  const canvas = document.createElement('canvas')
+  canvas.width = view.canvas.width
+  canvas.height = view.canvas.height
+  canvas.style.width = `${canvas.width / window.devicePixelRatio}px`
+  return canvas
+}
+
+/** 在 host 里画一只坐着的猫；look() 是现在的样子，lively() 为真时舔爪子。返回停止函数 */
+export async function preview(host: HTMLElement, breed: Breed, look: () => string, lively: () => boolean): Promise<() => void> {
+  const { kitty, painter, view } = await prepare(breed)
+  if (!view) return () => {}
+  const canvas = canvasLike(view)
+  host.append(canvas)
+  const g = canvas.getContext('2d')!, pose = new Float32Array(kitty.size)
+  let clip = 'sit', time = Math.random() * 2, last = performance.now(), raf = 0, visible = true
+  const watcher = new IntersectionObserver((entries) => { visible = entries[entries.length - 1].isIntersecting })
+  watcher.observe(host)
 
   function frame(now: number) {
     raf = requestAnimationFrame(frame)
-    if (now - last < EVERY) return
-    const dt = Math.min(0.1, (now - last) / 1000)
+    if (!visible || now - last < EVERY) return
+    time += Math.min(0.1, (now - last) / 1000)
     last = now
-    for (const cat of cats) {
-      const { breed, kitty, painter, view, canvas, g, pose } = cat
-      cat.time += dt
-      const long = kitty.clips[cat.clip].seconds
-      if (cat.time >= long) {
-        cat.time %= long
-        cat.clip = lively() ? 'groom' : 'sit'
-      } else if (cat.clip === 'sit' && lively()) {
-        cat.clip = 'groom'
-        cat.time = 0
-      }
-      const heading = HEADING + painter.sample(pose, cat.clip, cat.time / kitty.clips[cat.clip].seconds)
-      if (breed === 'kimera') view.wear(breed + color())
-      view.draw(pose, heading, { yaw: 0.74 * Math.cos(heading), nod: -0.087 }, { shut: painter.shutness(pose) })
-      g.clearRect(0, 0, canvas.width, canvas.height)
-      g.drawImage(view.canvas, 0, 0, canvas.width, canvas.height)
+    const long = kitty.clips[clip].seconds
+    if (time >= long) {
+      time %= long
+      clip = lively() ? 'groom' : 'sit'
+    } else if (clip === 'sit' && lively()) {
+      clip = 'groom'
+      time = 0
     }
+    view.wear(look())
+    draw(painter, view, pose, clip, time / kitty.clips[clip].seconds)
+    g.clearRect(0, 0, canvas.width, canvas.height)
+    g.drawImage(view.canvas, 0, 0)
   }
   raf = requestAnimationFrame(frame)
-  return () => cancelAnimationFrame(raf)
+  return () => { cancelAnimationFrame(raf); watcher.disconnect() }
 }
 
 /** 已经载入的导入的猫，按名字 */
 export const owned = reactive<Record<string, { stamp: number; title: string; author: string; license: string }>>({})
 /** 文件坏了、载入不了的 */
 export const unusable = reactive(new Set<string>())
-const LARGEST = 8 * 1024 * 1024 // 和 main/models.js 一样
 /** 让界面先画出来：载入一只要占住线程一秒左右 */
 const shown = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok)))
 
@@ -120,7 +115,7 @@ function note(kitty: Kitty, name: string, stamp: number) {
   owned[name] = { stamp, title, author, license }
 }
 
-/** 校验、保存并换上一个模型；不能用就抛错，message 可以直接显示 */
+/** 校验、保存并加上一个模型；不能用就抛错，message 可以直接显示 */
 export async function importModel(file: File) {
   if (file.size > LARGEST) throw new Error('文件超过 8 MB')
   const text = await file.text()
@@ -149,13 +144,8 @@ export const portrait = (host: HTMLElement, { name, stamp }: Model) => inTurn(as
   const painter = kitty.clan[name]
   const view = painter.createView(UNIT, window.devicePixelRatio, name)
   if (!view) return
-  const pose = new Float32Array(kitty.size)
-  const heading = HEADING + painter.sample(pose, 'sit', 0)
-  view.draw(pose, heading, { yaw: 0.74 * Math.cos(heading), nod: -0.087 }, { shut: painter.shutness(pose) })
-  const canvas = document.createElement('canvas')
-  canvas.width = view.canvas.width
-  canvas.height = view.canvas.height
-  canvas.style.width = `${canvas.width / window.devicePixelRatio}px`
+  draw(painter, view, new Float32Array(kitty.size), 'sit', 0)
+  const canvas = canvasLike(view)
   canvas.getContext('2d')!.drawImage(view.canvas, 0, 0)
   view.dispose()
   host.replaceChildren(canvas)

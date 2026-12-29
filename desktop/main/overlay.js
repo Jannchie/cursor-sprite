@@ -1,7 +1,7 @@
 // The window the cats are in: a small one that goes about with one cat, or one over the desktop for
 // several. It never takes a click or the focus.
 import { fileURLToPath } from 'node:url'
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow, ipcMain, utilityProcess } from 'electron'
 import { createWheel, turnIn } from './wheel.js'
 import { ctrlDown, listenToMouse, monitors, place, pointer, pointerOverFullscreen, raise, rawInput } from './win32.js'
 
@@ -29,7 +29,8 @@ export function createOverlay(cat, model, broken) {
   const hwnd = Number(window.getNativeWindowHandle().readBigUInt64LE())
 
   let paused = false, covered = 0
-  let scene = { hidden: false, monitors: monitors(), cat }
+  let scene = { hidden: false, monitors: monitors(), cat, secret: null }
+  let watcher = null // finds out whether a password is being typed
   const wheel = createWheel()
   window.hookWindowMessage(WM_INPUT, (_, input) => {
     const raw = !scene.hidden && rawInput(input.readBigInt64LE())
@@ -45,12 +46,30 @@ export function createOverlay(cat, model, broken) {
     if (changed) window.webContents.send('scene', scene)
   }
 
+  function watch() {
+    const on = scene.cat.shy && !scene.hidden
+    if (on === !!watcher) return
+    if (!on) {
+      watcher.kill()
+      watcher = null
+      return show({ ...scene, secret: null })
+    }
+    const mine = watcher = utilityProcess.fork(file('secret-field.js'), [], { serviceName: 'Password field watcher' })
+    mine.on('message', (secret) => { if (mine === watcher) show({ ...scene, secret }) })
+    mine.on('exit', (code) => {
+      if (mine !== watcher) return
+      console.error(`the password field watcher ended with ${code}`)
+      show({ ...scene, secret: null }) // it is not started again until the setting is
+    })
+  }
+
   function look() {
     // Twice in a row, because Alt+Tab and the like also cover the screen for a moment.
     covered = pointerOverFullscreen() ? covered + 1 : 0
     const next = { ...scene, hidden: paused || covered > 1, monitors: monitors() }
     if (!next.monitors.length) return
     show(next)
+    watch()
     if (scene.hidden) window.hide()
     else if (window.isVisible()) raise(hwnd)
   }
@@ -72,11 +91,10 @@ export function createOverlay(cat, model, broken) {
 
   window.loadFile(file('../ui/index.html'))
   const timer = setInterval(look, LOOK)
-  window.on('closed', () => clearInterval(timer))
+  window.on('closed', () => { clearInterval(timer); watcher?.kill() })
 
   return {
-    window,
     pause(on) { paused = on; look() },
-    setCat(cat) { show({ ...scene, cat }) },
+    setCat(cat) { show({ ...scene, cat }); watch() },
   }
 }

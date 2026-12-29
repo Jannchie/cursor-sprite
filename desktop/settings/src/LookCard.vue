@@ -1,24 +1,33 @@
 <script setup lang="ts">
+import { vTooltip } from '@roku-ui/vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { breedsOf } from '../../shared/cat.js'
-import type { Look, Model } from './desktop'
+import { breedOf } from '../../shared/cat.js'
+import type { Breed, Look, Model } from './desktop'
 import { portrait, preview, unusable } from './preview'
 
-const props = defineProps<{ look: Look; color: string; name: string; chosen: boolean; model?: Model }>()
+/** drop 是右上角小按钮的名字和图标，没有就不显示 */
+const props = defineProps<{ look: Look; name: string; model?: Model; chosen?: boolean; disabled?: boolean; drop?: { label: string; icon: string } }>()
+defineEmits<{ pick: []; drop: [] }>()
 const host = ref<HTMLElement>()
 const hovered = ref(false)
-let stop = () => {}
+let stop = () => {}, gone = false
 
 onMounted(async () => {
-  if (props.model) await portrait(host.value!, props.model).catch(() => { unusable.add(props.model!.name) })
-  else stop = await preview(host.value!, props.look, () => props.color, () => hovered.value)
+  if (props.model) return portrait(host.value!, props.model).catch(() => { unusable.add(props.model!.name) })
+  stop = await preview(host.value!, breedOf(props.look) as Breed, () => props.look, () => hovered.value)
+  if (gone) stop()
 })
-onBeforeUnmount(() => stop())
+onBeforeUnmount(() => { gone = true; stop() })
 </script>
 
 <template>
-  <button type="button" class="look" role="radio" :aria-checked="chosen" :aria-label="name" @pointerenter="hovered = true" @pointerleave="hovered = false">
-    <span v-if="model && unusable.has(model.name)" class="i-jannchie-alert-triangle text-text-3 text-2xl" aria-hidden="true" />
-    <span v-else ref="host" :class="breedsOf(look).length > 1 ? 'look__crowd' : 'grid place-content-center'" class="h-30" aria-hidden="true" />
-  </button>
+  <div class="look" :class="{ 'look--chosen': chosen }" @pointerenter="hovered = true" @pointerleave="hovered = false">
+    <button type="button" class="look__pick" :aria-label="name" v-tooltip="name" :aria-pressed="chosen" :disabled="disabled" @click="$emit('pick')">
+      <span v-if="model && unusable.has(model.name)" class="i-jannchie-alert-triangle text-text-3 text-2xl" aria-hidden="true" />
+      <span v-else ref="host" class="h-30 grid place-content-center" aria-hidden="true" />
+    </button>
+    <button v-if="drop" type="button" class="look__drop" :aria-label="drop.label" v-tooltip="drop.label" @click="$emit('drop')">
+      <span :class="drop.icon" class="text-xl" aria-hidden="true" />
+    </button>
+  </div>
 </template>

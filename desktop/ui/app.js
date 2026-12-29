@@ -1,6 +1,7 @@
 // Drives an unmodified kitty.js: gives it the desktop for a window, the system pointer for pointer
 // events, and frames only as often as it needs them.
-import { coatsOf, DEFAULTS, filesOf, ownName } from '../shared/cat.js'
+import { breedOf, coatOf, filesOf, keep, ownName } from '../shared/cat.js'
+import { load } from '../shared/load.js'
 import { createStage, monitorAt, restFor, windowOver, windowRound } from './stage.js'
 
 const { desktop } = window
@@ -22,16 +23,6 @@ Object.defineProperty(window, 'innerWidth', { get: () => stage.width })
 Object.defineProperty(window, 'innerHeight', { get: () => stage.height })
 Object.defineProperty(window, 'devicePixelRatio', { get: () => stage.scale })
 
-const loaded = {}
-/** The StickerCat of a file. Each file defines the same global, so it is taken at once. */
-const load = (src) => (loaded[src] ??= new Promise((ok, fail) => {
-  const script = document.createElement('script')
-  script.src = src
-  script.onload = () => { const it = window.StickerCat; it.ready.then(() => ok(it)) }
-  script.onerror = fail
-  document.head.append(script)
-}))
-
 const taken = {}
 /** Have the engine take in a cat of one's own. False if its file is gone or no good. */
 async function takeIn(it, name, stamp) {
@@ -49,14 +40,14 @@ const send = (type, x, y, buttons, button = -1) =>
 
 /** Put a cat at a point of the screen, sized for the monitor there. */
 function enter(x, y, onFeet) {
-  const { size, sleepAfter, dizzyAfter, count } = worn
+  const { size, sleepAfter, dizzyAfter, footprints } = worn
   cat?.stop()
   stage = createStage(scene.monitors, monitorAt(scene.monitors, x, y).scale)
   document.body.style.width = `${stage.width}px`
   document.body.style.height = `${stage.height}px`
-  const coats = coatsOf(worn)
+  const coats = worn.cats.map(coatOf)
   cat = api.start({
-    size, coat: coats[0], coats, sleepAfter: sleepAfter * 1000 || 1e12, dizzyAfter, force: true, hideCursor: false, contextMenu: true, ...(count > 1 && { count }),
+    size, coat: coats[0], coats, sleepAfter: sleepAfter * 1000 || 1e12, dizzyAfter, footprints, force: true, hideCursor: false, contextMenu: true, ...(coats.length > 1 && { count: coats.length }),
   })
   if (!cat.active) throw new Error('WebGL2 is not available')
   // It appears an arm's length to the left of the first pointer it sees.
@@ -64,6 +55,15 @@ function enter(x, y, onFeet) {
   const px = sx + (onFeet ? reach : 0)
   send('pointermove', px, sy, 0)
   reach = px - cat.state.x
+  lookAway()
+}
+
+/** Have it turn its back while a password is typed, and not in front of the field. */
+function lookAway() {
+  const field = scene.secret
+  if (!field) return cat?.lookAway(false)
+  const [left, top] = stage.fromScreen(field.x, field.y)
+  cat?.lookAway({ left, top, width: field.w / stage.scale, height: field.h / stage.scale })
 }
 
 /** Start over where it stands: another look or size, other monitors, a lost GL context. */
@@ -92,22 +92,30 @@ function feel(now) {
 
 /** Put on what the settings say, starting over only for what a cat cannot change as it goes. */
 async function dress() {
-  const wanted = scene.cat, own = ownName(wanted.look)
-  let next = wanted
-  const [it] = await Promise.all(filesOf(next.look).map(load))
-  if (own && !(await takeIn(it, own, next.stamp))) {
-    next = { ...next, look: DEFAULTS.look, stamp: 0 }
-    desktop.broken(wanted.look)
+  const wanted = scene.cat, broken = new Set()
+  const [it] = await Promise.all(filesOf(wanted.cats).map(load))
+  for (const look of new Set(wanted.cats)) {
+    const own = ownName(look)
+    if (own && !(await takeIn(it, own, wanted.stamps[own]))) broken.add(look)
   }
+  const next = { ...wanted, cats: keep(wanted.cats, (look) => !broken.has(look)) }
+  await Promise.all(filesOf(next.cats).map(load))
+  for (const look of broken) desktop.broken(look)
   if (wanted !== scene.cat) return // changed again meanwhile
   const before = worn
   api = it
   worn = next
   if (!cat || !before) return
   cat.dizzyAfter = next.dizzyAfter
-  const same = ['look', 'stamp', 'color', 'size', 'sleepAfter'].every((k) => before[k] === next[k])
-  if (same && before.count > 1 && next.count > 1) cat.count = next.count
-  else if (!same || before.count !== next.count) restart()
+  cat.footprints = next.footprints
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  // A model that came anew under its name needs a new start; another one joining does not.
+  const fresh = Object.entries(next.stamps).some(([name, stamp]) => before.stamps[name] && before.stamps[name] !== stamp)
+  if (fresh || before.size !== next.size || before.sleepAfter !== next.sleepAfter) restart()
+  else if (same(before.cats, next.cats)) return
+  else if (before.cats.length > 1 && next.cats.length > 1) cat.cast = next.cats.map(coatOf)
+  else if (before.cats.length === next.cats.length && breedOf(before.cats[0]) === breedOf(next.cats[0])) cat.coat = coatOf(next.cats[0])
+  else restart()
 }
 
 async function run() {
@@ -127,7 +135,7 @@ async function run() {
     if (rest) await wait(rest)
     await new Promise((ok) => nextFrame((t) => {
       tick?.(t)
-      const w = worn.count > 1 ? windowOver(stage, scene.monitors) : windowRound(stage, api.VIEW, worn.size, cat.state.x, cat.state.y)
+      const w = worn.cats.length > 1 || worn.footprints ? windowOver(stage, scene.monitors) : windowRound(stage, api.VIEW, api.unitOf(worn.size), cat.state.x, cat.state.y)
       document.body.style.transform = `translate(${-w.corner[0]}px,${-w.corner[1]}px)`
       rect = w.rect
       ok()
@@ -146,6 +154,7 @@ async function onScene(next) {
     pending = setTimeout(dress, 80)
   } else scene.cat = before.cat
   if (before && JSON.stringify(before.monitors) !== JSON.stringify(next.monitors)) restart()
+  else if (before) lookAway()
   if (!scene.hidden) run()
 }
 

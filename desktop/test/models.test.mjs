@@ -3,8 +3,8 @@ import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { createModels, LARGEST } from '../main/models.js'
-import { coatsOf, DEFAULTS, filesOf, isModelName, normalize } from '../shared/cat.js'
+import { createModels } from '../main/models.js'
+import { DEFAULTS, isModelName, LARGEST, normalize } from '../shared/cat.js'
 
 const home = mkdtempSync(join(tmpdir(), 'cursor-sprite-'))
 const fresh = () => join(mkdtempSync(join(home, 'm-')), 'models')
@@ -47,19 +47,12 @@ test('only text of a fair size is taken', () => {
   assert.equal(models.read('huge'), null)
 })
 
-test('the standard cat stands in for one that is gone', () => {
+test('cats whose file is gone leave, and one always stays', () => {
   const models = createModels(fresh())
   models.save('ginger', '{}')
-  const cat = normalize({ look: 'own:ginger', size: 120 })
-  assert.equal(cat.look, 'own:ginger')
-  assert.equal(models.present(cat), cat)
+  const cat = normalize({ cats: ['own:ginger', 'black', 'own:ginger'], size: 120 })
+  assert.deepEqual(models.present(cat), cat)
   models.remove('ginger')
-  assert.deepEqual(models.present(cat), { ...DEFAULTS, size: 120 })
-  assert.equal(normalize({ look: 'own:../x' }).look, DEFAULTS.look)
-  assert.equal(models.present(normalize({ look: 'mixed' })).look, 'mixed')
-})
-
-test('a crowd of ones own', () => {
-  assert.deepEqual(filesOf('own:ginger'), ['kitty.js'])
-  assert.deepEqual(new Set(coatsOf({ look: 'own:ginger', color: '#123456' })), new Set(['ginger']))
+  assert.deepEqual(models.present(cat), { ...DEFAULTS, cats: ['black'], size: 120 })
+  assert.deepEqual(models.present(normalize({ cats: ['own:ginger'] })).cats, DEFAULTS.cats)
 })

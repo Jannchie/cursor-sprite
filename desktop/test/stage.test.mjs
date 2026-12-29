@@ -24,7 +24,7 @@ test('a point belongs to its monitor, or to the nearest one', () => {
 test('the window keeps its size in inches, and holds the feet at one spot', () => {
   const at = (scale) => {
     const stage = createStage(both, scale), feet = stage.fromScreen(600, 700)
-    const { rect, corner } = windowRound(stage, VIEW, 200, ...feet)
+    const { rect, corner } = windowRound(stage, VIEW, 80, ...feet)
     return { rect, inside: [0, 1].map((i) => rect[i] + (feet[i] - corner[i]) * scale) }
   }
   const [a, b] = [at(1), at(1.5)]
@@ -50,12 +50,14 @@ test('frames slow down only when nothing is going on, for any cat', () => {
   assert.ok(restFor([sleep, sit], 30000) > 0)
   assert.equal(restFor([sleep, { ...sit, clip: 'walk', speed: 90 }], 5000), 0)
   assert.equal(restFor([{ ...sit, mode: 'startle' }], 5000), 0)
+  assert.ok(restFor([{ ...sit, clip: 'hide', mode: 'away' }], 5000) > 0)
+  assert.equal(restFor([{ ...sit, clip: null, mode: 'away' }], 5000), 0)
 })
 
 test('the window round a cat shows the stage on whole pixels at any scale', () => {
   for (const scale of [1, 1.25, 1.5, 1.75]) {
     const stage = createStage([{ ...main, scale }], scale)
-    const { rect, corner } = windowRound(stage, VIEW, 210, 700.37, 500.81)
+    const { rect, corner } = windowRound(stage, VIEW, 85.7, 700.37, 500.81)
     for (const [i, v] of stage.toScreen(...corner).entries()) assert.ok(Math.abs(v - rect[i]) < 1e-6)
     assert.ok(rect.every(Number.isInteger))
   }
