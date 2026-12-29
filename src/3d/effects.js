@@ -227,36 +227,6 @@
     g.globalAlpha = 1
   }
 
-  /** A speech bubble beside the head. */
-  function bubble(g, x, y, side, u, text, colour = INK) {
-    const s = clamp(Math.min(u / 0.14, (1 - u) / 0.12), 0, 1)
-    if (s <= 0.02) return
-    g.save()
-    g.font = `700 13px ${FONT}`
-    const long = text ? g.measureText(text).width : 0, fit = Math.min(1, 80 / Math.max(long, 1)) // there is only so much room beside the head
-    const wide = text ? Math.max(17, (long * fit) / 2 + 7) : 17
-    if (fit < 1) g.font = `700 ${(13 * fit).toFixed(1)}px ${FONT}`
-    g.translate(x + side * (10 + wide), y - 9)
-    g.scale(s, s)
-    g.rotate(side * 0.08)
-    const p = new Path2D()
-    p.ellipse(0, 0, wide, 11, 0, 0, TAU)
-    const tail = shape(17 * side - wide * side, 0, 1, [[-side * 11, 5], [-side * 17, 14], [-side * 4, 9]])
-    g.lineJoin = 'round'
-    g.strokeStyle = INK
-    g.lineWidth = 3
-    g.stroke(p)
-    g.stroke(tail)
-    g.fillStyle = PAPER
-    g.fill(p)
-    g.fill(tail)
-    g.fillStyle = colour
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    g.fillText(text || '喵！', text ? 0 : 2.5, 0.8) // meow!
-    g.restore()
-  }
-
   /** Draw what surrounds the cat. (0, 0) is its floor point, `head` the top of its head, u the progress of the clip. */
   function effects(g, clip, heading, u, t, head, loading) {
     const flat = clip === 'side' || clip === 'belly' || clip === 'fall' // lying down, the top of the head is off to one side
@@ -265,11 +235,8 @@
     const asleep = clip === 'sleep' || clip === 'side' || clip === 'belly', name = asleep ? 'sleep' : clip === 'fall' ? 'dizzy' : clip
     const own = OWN.get(name), once = CLIPS[clip]?.seconds && !CLIPS[clip].loop
     if (own && name !== 'dizzy') {
-      if (own.say) bubble(g, hx, hy, side, once ? u : 0.5, own.say, own.colour)
-      if (own.shape || own.text || !own.say) {
-        const usual = asleep ? { colour: INK, drift: 1, sway: 0.15, shape: ZED, line: 1.5 } : { colour: CORAL, shape: HEART }
-        float(g, hx, hy, side, t, once ? clamp(Math.min(u, 1 - u) / 0.1, 0, 1) : 1, { ...usual, ...own })
-      }
+      const usual = asleep ? { colour: INK, drift: 1, sway: 0.15, shape: ZED, line: 1.5 } : { colour: CORAL, shape: HEART }
+      float(g, hx, hy, side, t, once ? clamp(Math.min(u, 1 - u) / 0.1, 0, 1) : 1, { ...usual, ...own })
     } else if (own === null) {
       // the model wants nothing here
     } else if (asleep) {
@@ -295,7 +262,7 @@
       }
     } else if (clip === 'fall' && u > 0.6 && u < 0.9) {
       halo(g, head, t)
-    } else if (clip === 'meow') bubble(g, hx, hy, side, u)
+    }
     if (clip === 'dizzy') {
       const what = giddy()
       for (let i = 0; i < 4 && !omits('dizzy'); i++) {

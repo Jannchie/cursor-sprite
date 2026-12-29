@@ -144,7 +144,7 @@ Replaces what the engine draws around the character, by name. What is not named 
 ```json
 "effects": {
   "sleep": { "text": "01", "colour": "#2f8f5b" },
-  "meow": { "say": "Beep!" },
+  "meow": { "text": "♪" },
   "dust": null,
   "sing": { "shape": [[0.2, -1], [-0.6, 0.15], [0, 0.15], [-0.2, 1], [0.6, -0.2], [0, -0.2]], "count": 4 }
 }
@@ -154,7 +154,6 @@ Replaces what the engine draws around the character, by name. What is not named 
 |---|---|---|
 | `sleep` | Zs | `null`, or any field below |
 | `purr` | hearts and lines of shaking | the same |
-| `meow` | a speech bubble | the same |
 | the name of any other clip but `stand` | nothing | the same |
 | `dizzy` | stars round the head | `null`, `shape`, `text`, `line`, `colour`, `size` |
 | `shock` | an exclamation mark when it is woken | the same |
@@ -166,7 +165,6 @@ Replaces what the engine draws around the character, by name. What is not named 
 |---|---|
 | `shape` | `"heart"`, `"star"`, `"z"`, or 2 to 64 points `[x, y]` from -2 to 2, y downwards. It is filled, or drawn as a line if `line` gives a width, up to 5 |
 | `text` | Up to 4 characters in place of a shape |
-| `say` | Up to 12 characters in a speech bubble, alone or together with a shape |
 | `colour` | `#rrggbb`, or three numbers from 0 to 1 |
 | `count`, `size`, `pace` | How many there are at a time (1 to 8), how large (0.3 to 3) and how fast (0.2 to 4) |
 | `rise`, `drift`, `sway` | How far they go up (-2 to 2, negative for down), away from the head (-2 to 2) and from side to side (0 to 3) |

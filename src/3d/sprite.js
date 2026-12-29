@@ -996,7 +996,7 @@
       particles = particles.filter((p) => (p.age += dt) < p.life)
       const hang = dangle.to(clamp(-cat.push * 0.02 - cat.spinning * 0.05, -0.6, 0.6), dt)
       const named = mode === 'dizzy' ? 'dizzy' : clip || manner
-      const showy = busy || particles.length || caught || ['sleep', 'side', 'belly', 'purr', 'fall', 'meow', 'dizzy'].includes(named) || OWN.get(named)
+      const showy = busy || particles.length || caught || ['sleep', 'side', 'belly', 'purr', 'fall', 'dizzy'].includes(named) || OWN.get(named)
       if (!showy && !dirty) return
       const g = fx.getContext('2d')
       g.setTransform(1, 0, 0, 1, 0, 0)

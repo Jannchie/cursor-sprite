@@ -2258,36 +2258,6 @@
     g.globalAlpha = 1
   }
 
-  /** A speech bubble beside the head. */
-  function bubble(g, x, y, side, u, text, colour = INK) {
-    const s = clamp(Math.min(u / 0.14, (1 - u) / 0.12), 0, 1)
-    if (s <= 0.02) return
-    g.save()
-    g.font = `700 13px ${FONT}`
-    const long = text ? g.measureText(text).width : 0, fit = Math.min(1, 80 / Math.max(long, 1)) // there is only so much room beside the head
-    const wide = text ? Math.max(17, (long * fit) / 2 + 7) : 17
-    if (fit < 1) g.font = `700 ${(13 * fit).toFixed(1)}px ${FONT}`
-    g.translate(x + side * (10 + wide), y - 9)
-    g.scale(s, s)
-    g.rotate(side * 0.08)
-    const p = new Path2D()
-    p.ellipse(0, 0, wide, 11, 0, 0, TAU)
-    const tail = shape(17 * side - wide * side, 0, 1, [[-side * 11, 5], [-side * 17, 14], [-side * 4, 9]])
-    g.lineJoin = 'round'
-    g.strokeStyle = INK
-    g.lineWidth = 3
-    g.stroke(p)
-    g.stroke(tail)
-    g.fillStyle = PAPER
-    g.fill(p)
-    g.fill(tail)
-    g.fillStyle = colour
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    g.fillText(text || '喵！', text ? 0 : 2.5, 0.8) // meow!
-    g.restore()
-  }
-
   /** Draw what surrounds the cat. (0, 0) is its floor point, `head` the top of its head, u the progress of the clip. */
   function effects(g, clip, heading, u, t, head, loading) {
     const flat = clip === 'side' || clip === 'belly' || clip === 'fall' // lying down, the top of the head is off to one side
@@ -2296,11 +2266,8 @@
     const asleep = clip === 'sleep' || clip === 'side' || clip === 'belly', name = asleep ? 'sleep' : clip === 'fall' ? 'dizzy' : clip
     const own = OWN.get(name), once = CLIPS[clip]?.seconds && !CLIPS[clip].loop
     if (own && name !== 'dizzy') {
-      if (own.say) bubble(g, hx, hy, side, once ? u : 0.5, own.say, own.colour)
-      if (own.shape || own.text || !own.say) {
-        const usual = asleep ? { colour: INK, drift: 1, sway: 0.15, shape: ZED, line: 1.5 } : { colour: CORAL, shape: HEART }
-        float(g, hx, hy, side, t, once ? clamp(Math.min(u, 1 - u) / 0.1, 0, 1) : 1, { ...usual, ...own })
-      }
+      const usual = asleep ? { colour: INK, drift: 1, sway: 0.15, shape: ZED, line: 1.5 } : { colour: CORAL, shape: HEART }
+      float(g, hx, hy, side, t, once ? clamp(Math.min(u, 1 - u) / 0.1, 0, 1) : 1, { ...usual, ...own })
     } else if (own === null) {
       // the model wants nothing here
     } else if (asleep) {
@@ -2326,7 +2293,7 @@
       }
     } else if (clip === 'fall' && u > 0.6 && u < 0.9) {
       halo(g, head, t)
-    } else if (clip === 'meow') bubble(g, hx, hy, side, u)
+    }
     if (clip === 'dizzy') {
       const what = giddy()
       for (let i = 0; i < 4 && !omits('dizzy'); i++) {
@@ -3559,7 +3526,7 @@
       particles = particles.filter((p) => (p.age += dt) < p.life)
       const hang = dangle.to(clamp(-cat.push * 0.02 - cat.spinning * 0.05, -0.6, 0.6), dt)
       const named = mode === 'dizzy' ? 'dizzy' : clip || manner
-      const showy = busy || particles.length || caught || ['sleep', 'side', 'belly', 'purr', 'fall', 'meow', 'dizzy'].includes(named) || OWN.get(named)
+      const showy = busy || particles.length || caught || ['sleep', 'side', 'belly', 'purr', 'fall', 'dizzy'].includes(named) || OWN.get(named)
       if (!showy && !dirty) return
       const g = fx.getContext('2d')
       g.setTransform(1, 0, 0, 1, 0, 0)
@@ -4251,10 +4218,9 @@
     // Only shapes, short words and numbers: a model never brings code or addresses.
     function effects(all) {
       if (!isObject(all)) return say('"effects" must be an object')
-      const usual = ['sleep', 'purr', 'meow', 'dizzy', 'shock', 'hit', 'dust', 'pat']
+      const usual = ['sleep', 'purr', 'dizzy', 'shock', 'hit', 'dust', 'pat']
       const names = [...new Set([...usual, ...Object.keys(STAND_INS), ...Object.keys(body.clips)])].filter((n) => !['stand', 'side', 'belly', 'fall'].includes(n))
       const ranges = { line: [0, 5], count: [1, 8], size: [0.3, 3], pace: [0.2, 4], rise: [-2, 2], drift: [-2, 2], sway: [0, 3] }
-      const word = (v, most) => typeof v === 'string' && v.trim() && [...v].length <= most
       for (const [name, e] of Object.entries(all)) {
         const at = `"effects.${name}"`
         if (!names.includes(name)) { say(`"effects": no ${name}; there are ${names.join(', ')}`); continue }
@@ -4264,8 +4230,8 @@
           if (k in ranges) { if (!(typeof v === 'number' && v >= ranges[k][0] && v <= ranges[k][1]) || (k === 'count' && !Number.isInteger(v))) say(`${at}: "${k}" must be ${k === 'count' ? 'a whole number from ' : ''}${ranges[k].join(' to ')}`) }
           else if (k === 'colour') { if (!(isList(v, 3) && v.every((c) => c >= 0 && c <= 1)) && !(typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v))) say(`${at}: "colour" must be three numbers from 0 to 1, or "#rrggbb"`) }
           else if (k === 'shape') { if (!['heart', 'star', 'z'].includes(v) && !(Array.isArray(v) && v.length > 1 && v.length <= 64 && v.every((p) => isList(p, 2) && p.every((c) => Math.abs(c) <= 2)))) say(`${at}: "shape" must be "heart", "star", "z", or 2-64 points [x, y] within 2`) }
-          else if (k === 'text' || k === 'say') { if (!word(v, k === 'say' ? 12 : 4)) say(`${at}: "${k}" must be 1 to ${k === 'say' ? 12 : 4} characters`) }
-          else say(`${at} has no "${k}"; there are shape, text, say, colour, ${Object.keys(ranges).join(', ')}`)
+          else if (k === 'text') { if (typeof v !== 'string' || !v.trim() || [...v].length > 4) say(`${at}: "text" must be 1 to 4 characters`) }
+          else say(`${at} has no "${k}"; there are shape, text, colour, ${Object.keys(ranges).join(', ')}`)
         }
       }
     }

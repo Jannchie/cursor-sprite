@@ -133,10 +133,9 @@
     // Only shapes, short words and numbers: a model never brings code or addresses.
     function effects(all) {
       if (!isObject(all)) return say('"effects" must be an object')
-      const usual = ['sleep', 'purr', 'meow', 'dizzy', 'shock', 'hit', 'dust', 'pat']
+      const usual = ['sleep', 'purr', 'dizzy', 'shock', 'hit', 'dust', 'pat']
       const names = [...new Set([...usual, ...Object.keys(STAND_INS), ...Object.keys(body.clips)])].filter((n) => !['stand', 'side', 'belly', 'fall'].includes(n))
       const ranges = { line: [0, 5], count: [1, 8], size: [0.3, 3], pace: [0.2, 4], rise: [-2, 2], drift: [-2, 2], sway: [0, 3] }
-      const word = (v, most) => typeof v === 'string' && v.trim() && [...v].length <= most
       for (const [name, e] of Object.entries(all)) {
         const at = `"effects.${name}"`
         if (!names.includes(name)) { say(`"effects": no ${name}; there are ${names.join(', ')}`); continue }
@@ -146,8 +145,8 @@
           if (k in ranges) { if (!(typeof v === 'number' && v >= ranges[k][0] && v <= ranges[k][1]) || (k === 'count' && !Number.isInteger(v))) say(`${at}: "${k}" must be ${k === 'count' ? 'a whole number from ' : ''}${ranges[k].join(' to ')}`) }
           else if (k === 'colour') { if (!(isList(v, 3) && v.every((c) => c >= 0 && c <= 1)) && !(typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v))) say(`${at}: "colour" must be three numbers from 0 to 1, or "#rrggbb"`) }
           else if (k === 'shape') { if (!['heart', 'star', 'z'].includes(v) && !(Array.isArray(v) && v.length > 1 && v.length <= 64 && v.every((p) => isList(p, 2) && p.every((c) => Math.abs(c) <= 2)))) say(`${at}: "shape" must be "heart", "star", "z", or 2-64 points [x, y] within 2`) }
-          else if (k === 'text' || k === 'say') { if (!word(v, k === 'say' ? 12 : 4)) say(`${at}: "${k}" must be 1 to ${k === 'say' ? 12 : 4} characters`) }
-          else say(`${at} has no "${k}"; there are shape, text, say, colour, ${Object.keys(ranges).join(', ')}`)
+          else if (k === 'text') { if (typeof v !== 'string' || !v.trim() || [...v].length > 4) say(`${at}: "text" must be 1 to 4 characters`) }
+          else say(`${at} has no "${k}"; there are shape, text, colour, ${Object.keys(ranges).join(', ')}`)
         }
       }
     }
