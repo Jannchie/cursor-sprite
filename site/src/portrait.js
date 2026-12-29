@@ -1,13 +1,14 @@
 /** A picture of each cat, cut to its outline. `names` are coats, a colour after # included. */
 export function portraits(names) {
-  const { clan, size } = window.CursorSprite, out = {}
-  const views = new Map(), pose = new Float32Array(size)
+  const { clan } = window.CursorSprite, out = {}
+  const views = new Map()
   for (const name of names) {
     const kind = clan[name.split('#')[0]]
     if (!views.has(kind)) views.set(kind, kind.createView(120, 2, name))
     const view = views.get(kind)
     if (!view) continue
     view.wear(name)
+    const pose = new Float32Array(kind.size) // as many bones as it has
     kind.sample(pose, 'sit', 0.5)
     if (!view.draw(pose, 0.95, {}, { shut: kind.shutness(pose) })) continue
     const { width: w, height: h } = view.canvas

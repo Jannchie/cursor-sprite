@@ -13,6 +13,8 @@ interface Painter {
   } | null
   sample(pose: Float32Array, clip: string, at: number): number
   shutness(pose: Float32Array): number
+  /** 一个姿势有多少个数，随骨骼多少而不同 */
+  size: number
   /** 这三样只有导入的猫有 */
   title?: string
   author?: string
@@ -22,7 +24,6 @@ interface Painter {
 /** cursor-sprite.js 里画一只猫要用到的几样；clan 按品种分，各用各的骨骼 */
 interface Kitty {
   ready: Promise<void>
-  size: number
   clips: Record<string, { seconds: number; loop?: boolean }>
   clan: Record<string, Painter>
   /** 载入模型或配方，返回名字；不能用就抛错，message 里逐条写着原因 */
@@ -67,7 +68,7 @@ export async function preview(host: HTMLElement, breed: Breed, look: () => strin
   if (!view) return () => {}
   const canvas = canvasLike(view)
   host.append(canvas)
-  const g = canvas.getContext('2d')!, pose = new Float32Array(kitty.size)
+  const g = canvas.getContext('2d')!, pose = new Float32Array(painter.size)
   let clip = 'sit', time = Math.random() * 2, last = performance.now(), raf = 0, visible = true
   const watcher = new IntersectionObserver((entries) => { visible = entries[entries.length - 1].isIntersecting })
   watcher.observe(host)
@@ -144,7 +145,7 @@ export const portrait = (host: HTMLElement, { name, stamp }: Model) => inTurn(as
   const painter = kitty.clan[name]
   const view = painter.createView(UNIT, window.devicePixelRatio, name)
   if (!view) return
-  draw(painter, view, new Float32Array(kitty.size), 'sit', 0)
+  draw(painter, view, new Float32Array(painter.size), 'sit', 0)
   const canvas = canvasLike(view)
   canvas.getContext('2d')!.drawImage(view.canvas, 0, 0)
   view.dispose()
