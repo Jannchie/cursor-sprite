@@ -69,7 +69,7 @@ THICK = (0.72, 0.96), (0.070, 0.020)  # how far their hind edge stands off the h
 SKIRT = 0.050  # how far behind that edge it takes to sink back into the fur
 RISE = -0.090, 0.090  # the depths between which it gets there, from nothing
 DIP = 0.5  # how much of that is lost at the upper and lower edge of a tuft
-LIMBER = 0.5  # the snake bends only in this much of its length, next to the body; the rest of it keeps its curve
+TUCK = 6  # degrees each joint of the snake bends further in when it rolls: enough to lie on the ball, any more sinks into the face
 CHIN = (0, -0.070, 0.740), (0.392, 0.300, 0.165)  # middle and half axes; full enough to leave no crease under the cheek
 LOBES = [(spot(0.282, 0.382, -0.03), 0.069), (spot(0.206, 0.376, -0.03), 0.046)]  # of an ear, outer and inner
 
@@ -357,8 +357,7 @@ class Chimera(sculpt.Body):
             a = np.linspace(a0, a1, n)[None, :, None]
             i = slice(i0, i1 + 1)
             grid = pts[i, None] + r[i, None, None] * (np.cos(a) * side + np.sin(a) * back[i, None])
-            held = pts[np.minimum(np.arange(i0, i1 + 1), round(96 * LIMBER))]
-            w = self.part_weights("tail", np.repeat(held, n, axis=0))
+            w = self.part_weights("tail", np.repeat(pts[i], n, axis=0))
             self.sheet(grid, area, colour, w, flip=True)
 
         strip(0, 96, edge, math.pi - edge, 15, 1, GREEN)
@@ -386,7 +385,7 @@ class Chimera(sculpt.Body):
 
 
 if __name__ == "__main__":
-    made = sculpt.model(RECIPE, kind=Chimera)
+    made = {**sculpt.model(RECIPE, kind=Chimera), "tuck": TUCK}
     out = ROOT / "models" / "anoko.json"
     out.write_text(json.dumps(made, separators=(",", ":"), ensure_ascii=False), encoding="utf8")
     print(f"{out}: {made['count']} vertices")

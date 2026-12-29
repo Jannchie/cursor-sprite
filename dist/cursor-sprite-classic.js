@@ -86,6 +86,16 @@
       const a = (start + i * moves) * 12, b = (start + j * moves) * 12, o = bone * 12
       for (let k = 0; k < 12; k++) out[o + k] = STREAM[a + k] + (STREAM[b + k] - STREAM[a + k]) * f
     }
+    if (DATA.tuck && (name === 'ball' || name === 'curl')) { // a tail longer than the one the roll was made for
+      const by = (DATA.tuck * Math.PI / 180) * (name === 'ball' ? 1 : smooth(0.4, 1, u)), n = Math.cos(by), m = Math.sin(by)
+      for (const b of RIG.tail.slice(1).flat()) {
+        for (let o = b * 12; o < b * 12 + 12; o += 4) {
+          const y = out[o + 1], z = out[o + 2]
+          out[o + 1] = y * n - z * m
+          out[o + 2] = z * n + y * m
+        }
+      }
+    }
     return c.turn ? ((c.turn[i] + (c.turn[j] - c.turn[i]) * f) * Math.PI) / 180 : 0
   }
 
@@ -4199,6 +4209,7 @@
     if (hi[0] > 0.9 || lo[0] < -0.9 || lo[1] < -0.9 || hi[1] > 1.3) say('it reaches out of the picture: keep x within 0.9 and y within -0.9 to 1.3')
 
     for (const k of ['reach', 'pivot']) if (k in file && !(file[k] > -1 && file[k] < 1.5)) say(`"${k}" must be a number of floor units`)
+    if ('tuck' in file && !(file.tuck >= 0 && file.tuck <= 45)) say('"tuck" must be 0 to 45 degrees')
     for (const k of ['line', 'ink', 'lash', 'top', 'mouthpos']) if (k in file && !isList(file[k], 3)) say(`"${k}" must be three numbers`)
     const names = jointsOf(body)
     for (const [k, v] of Object.entries(file.joints || {})) {

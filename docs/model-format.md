@@ -57,6 +57,7 @@ A field that is left out is borrowed from Hachiware Kimera, so `dist/cursor-spri
 | `effects` | What appears around it, such as the Zs when it sleeps, see [below](#effects) |
 | `look` | The face and markings, see below. Without it the cat has no drawn face |
 | `ink`, `line`, `lash` | Colours of the outline, inner lines and lashes, as three numbers from 0 to 1 |
+| `tuck` | Degrees, 0 to 45, by which each joint of the tail after the first bends further in when it rolls up. For a tail that sticks out of the ball |
 | `reach`, `pivot`, `top`, `mouthpos` | How far a paw reaches, the turning point, the top of the head and the mouth |
 
 A skeleton of its own needs all of `parents`, `rig`, `head`, `lids`, `bind`, `home`, `closed`, `stream` and `clips`. Of the [clips](#clips) only `stand` is required.

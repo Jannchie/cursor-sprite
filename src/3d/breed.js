@@ -114,6 +114,7 @@
     if (hi[0] > 0.9 || lo[0] < -0.9 || lo[1] < -0.9 || hi[1] > 1.3) say('it reaches out of the picture: keep x within 0.9 and y within -0.9 to 1.3')
 
     for (const k of ['reach', 'pivot']) if (k in file && !(file[k] > -1 && file[k] < 1.5)) say(`"${k}" must be a number of floor units`)
+    if ('tuck' in file && !(file.tuck >= 0 && file.tuck <= 45)) say('"tuck" must be 0 to 45 degrees')
     for (const k of ['line', 'ink', 'lash', 'top', 'mouthpos']) if (k in file && !isList(file[k], 3)) say(`"${k}" must be three numbers`)
     const names = jointsOf(body)
     for (const [k, v] of Object.entries(file.joints || {})) {

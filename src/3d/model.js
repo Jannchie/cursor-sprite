@@ -61,6 +61,16 @@
       const a = (start + i * moves) * 12, b = (start + j * moves) * 12, o = bone * 12
       for (let k = 0; k < 12; k++) out[o + k] = STREAM[a + k] + (STREAM[b + k] - STREAM[a + k]) * f
     }
+    if (DATA.tuck && (name === 'ball' || name === 'curl')) { // a tail longer than the one the roll was made for
+      const by = (DATA.tuck * Math.PI / 180) * (name === 'ball' ? 1 : smooth(0.4, 1, u)), n = Math.cos(by), m = Math.sin(by)
+      for (const b of RIG.tail.slice(1).flat()) {
+        for (let o = b * 12; o < b * 12 + 12; o += 4) {
+          const y = out[o + 1], z = out[o + 2]
+          out[o + 1] = y * n - z * m
+          out[o + 2] = z * n + y * m
+        }
+      }
+    }
     return c.turn ? ((c.turn[i] + (c.turn[j] - c.turn[i]) * f) * Math.PI) / 180 : 0
   }
 
