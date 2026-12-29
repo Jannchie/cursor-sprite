@@ -3067,7 +3067,7 @@
      */
     function choose() {
       const px = mx / unit, pz = my / SIN / unit
-      if (Math.hypot(mx - hx, my - hy) > 1) return null // one of a crowd: its spot is chosen already
+      if (Math.hypot(mx - hx, my - hy) > 1) { below = false; return null } // one of a crowd: its spot is chosen already
       const a = Math.atan2(cat.z - pz, cat.x - px), c = Math.cos(a), s = Math.sin(a)
       below = !strike && s > (below ? 0.5 : 0.7) && hy / unit + LOW * SIN < innerHeight / unit
       if (below) return { x: px + clamp(cat.x - px, -0.4, 0.4), z: pz + LOW }
