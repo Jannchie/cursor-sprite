@@ -1,6 +1,7 @@
 <script setup>
-import { RButton, RColorField, RDropzone, RSlider } from '@roku-ui/vue'
-import { onMounted, reactive, ref, shallowReactive, watch } from 'vue'
+import { RButton, RColorField, RDropzone, RSlider, RSwitch } from '@roku-ui/vue'
+import { computed, onMounted, reactive, ref, shallowReactive, watch } from 'vue'
+import { another, breedOf, colorOf, COLORS, keysOf, kimera, MOST, ORIGINAL } from '../../desktop/shared/cat.js'
 import PROMPT from '../../docs/cat-prompt.txt?raw'
 import { portraits } from './portrait.js'
 import { lang, T } from './words.js'
@@ -13,10 +14,21 @@ document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang
 const touch = matchMedia('(hover: none)').matches
 const cats = reactive(Object.entries(T.names).map(([id, name]) => ({ id, name })))
 const pictures = shallowReactive({})
-const chosen = ref(['shorthair'])
-const BLUE = '#6f9fc0', COLOURS = [BLUE, '#f0563a', '#7fb82e', '#fdbb1e', '#2ea3e6']
-const colour = ref(BLUE)
+/** The coat of every cat on the page. */
+const cast = ref(['shorthair'])
+const picked = ref(0)
+const COLOURS = COLORS.map((c) => c || ORIGINAL)
+const colour = computed({
+  get: () => colorOf(cast.value[picked.value]) || ORIGINAL,
+  set: (c) => { cast.value = cast.value.map((was, i) => (i === picked.value ? kimera(c) : was)) },
+})
+const members = computed(() => {
+  const keys = keysOf(cast.value)
+  return cast.value.map((coat, i) => ({ coat, key: keys[i], ...cats.find((c) => c.id === breedOf(coat)) }))
+})
 const size = ref(touch ? 150 : 260)
+const footprints = ref(false)
+const shy = ref(true)
 const wrong = ref('')
 const busy = ref(false)
 let flock = null, x = innerWidth * 0.8, y = innerHeight * (touch ? 0.8 : 0.5)
@@ -26,29 +38,34 @@ addEventListener('pointermove', (e) => { x = e.clientX; y = e.clientY })
 // The cats take no notice of a finger; here a tap stands in for the pointer.
 addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') point(e.clientX, e.clientY) })
 
-/** Kimera's own blue is the plain coat; any other colour goes into the name. */
-const coat = (id) => (id === 'kimera' && colour.value && colour.value !== BLUE ? id + colour.value : id)
-
 function start() {
   const Cat = window.StickerCat
   if (!Cat) return
   flock?.stop()
-  flock = Cat.start({ coats: chosen.value.filter((c) => Cat.clan[c]).map(coat), count: chosen.value.length, size: size.value, force: touch })
+  flock = Cat.start({ coats: [...cast.value], count: cast.value.length, size: size.value, footprints: footprints.value, shy: shy.value, force: touch })
   point(x, y)
 }
-function toggle(id) {
-  const has = chosen.value.includes(id)
-  if (has && chosen.value.length === 1) return
-  chosen.value = has ? chosen.value.filter((c) => c !== id) : [...chosen.value, id]
-  start()
+function add(id) {
+  if (cast.value.length >= MOST) return
+  picked.value = cast.value.length
+  cast.value = [...cast.value, another(id, cast.value)]
 }
+function leave(i) {
+  const left = cast.value.filter((_, k) => k !== i)
+  if (i < picked.value || picked.value === left.length) picked.value--
+  cast.value = left
+}
+/** Pictures of the coats that have none, if the file of the cat has come by now. */
+const draw = () => Object.assign(pictures, portraits([...new Set([...cats.map((c) => c.id), ...cast.value])].filter((c) => window.StickerCat.clan[breedOf(c)] && !pictures[c])))
 let later = 0, drawn = 0
-watch(colour, () => {
-  for (const c of flock?.cats || [flock]) if (c?.coat?.startsWith('kimera')) c.coat = coat('kimera')
+watch(cast, (list, was) => {
+  if (flock) flock.cast = [...list]
   clearTimeout(drawn)
-  drawn = setTimeout(() => Object.assign(pictures, portraits([coat('kimera')])), 150)
+  drawn = setTimeout(draw, list.length === was.length ? 150 : 0) // a colour may still be on the move
 })
 watch(size, () => { clearTimeout(later); later = setTimeout(start, 150) })
+watch(footprints, (on) => { if (flock) flock.footprints = on })
+watch(shy, (on) => { if (flock) flock.shy = on })
 
 /** Put a picture on the canvas of its button. */
 const vDraw = (canvas, { value }) => {
@@ -62,16 +79,19 @@ async function take(files) {
   wrong.value = ''
   busy.value = true
   await new Promise((done) => setTimeout(done, 50)) // let the page say so: a recipe keeps the page busy for a second
+  let again = false
   for (const f of files) {
     try {
       const id = await window.StickerCat.load(f)
-      Object.assign(pictures, portraits([id]))
+      delete pictures[id] // it may have come before, looking otherwise
       if (!cats.some((c) => c.id === id)) cats.push({ id, name: window.StickerCat.clan[id].title })
-      if (!chosen.value.includes(id)) chosen.value = [id, ...chosen.value]
+      if (cast.value.includes(id)) again = true
+      else add(id)
     } catch (e) { wrong.value += `${f.name}: ${e.message}\n` }
   }
   busy.value = false
-  start()
+  draw()
+  if (again) start() // one that is there has come anew
 }
 // A file may be dropped anywhere, not only on the area for it.
 addEventListener('dragover', (e) => e.preventDefault())
@@ -82,10 +102,10 @@ onMounted(async () => {
   await script('/kitty.js')
   await window.StickerCat.ready
   start()
-  Object.assign(pictures, portraits(['shorthair', coat('kimera')]))
+  draw()
   await script('/kitty-classic.js') // the black and white cats, in a file of their own
   await window.StickerCat.ready
-  Object.assign(pictures, portraits(['black', 'white', 'tuxedo']))
+  draw()
 })
 </script>
 
@@ -106,19 +126,30 @@ onMounted(async () => {
 
     <h2>{{ T.cats }}</h2>
     <div class="cats" role="group" :aria-label="T.cats">
-      <button v-for="c in cats" :key="c.id" class="cat" type="button" :aria-label="c.name" :aria-pressed="chosen.includes(c.id)" @click="toggle(c.id)">
-        <canvas v-draw="pictures[c.id]" aria-hidden="true" />
-      </button>
+      <div v-for="(c, i) in members" :key="c.key" class="member" :class="{ picked: i === picked }">
+        <button class="cat" type="button" :aria-label="c.name" :aria-pressed="i === picked" @click="picked = i"><canvas v-draw="pictures[c.coat]" aria-hidden="true" /></button>
+        <button v-if="cast.length > 1" class="leave" type="button" :aria-label="T.remove(c.name)" @click="leave(i)">
+          <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
+        </button>
+      </div>
     </div>
     <div class="amounts">
-      <template v-if="chosen.includes('kimera')">
+      <template v-if="members[picked].id === 'kimera'">
         <span>{{ T.colour }}</span>
         <div class="colours">
           <button v-for="c in COLOURS" :key="c" class="colour" type="button" :aria-label="c" :aria-pressed="colour === c" :style="{ background: c }" @click="colour = c" />
           <RColorField v-model="colour" :label="T.colour" class="own-colour" />
         </div>
       </template>
+      <span class="wide">{{ T.add }}</span>
+      <div class="cats more-cats wide" role="group" :aria-label="T.add">
+        <button v-for="c in cats" :key="c.id" class="cat" type="button" :aria-label="c.name" :disabled="!pictures[c.id] || cast.length >= MOST" @click="add(c.id)">
+          <canvas v-draw="pictures[c.id]" aria-hidden="true" />
+        </button>
+      </div>
       <span>{{ T.size }}</span><div class="size"><RSlider v-model="size" :label="T.size" :min="80" :max="360" :step="10" /><span class="num">{{ size }}</span></div>
+      <span>{{ T.footprints }}</span><RSwitch v-model="footprints" :label="T.footprints" />
+      <span>{{ T.shy }}</span><div class="shy"><RSwitch v-model="shy" :label="T.shy" /><input type="password" autocomplete="off" :placeholder="T.tryShy" :aria-label="T.tryShy"></div>
     </div>
 
     <h2>{{ T.own }}</h2>
