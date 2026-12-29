@@ -27,7 +27,7 @@ async function take(file: File) {
   <RDialog v-model:open="open" title="导入模型" close-label="关闭" :dismissible="!busy">
     <div class="grid gap-4">
       <div class="flex items-center gap-4">
-        <p class="text-text-2 flex-1 text-sm">把提示词发给 AI，在末尾写上想要的猫，再把 AI 给的 .json 文件选进来或拖进来。</p>
+        <p class="text-text-2 flex-1 text-sm">把提示词发给 AI，在末尾写上想要的角色，再把 AI 给的 .json 文件选进来或拖进来。</p>
         <RButton :copy="prompt">复制 AI 提示词</RButton>
       </div>
       <RDropzone v-slot="{ over }" label="选择模型文件" accept=".json" :disabled="busy" class="h-40 w-full" @files="files => take(files[0])" @rejected="problem = '只能导入 .json 文件'">

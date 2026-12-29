@@ -9,7 +9,7 @@ StickerCat.start({ coat: name })                  // or among others: { count: 6
 
 `dist/crowd.html` accepts model files by file picker or drag and drop, as does <https://cursor.jannchie.com>. Words or a code fence around the JSON do no harm.
 
-There are two ways to make one: write a [recipe](#recipes), which makes cats, needs no 3D software and can be done by an AI from [this prompt](cat-prompt.txt), or export a mesh from any 3D tool in the layout below.
+There are two ways to make one: write a [recipe](#recipes), which makes characters on four legs, needs no 3D software and can be done by an AI from [this prompt](cat-prompt.txt), or export a mesh from any 3D tool in the layout below.
 
 ## Space
 

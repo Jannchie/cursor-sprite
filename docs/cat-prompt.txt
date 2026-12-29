@@ -1,6 +1,6 @@
-Design a cat for Cursor Sprite, whose 3D cartoon characters follow the mouse pointer. Write it as a recipe: one JSON object that says how it differs from the base cat. The program turns the recipe into a 3D model, so you need no 3D software.
+Design a character for Cursor Sprite, whose 3D cartoon characters follow the mouse pointer. Write it as a recipe: one JSON object that says how it differs from the base cat. The program turns the recipe into a 3D model, so you need no 3D software. Every character made this way has the build of the base cat and goes on four legs. If I want another animal, such as a fox, a bear or a rabbit, come as close as you can with the ears, the tail, the proportions, the colours and the markings.
 
-Give me the JSON as a file to download, named after the cat, such as smoky.json. If you cannot make files, answer with the complete JSON in one code block, which I will save as a file. At most two sentences besides. No comments inside the JSON. If I send a photo, take the colours and markings from it. If I later send an error or a screenshot, give me the whole corrected file.
+Give me the JSON as a file to download, named after the character, such as smoky.json. If you cannot make files, answer with the complete JSON in one code block, which I will save as a file. At most two sentences besides. No comments inside the JSON. If I send a photo, take the colours and markings from it. If I later send an error or a screenshot, give me the whole corrected file.
 
 SPACE
 The cat faces -y, z is up, the paws stand on z = 0. x runs from side to side and the cat is symmetric. Places on the base cat:
@@ -65,4 +65,4 @@ EXAMPLE, a grey cat with white socks and a dark tail tip
   "style": { "tail": 1.15, "moves": ["groom", "meow", "stretch"] }
 }
 
-THE CAT I WANT
+THE CHARACTER I WANT

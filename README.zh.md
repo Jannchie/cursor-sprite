@@ -62,10 +62,10 @@
 
 ### 自制模型
 
-无需三维软件，任何 AI 对话工具都可以设计一只猫；其他角色需要完整的模型文件。在以下 prompt 末尾描述想要的猫，也可附上照片：
+无需三维软件，任何 AI 对话工具都可以设计四足体型的角色；其他体型需要完整的模型文件。在以下 prompt 末尾描述想要的角色，也可附上照片：
 
 ```text
-阅读 https://cursor.jannchie.com/cat-prompt.txt 并按其要求回答。我想要的猫：一只胖橘猫，折耳
+阅读 https://cursor.jannchie.com/cat-prompt.txt 并按其要求回答。我想要的角色：一只胖橘猫，折耳
 ```
 
 如果 AI 无法访问网页，可改为复制[完整 prompt](docs/cat-prompt.txt)。AI 会给出一个 `.json` 文件，可在 Windows 版（0.1.3 起）的设置窗口或[演示页面](https://cursor.jannchie.com)导入，也可在代码中载入：

@@ -62,10 +62,10 @@ Copy [`dist/kitty.js`](dist/kitty.js) into the site and start it:
 
 ### Your own character
 
-Any AI chat can design a cat; no 3D software is involved. Other characters need a complete model file. Describe the cat at the end of this prompt, or add a photo of one:
+Any AI chat can design a character on four legs; no 3D software is involved. Any other build needs a complete model file. Describe the character at the end of this prompt, or add a photo of one:
 
 ```text
-Read https://cursor.jannchie.com/cat-prompt.txt and follow it. The cat I want: a chubby orange cat with folded ears
+Read https://cursor.jannchie.com/cat-prompt.txt and follow it. The character I want: a chubby orange cat with folded ears
 ```
 
 For an AI without web access, copy the [whole prompt](docs/cat-prompt.txt) instead. The AI answers with a `.json` file. Import it in the settings of the Windows app (0.1.3 or later) or on [the demo page](https://cursor.jannchie.com), or load it in code:
