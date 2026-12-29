@@ -108,6 +108,8 @@ def hats(x, stops):
 class Body:
     """The parts of one cat, and the mesh and the weights that come of them."""
 
+    paint = None  # a colour for each vertex, if mesh() gives any other than those of the palette
+
     def __init__(self, shape=None):
         s = {k: {**v, **(shape or {}).get(k, {})} for k, v in SHAPE.items()}
         self.shape = s
@@ -256,7 +258,7 @@ class Body:
         g = np.stack([self.field(p + e * np.eye(3)[i]) - self.field(p - e * np.eye(3)[i]) for i in range(3)], axis=-1)
         return g / np.maximum(np.linalg.norm(g, axis=-1, keepdims=True), 1e-9)
 
-    def skin(self, voxel):
+    def even_surface(self, voxel):
         pos, quads = self.skin_surface(voxel)
         for _ in range(3):  # even the net out, then pull it back onto the true surface
             near, cnt = np.zeros_like(pos), np.zeros(len(pos))
@@ -268,11 +270,17 @@ class Body:
             pos = pos + 0.4 * (near / cnt[:, None] - pos)
             for _ in range(2):
                 pos = pos - np.clip(self.field(pos), -0.01, 0.01)[:, None] * self.slope(pos)
-        # The grid is too coarse for the points of the locks: pull the nearest vertex out to each tip.
+        return pos, quads
+
+    def tips(self):
+        """The points of the locks, the tail and the ears."""
         tips = [b for _, b, _ in self.tufts] + [self.tail_pts[-1]]
         tips += [A(s * x, y + 0.02, z) for y, _, x, z in self.cheeks for s in (1, -1)]
-        tips += [self.ear_pts[-1] * A(s, 1, 1) for s in (1, -1)]
-        for tip in tips:
+        return tips + [self.ear_pts[-1] * A(s, 1, 1) for s in (1, -1)]
+
+    def skin(self, voxel):
+        pos, quads = self.even_surface(voxel)
+        for tip in self.tips():  # the grid is too coarse for them: pull the nearest vertex out to each
             pos[np.argmin(np.linalg.norm(pos - tip, axis=1))] = tip
         return pos, quads
 
@@ -315,8 +323,11 @@ class Body:
             for b, w in self.part_weights(name, p).items():
                 b = b.rstrip("#")
                 total[b] = total.get(b, 0) + share[:, k] * w
-        at = list(self.parts).index
-        return total, share[:, at("tail")] - share[:, at("earL")] - share[:, at("earR")]
+        area = {"tail": 1, "earL": -1, "earR": -1}
+        return total, share @ [area.get(name, 0) for name in self.parts]
+
+    def normals(self, pos, tris):
+        return normals(pos, tris)
 
     # ------------------------------------------------------------ all of it
 
@@ -395,8 +406,8 @@ def pack(values, scale):
     return base64.b64encode(a.tobytes()).decode()
 
 
-def model(recipe, voxel=0.019):
-    """The model file, ready for json.dump."""
+def model(recipe, voxel=0.019, kind=Body):
+    """The model file, ready for json.dump. `kind` is the class of the body, for a cat with parts that a recipe has no words for."""
     known = {"name", "title", "author", "license", "palette", "shape", "look", "style"}
     if set(recipe) - known:
         raise SystemExit(f"the recipe has unknown keys: {', '.join(sorted(set(recipe) - known))}")
@@ -404,7 +415,7 @@ def model(recipe, voxel=0.019):
         extra = [part] if part not in SHAPE else [f"{part}.{k}" for k in given if k not in SHAPE[part]]
         if extra:
             raise SystemExit(f"the shape has no {', '.join(extra)}")
-    body = Body(recipe.get("shape"))
+    body = kind(recipe.get("shape"))
     if len(body.shape["tail"]["points"]) < 8:
         raise SystemExit("shape.tail.points needs at least 8 points: the seven joints and the tip")
     verts, faces, groups, rigid, area, claw_of = body.mesh(voxel)
@@ -457,8 +468,8 @@ def model(recipe, voxel=0.019):
         out["style"] = recipe["style"]
     out.update(
         ink=colours["ink"], look=look, count=count,
-        pos=pack(pos, 8192), nor=pack(normals(pos, tris), 32767), tex=pack(np.stack([area, claw / 4], axis=1), 32767),
-        paint=pack(np.where(claw[:, None] > 0, colours["claws"], colours["fur"]), 4096),
+        pos=pack(pos, 8192), nor=pack(body.normals(pos, tris), 32767), tex=pack(np.stack([area, claw / 4], axis=1), 32767),
+        paint=pack(np.where(claw[:, None] > 0, colours["claws"], colours["fur"]) if body.paint is None else body.paint, 4096),
         bone=base64.b64encode(bone.astype(np.uint8).tobytes()).decode(), weight=base64.b64encode(w.astype(np.uint8).tobytes()).decode(),
         tris=base64.b64encode(tris.astype("<u2").tobytes()).decode(),
     )
