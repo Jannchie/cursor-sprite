@@ -60,6 +60,18 @@ CursorSprite.start({ coat: name })
 
 [模型格式](docs/model-format.md)说明 `.json` 文件的全部内容，也可据此从三维软件导出自己的模型。
 
+### 示例模型
+
+以下模型可直接导入，也可在[演示页](https://cursor.jannchie.com/?lang=zh#examples)上一键添加试用。
+
+| 预览 | 角色 | 体型 | 来源 | 文件 |
+|---|---|---|---|---|
+| <img src="docs/examples/horned-chimera.webp" height="110" alt="那个孩子"> | 那个孩子 | 四足 | 非官方同人模型，仅限个人使用 | [horned-chimera.json](https://cursor.jannchie.com/models/horned-chimera.json) |
+| <img src="docs/examples/ginger.webp" height="110" alt="橘猫"> | 橘猫 | 四足 | 本项目制作，仅限个人使用 | [ginger.json](https://cursor.jannchie.com/models/ginger.json) |
+| <img src="docs/examples/faputa.webp" height="110" alt="法普塔"> | 法普塔 | 双足四臂，奔跑时手足并用 | 改自 DimitriyArts 的[模型](https://sketchfab.com/3d-models/acadaa63eaa241ff81952352e3dca34b)，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [faputa.json](https://cursor.jannchie.com/models/faputa.json) |
+| <img src="docs/examples/maa.webp" height="110" alt="マアアさん"> | マアアさん | 无足，直立滑行 | 改自 Hasksoft 的[模型](https://sketchfab.com/3d-models/maa-san-made-in-abyss-dd28e4eb4d6a4941beeb847e05d71664)，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [maa.json](https://cursor.jannchie.com/models/maa.json) |
+| <img src="docs/examples/bunbot.webp" height="110" alt="Bunbot"> | Bunbot | 双足 | 非官方同人模型，仅限个人使用 | [bunbot.json](https://cursor.jannchie.com/models/bunbot.json) |
+
 ## 桌面版
 
 从 [Releases](https://github.com/Jannchie/cursor-sprite/releases/latest) 下载安装包，需要 64 位 Windows 10 或更高版本。安装包未经代码签名，首次运行时 SmartScreen 可能显示警告。
@@ -113,7 +125,8 @@ CursorSprite.start({ coat: name })
 
 ## 许可证
 
-代码采用 [MIT 许可证](LICENSE)，以下两项除外：
+代码采用 [MIT 许可证](LICENSE)，以下三项除外：
 
-- **角色形象**：角色设计、`assets/mochi/`、`models/`、`docs/demo.gif` 以及 `dist/cursor-sprite.js` 中内嵌的模型数据不在 MIT 许可范围内，未授予使用许可。
+- **角色形象**：角色设计、`assets/mochi/`、`models/`（下述两个文件除外）、`docs/demo.gif` 以及 `dist/cursor-sprite.js` 中内嵌的模型数据不在 MIT 许可范围内，未授予使用许可；[示例模型](#示例模型)中的文件可下载并导入，仅限个人使用。
 - **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/cursor-sprite-classic.js` 中的模型、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` 为 Diskette96 的 [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) 或其衍生内容，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，详见 [CREDITS](assets/cute-little-kitty/CREDITS.md)。
+- **法普塔与マアアさん**：`models/faputa.json` 改自 DimitriyArts 的[模型](https://sketchfab.com/3d-models/acadaa63eaa241ff81952352e3dca34b)，`models/maa.json` 改自 Hasksoft 的[模型](https://sketchfab.com/3d-models/maa-san-made-in-abyss-dd28e4eb4d6a4941beeb847e05d71664)，均采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可；调整了网格与配色，并添加了骨骼与动作。角色归《来自深渊》的创作者所有。

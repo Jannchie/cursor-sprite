@@ -60,6 +60,18 @@ CursorSprite.start({ coat: name })
 
 [モデル形式](docs/model-format.md)（英語）に `.json` ファイルの全仕様を記載している。自作のモデルを 3D ソフトから書き出す際にも使える。
 
+### サンプルモデル
+
+そのまま読み込めるモデル。[デモページ](https://cursor.jannchie.com/?lang=ja#examples)ではワンクリックで試用できる。
+
+| プレビュー | キャラクター | 体型 | 出典 | ファイル |
+|---|---|---|---|---|
+| <img src="docs/examples/horned-chimera.webp" height="110" alt="あのこ"> | あのこ | 四足 | 非公式ファンモデル、個人利用のみ | [horned-chimera.json](https://cursor.jannchie.com/models/horned-chimera.json) |
+| <img src="docs/examples/ginger.webp" height="110" alt="茶トラ"> | 茶トラ | 四足 | 本プロジェクトで制作、個人利用のみ | [ginger.json](https://cursor.jannchie.com/models/ginger.json) |
+| <img src="docs/examples/faputa.webp" height="110" alt="ファプタ"> | ファプタ | 二足四腕、走行時は手も使用 | DimitriyArts の[モデル](https://sketchfab.com/3d-models/acadaa63eaa241ff81952352e3dca34b)を改変、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [faputa.json](https://cursor.jannchie.com/models/faputa.json) |
+| <img src="docs/examples/maa.webp" height="110" alt="マアアさん"> | マアアさん | 足なし、直立で滑走 | Hasksoft の[モデル](https://sketchfab.com/3d-models/maa-san-made-in-abyss-dd28e4eb4d6a4941beeb847e05d71664)を改変、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [maa.json](https://cursor.jannchie.com/models/maa.json) |
+| <img src="docs/examples/bunbot.webp" height="110" alt="Bunbot"> | Bunbot | 二足 | 非公式ファンモデル、個人利用のみ | [bunbot.json](https://cursor.jannchie.com/models/bunbot.json) |
+
 ## デスクトップ版
 
 [Releases](https://github.com/Jannchie/cursor-sprite/releases/latest) からインストーラーを入手する。64 ビット版の Windows 10 以降が必要である。インストーラーにはコード署名がないため、初回実行時に SmartScreen の警告が表示される場合がある。
@@ -113,7 +125,8 @@ CursorSprite.start({ coat: name })
 
 ## ライセンス
 
-コードは [MIT ライセンス](LICENSE)で公開する。ただし、次の 2 点を除く。
+コードは [MIT ライセンス](LICENSE)で公開する。ただし、次の 3 点を除く。
 
-- **キャラクター**：キャラクターデザイン、`assets/mochi/`、`models/`、`docs/demo.gif`、および `dist/cursor-sprite.js` に埋め込まれたモデルデータは MIT ライセンスの対象外であり、利用は許諾されない。
+- **キャラクター**：キャラクターデザイン、`assets/mochi/`、`models/`（下記の 2 ファイルを除く）、`docs/demo.gif`、および `dist/cursor-sprite.js` に埋め込まれたモデルデータは MIT ライセンスの対象外であり、利用は許諾されない。ただし、[サンプルモデル](#サンプルモデル)のファイルは、個人利用に限りダウンロードして読み込める。
 - **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/cursor-sprite-classic.js` 内のモデル、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` は、Diskette96 氏の [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) またはその派生物であり、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) に従う。詳細は [CREDITS](assets/cute-little-kitty/CREDITS.md) を参照。
+- **ファプタとマアアさん**：`models/faputa.json` は DimitriyArts 氏の[モデル](https://sketchfab.com/3d-models/acadaa63eaa241ff81952352e3dca34b)、`models/maa.json` は Hasksoft 氏の[モデル](https://sketchfab.com/3d-models/maa-san-made-in-abyss-dd28e4eb4d6a4941beeb847e05d71664)を改変したもので、いずれも [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) に従う。メッシュと配色を調整し、骨格と動きを追加した。キャラクターの権利は『メイドインアビス』の権利者に帰属する。

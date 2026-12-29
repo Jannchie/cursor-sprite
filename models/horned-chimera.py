@@ -91,7 +91,7 @@ HORN = [(0.0, 0.225), (0.013, 0.200), (0.026, 0.172), (0.031, 0.157), (0.022, 0.
 
 RECIPE = {
     "name": "horned-chimera",
-    "title": "Horned Chimera",
+    "title": "那个孩子",
     "author": "Cursor Sprite",
     "license": "Unofficial fan model for personal use; the character belongs to its creator",
     "palette": {"fur": WHITE, "mark": WHITE, "tongue": "#f89d92", "ink": INK},

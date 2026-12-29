@@ -60,6 +60,18 @@ CursorSprite.start({ coat: name })
 
 [Model format](docs/model-format.md) describes everything in the `.json` file, for exporting a model of your own from 3D software as well.
 
+### Examples
+
+Models to import as they are. [The demo page](https://cursor.jannchie.com/?lang=en#examples) also puts them on the page with one click.
+
+| Preview | Character | Build | Source | File |
+|---|---|---|---|---|
+| <img src="docs/examples/horned-chimera.webp" height="110" alt="That Kid"> | That Kid | Four legs | Unofficial fan model, personal use only | [horned-chimera.json](https://cursor.jannchie.com/models/horned-chimera.json) |
+| <img src="docs/examples/ginger.webp" height="110" alt="Ginger"> | Ginger | Four legs | Made for this project, personal use only | [ginger.json](https://cursor.jannchie.com/models/ginger.json) |
+| <img src="docs/examples/faputa.webp" height="110" alt="Faputa"> | Faputa | Two legs and four arms; runs on all of them | Changed from [a model by DimitriyArts](https://sketchfab.com/3d-models/acadaa63eaa241ff81952352e3dca34b), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [faputa.json](https://cursor.jannchie.com/models/faputa.json) |
+| <img src="docs/examples/maa.webp" height="110" alt="Maaa-san"> | Maaa-san | No legs; glides upright | Changed from [a model by Hasksoft](https://sketchfab.com/3d-models/maa-san-made-in-abyss-dd28e4eb4d6a4941beeb847e05d71664), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [maa.json](https://cursor.jannchie.com/models/maa.json) |
+| <img src="docs/examples/bunbot.webp" height="110" alt="Bunbot"> | Bunbot | Two legs | Unofficial fan model, personal use only | [bunbot.json](https://cursor.jannchie.com/models/bunbot.json) |
+
 ## Desktop app
 
 Download the installer from [Releases](https://github.com/Jannchie/cursor-sprite/releases/latest). It requires 64-bit Windows 10 or later. The installer is not code-signed, so SmartScreen may show a warning on first run.
@@ -113,7 +125,8 @@ The interactions and their implementation draw heavily on [Cat cursor](https://w
 
 ## License
 
-The code is released under the [MIT License](LICENSE), with two exceptions:
+The code is released under the [MIT License](LICENSE), with three exceptions:
 
-- **The characters' likeness**: the character designs, `assets/mochi/`, `models/`, `docs/demo.gif` and the model data embedded in `dist/cursor-sprite.js` are not covered by the MIT License, and no permission to reuse them is granted.
+- **The characters' likeness**: the character designs, `assets/mochi/`, `models/` except the two files below, `docs/demo.gif` and the model data embedded in `dist/cursor-sprite.js` are not covered by the MIT License, and no permission to reuse them is granted, except that the files under [Examples](#examples) may be downloaded and imported for personal use.
 - **Cute Little Kitty**: `assets/cute-little-kitty/`, the model in `dist/cursor-sprite-classic.js`, `dist/sticker-cat.*`, `orig_texture.png`, `uv.json` are, or derive from, [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) by Diskette96, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [CREDITS](assets/cute-little-kitty/CREDITS.md).
+- **Faputa and Maaa-san**: `models/faputa.json` is changed from [a model by DimitriyArts](https://sketchfab.com/3d-models/acadaa63eaa241ff81952352e3dca34b) and `models/maa.json` from [a model by Hasksoft](https://sketchfab.com/3d-models/maa-san-made-in-abyss-dd28e4eb4d6a4941beeb847e05d71664), both under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): meshes and colours adjusted, bones and moves added. The characters belong to the creators of Made in Abyss.

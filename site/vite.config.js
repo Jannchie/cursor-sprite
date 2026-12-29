@@ -1,4 +1,4 @@
-import { copyFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
@@ -10,6 +10,12 @@ const cats = {
   closeBundle() {
     for (const f of ['cursor-sprite.js', 'cursor-sprite-classic.js']) copyFileSync(new URL(`../dist/${f}`, import.meta.url), new URL(f, out))
     copyFileSync(new URL('../docs/character-prompt.txt', import.meta.url), new URL('character-prompt.txt', out))
+    mkdirSync(new URL('models/', out), { recursive: true })
+    // every model with a picture in docs/examples
+    for (const f of readdirSync(new URL('../docs/examples/', import.meta.url))) {
+      const model = f.replace('.webp', '.json')
+      copyFileSync(new URL(`../models/${model}`, import.meta.url), new URL(`models/${model}`, out))
+    }
   },
 }
 export default defineConfig({ plugins: [vue(), cats], server: { fs: { allow: ['..'] } }, build: { outDir: fileURLToPath(out), emptyOutDir: true } })

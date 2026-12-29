@@ -23,10 +23,15 @@ body { background: var(--ground) radial-gradient(rgb(29 27 38 / 16%) 1px, transp
 .page-one p { margin: 0 }
 
 /* The first screen is floor for the characters. */
-.first { display: flex; flex-direction: column; align-items: flex-start; min-height: 88svh; padding-top: clamp(56px, 13vh, 136px) }
+.first { display: flex; flex-direction: column; align-items: flex-start; min-height: 88svh; padding-top: 20px }
 .page-one h1 { margin: 0 0 0 -.04em; font-size: clamp(52px, 11vw, 136px); font-weight: 700; line-height: 1; letter-spacing: -.035em; align-self: stretch }
 h1 svg { display: block; width: 100%; height: 1em; overflow: visible; fill: var(--ink); stroke: var(--paper); stroke-width: .13em; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 2px 0 rgb(29 27 38 / 14%)) }
 .page-one .lead { max-width: 26em; margin-top: clamp(20px, 3vh, 32px); font-size: clamp(17px, 1.5vw, 20px); line-height: 1.6; text-wrap: pretty }
+.langs { display: flex; gap: 4px; align-self: flex-end; margin: 0 -10px clamp(24px, 6vh, 64px) 0 }
+.langs button { height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--text-2); font: inherit; font-size: 15px; cursor: pointer }
+.langs button:hover { background: var(--fill) }
+.langs button[aria-pressed='true'] { color: var(--ink); font-weight: 700 }
+.langs button:focus-visible { outline: 2px solid var(--ink) }
 .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px }
 .links .btn { height: 44px; padding: 0 20px; border-radius: 12px; font-size: 16px }
 
@@ -40,6 +45,13 @@ section > * { min-width: 0 }
 .code code { display: block; padding: 22px 60px 22px 24px; font: inherit; overflow-x: auto }
 .code > :last-child { position: absolute; top: 12px; right: 12px; color: var(--paper) }
 .more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+
+.examples { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 40px 20px; margin: 0; padding: 0; list-style: none }
+.examples li { display: flex; flex-direction: column; align-items: flex-start }
+.examples img { height: 150px; max-width: 100%; object-fit: contain; object-position: left bottom }
+.page-one .examples h3 { margin: 12px 0 0; font-size: 16px; color: var(--ink) }
+.by { font-size: 14px; color: var(--text-2) }
+.examples .more { margin-top: auto; padding-top: 10px }
 
 .cats { display: flex; flex-wrap: wrap; gap: 8px }
 .cat { padding: 0; border: 0; background: none; cursor: pointer }
