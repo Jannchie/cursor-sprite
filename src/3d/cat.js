@@ -10,6 +10,7 @@
 
   const FOURFOOTED = 'FL' in RIG.legs
   const HIDE = CLIPS.hide ? 'hide' : 'sit' // how it looks away; a model need not have a move for it
+  const PULLED = holdIn('drag'), CARRIED = holdIn('stand', true) // where it has hold of what it is dragged by, and of a file
   const secrets = new WeakSet()
   /** The field the focus is in, if what is typed there is a secret. It stays one when the page shows its text. Nothing is read from it. */
   function secretField() {
@@ -208,6 +209,7 @@
     const blows = [] // that are to follow the strike
     let pounce = null, loft = 0 // on the way to one, and how high it is
     let chasing = false, hunt = false, leaping = false, gather = 0, ram = false, recoil = 0, rested = 0, fidget = 4, charge = 0, caught = 0
+    let held = null, clung = 0 // what it has hold of the pointer with, and how firmly, up to 1
     let edge = null, scratch = 0, kick = 0
     let shy = !!modest, told = false, away = 0, peep = 0, side = 1, cover = null // told: the page says so itself; cover: what not to stand on
     let spell = 0, glad = false // see cheer()
@@ -332,6 +334,7 @@
       manner = ''
       Object.assign(feel, { pupil: 23, swirl: 0, puff: 0, attention: 1, glance: 1 })
 
+      held = null
       if (CLIPS.cheer) cheer(dt)
       if (avert(dt)) return
 
@@ -359,6 +362,7 @@
       if (struck && !done() && !grabbed && !(clip === 'pawL' && left > 0.24) && !(struck > 0.03 && strike) && !(struck > 0.07 && dist > R * 1.6)) return
 
       // --- being played with
+      if (grabbed) { whirl = 0; swings = [] } // it holds on tight
       if (Math.abs(whirl) > TAU * giddy) { // it spins and topples the way it was stirred; the clip goes anticlockwise
         const clockwise = whirl > 0
         whirl = 0
@@ -378,8 +382,10 @@
         if (shaking < 0.5) w.shake = smooth(0, 0.15, shaking)
         if (shaking > 0) return hold(dt)
       }
-      if (native) return carry(dt, dist)
-      caught = 0
+      if (native && !HOPS) return carry(dt)
+      caught = native ? Math.min(1, caught + dt * 6) : 0
+      if (mode === 'carry') cat.grip = null
+      if (native) return pull(dt)
       if (left && right) return bite(dt, dist, off)
       if (left > 0.24 && !dragging && (mode === 'press' || dist < R * 1.3)) return pressed(dt, dist)
       if (mode === 'press' || mode === 'bite') { // let go
@@ -388,7 +394,7 @@
         charge = 0
         enter('free')
       }
-      if (dragging && (clip === 'drag' || dist < 5)) return pull(dt, dx, dz, dist)
+      if (dragging && (clip === 'drag' || dist < 5)) return pull(dt)
       if (mine() && atEdge(dt)) return
       if (mode !== 'free') enter('free')
       free(dt, dist, toDot, off)
@@ -754,28 +760,42 @@
       }
     }
 
-    /** Run along with a file in the mouth. */
-    function carry(dt, dist) {
-      if (mode !== 'carry') { enter('carry'); cat.grip = null; strike = '' }
-      if (dist < 1) caught = Math.min(1, caught + dt * 6)
-      const w = cat.want
-      w.chin = caught
-      w.jaw = caught ? 0.16 : 0.7 * smooth(2.2, 1, dist)
-      w.plane = smooth(6.2, 9, Math.abs(cat.speed)) * 0.8
-      go(dt, { short: 0.56, far: dist > 0.56 * (chasing ? 1.05 : 1.5), flow: [vx, vz] })
-      chasing = dist > 0.56 * 1.05 && cat.moving
-      if (!dragging && !native) enter('free')
+    /** The spot on the floor under which a thing held `high` above it is seen at the pointer. */
+    const beneath = ({ high }) => [mx / unit, my / SIN / unit + (high * COS) / SIN]
+    /** Stand so that what it holds is at the pointer, wherever that goes. It gets there within a moment. */
+    function cling(dt, how) {
+      const [x, z] = beneath(how)
+      held = how
+      clung = Math.min(1, clung + dt * 5)
+      const k = clung < 1 ? Math.max(1 - Math.exp(-22 * dt), clung ** 3) : 1
+      const [ax, az] = [(x - Math.cos(cat.heading) * how.far - cat.x) * k, (z - Math.sin(cat.heading) * how.far - cat.z) * k]
+      cat.x += ax
+      cat.z += az
+      return ax * Math.cos(cat.heading) + az * Math.sin(cat.heading)
     }
 
-    /** Hang on to the dot and be pulled along behind it, like a trailer. */
-    function pull(dt, dx, dz, dist) {
-      if (clip !== 'drag') { play('drag', 0.24); strike = '' }
+    /** Run along with a file in the mouth, or in its hands. */
+    function carry(dt) {
+      if (mode !== 'carry') { enter('carry'); strike = ''; clung = 0 }
+      cat.grip = {} // no skidding round corners with it
+      const [x, z] = beneath(CARRIED), gap = Math.hypot(x - cat.x, z - cat.z), pace = Math.hypot(vx, vz)
+      if (caught || gap < CARRIED.far + 0.45 || (since > 0.25 && gap < 5)) caught = Math.min(1, caught + dt * 6)
+      const w = cat.want
+      w.chin = RIG.arms ? 0 : caught
+      w.jaw = RIG.arms ? 0 : caught ? 0.16 : 0.7 * smooth(2.2, 1, gap)
+      w.plane = smooth(6.2, 9, Math.abs(cat.speed)) * 0.8
+      go(dt, { x, z, short: CARRIED.far, far: gap > CARRIED.far * (chasing ? 1.05 : 1.5) || pace > 0.4, flow: [vx, vz], face: caught && pace > 0.8 ? Math.atan2(vz, vx) : null })
+      chasing = gap > CARRIED.far * 1.05 && cat.moving
+      if (caught) cling(dt, CARRIED)
+    }
+
+    /** Hang on to the pointer and be pulled along behind it, like a trailer. */
+    function pull(dt) {
+      if (clip !== 'drag') { play('drag', 0.24); strike = ''; clung = 0 }
       enter('free')
-      if (dist > 0.02) cat.heading = wrap(cat.heading + wrap(Math.atan2(dz, dx) - cat.heading) * (1 - Math.exp(-26 * dt)))
-      const move = (dist - R) * (1 - Math.exp(-22 * dt))
-      cat.x += Math.cos(cat.heading) * move
-      cat.z += Math.sin(cat.heading) * move
-      phase = (phase + clamp(move / CLIPS.drag.stride, -6 * dt, 6 * dt) + 1) % 1
+      const [x, z] = beneath(PULLED), dx = x - cat.x, dz = z - cat.z
+      if (Math.hypot(dx, dz) > 0.05) cat.heading = wrap(cat.heading + wrap(Math.atan2(dz, dx) - cat.heading) * (1 - Math.exp(-26 * dt)))
+      phase = (phase + clamp(cling(dt, PULLED) / CLIPS.drag.stride, -6 * dt, 6 * dt) + 1) % 1
     }
 
     // The early cat was baked to roll over its side and this one to roll over its head. Read it off the clip.
@@ -880,14 +900,14 @@
     const pose = new Float32Array(LENGTH)
 
     function lookAt(dt) {
-      const dx = hx / unit - cat.x, dz = hy / SIN / unit - cat.z
+      const [tx, tz] = held ? beneath(held) : [hx / unit, hy / SIN / unit], dx = tx - cat.x, dz = tz - cat.z
       const dist = Math.hypot(dx, dz), h = cat.heading + spun
       const a = felt.attention.x, off = wrap(Math.atan2(dz, dx) - h)
       const notice = a * (1 - facing) * (1 - smooth(2.1, 2.9, Math.abs(off))) * smooth(0.1, 0.35, dist)
       const turn = clamp(off, -1.3, 1.3) * 0.74 * notice
       // In profile, and with nothing to look at to the side, the face turns a little to the viewer.
       const glance = 0.74 * Math.cos(h) * felt.glance.x * (1 - 0.65 * Math.min(1, Math.abs(turn) * 1.4))
-      const down = Math.atan2(0.82, Math.max(0.12, dist - 0.3))
+      const down = Math.atan2(held ? 0.3 : 0.82, Math.max(0.12, dist - 0.3))
       const nod = -0.087 * felt.glance.x + clamp((down - 0.85) * 0.42, -0.2, 0.26) * notice
       const yaw = face.yaw.to(turn + glance, dt), tip = face.nod.to(nod, dt)
       return {
@@ -935,6 +955,11 @@
       blend.keep(pose, dt)
       soft.sway(pose, cat.x, cat.z, cat.heading + spun, dt)
       clear.apply(pose, dt)
+      const looks = lookAt(dt)
+      if (held && (RIG.arms || held === PULLED)) { // its hands on the very spot
+        const [x, z] = beneath(held), h = cat.heading + spun, c = Math.cos(h), s = Math.sin(h), dx = x - cat.x, dz = z - cat.z
+        clasp(pose, [dx * s - dz * c, DATA.pivot - (dx * c + dz * s), held.high], held.gap, clung * clung * (3 - 2 * clung), looks)
+      }
       const spin = clip === 'ball' ? Math.min(1, Math.abs(tumble) / 2) : 0
       const q = squash.to(spin * (0.05 + 0.045 * Math.sin(phase * TAU * 2)), dt)
       if (Math.abs(q) > 0.002) { // only for the eye, and always down on the floor
@@ -948,7 +973,7 @@
       if (blink < 0 && awake && mode !== 'startle' && mode !== 'dizzy') shutEyes(pose, Math.sin((-blink / 0.17) * Math.PI))
       for (const k in felt) felt[k].to(feel[k], dt)
       coil += dt * 0.9 * pace
-      const head = view.draw(pose, cat.heading + spun, lookAt(dt), {
+      const head = view.draw(pose, cat.heading + spun, looks, {
         shut: shutness(pose), pupil: clamp(felt.pupil.x, 8, 31), swirl: clamp(felt.swirl.x, 0, 1.02), coil, puff: Math.max(0, felt.puff.x),
       })
       if (!head) return
@@ -981,7 +1006,8 @@
       g.setTransform(s, 0, 0, s, (VIEW.x + pad) * unit * ratio, (VIEW.y + pad) * unit * ratio)
       effects(g, named, cat.heading, u, now / 1000, head, busy)
       bits(g, particles.map((p) => ({ ...p, x: (p.x - cat.x) * FINE, y: ((p.z - cat.z) * SIN - p.h * COS) * FINE })))
-      if (caught) paperIn(g, head.mouth.x * FINE, head.mouth.y * FINE, hang * (Math.cos(cat.heading) < 0 ? -1 : 1), 0.4 + 0.6 * caught)
+      const there = held ? clung ** 3 : 0
+      if (caught) paperIn(g, lerp(head.mouth.x, hx / unit - cat.x, there) * FINE, lerp(head.mouth.y, hy / unit - cat.z * SIN, there) * FINE, hang * (Math.cos(cat.heading) < 0 ? -1 : 1), 0.4 + 0.6 * caught)
       fx.style.transform = `translate(${l - pad * unit}px,${t - pad * unit}px)`
     }
 

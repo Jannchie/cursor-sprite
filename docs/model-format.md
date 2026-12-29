@@ -75,7 +75,7 @@ A model with `"base": "penguin"` walks upright on two legs, sways from side to s
 
 Its `joints` are `hips`, `chest`, `head`, `jaw`, `tail1`, `earL` and `earR` (the tuft), `armL`, `armL2`, `armR`, `armR2`, and `HL` and `HR`, each also with `knee` and `foot`. Its middle is on y = 0, so `look.axis` is 0.
 
-A skeleton of its own is a biped if `rig.legs` holds only `HL` and `HR`; `rig.arms` then lists the bones of the arms as `{ L: [], R: [] }`. `rig.dash` says how it hurries: `"slide"` on its belly (default), `"run"` upright, or `"fours"`, bent down and on its hands as well, for which each arm needs three joints, the last in the palm; and `rig.knees: "front"` bends its knees forwards. In `rig.tail` and `rig.arms`, an entry may be a list of bones that move as one, for several tails or arms side by side. The clips keep the names they have for a cat: in `pawL`, `pawR` and `paws` it strikes the spot 0.5 in front of it in whatever way suits it.
+A skeleton of its own is a biped if `rig.legs` holds only `HL` and `HR`; `rig.arms` then lists the bones of the arms as `{ L: [], R: [] }`. `rig.dash` says how it hurries: `"slide"` on its belly (default), `"run"` upright, or `"fours"`, bent down and on its hands as well, for which each arm needs three joints, the last in the palm; and `rig.knees: "front"` bends its knees forwards. In `rig.tail` and `rig.arms`, an entry may be a list of bones that move as one, for several tails or arms side by side. The clips keep the names they have for a cat: in `pawL`, `pawR` and `paws` it strikes the spot 0.5 in front of it in whatever way suits it. When it is dragged along or carries a file, the engine puts the ends of its arms on the pointer, whatever `drag` has them do.
 
 ### Loose parts, shading, and ways in and out
 

@@ -569,9 +569,9 @@
       this.roll.to(clamp(side * 0.0105, -0.3, 0.3), dt)
       this.height.to(-0.028 * smooth(0.1, 1.5, s) - 0.02 * trot - 0.02 * run - Math.abs(push) * 0.0016 - Math.abs(side) * 0.0008, dt)
       this.look.to(this.eyes || 0, dt)
-      if (BIPED) this.slide.to(+(SLIDES && (this.air ? this.air.far : this.run > 0.5)), dt)
+      if (BIPED) this.slide.to(+(SLIDES && !this.grip && (this.air ? this.air.far : this.run > 0.5)), dt)
       // Once down it stays down until it is nearly walking, or it would bob up and down at one speed.
-      if (FOURS) this.fours.to(+(this.air ? this.air.far : s > (this.fours.x > 0.5 ? 2 : 3.2)), dt)
+      if (FOURS) this.fours.to(+(!this.grip && (this.air ? this.air.far : s > (this.fours.x > 0.5 ? 2 : 3.2))), dt)
       this.bend.to(clamp(w * 0.055, -0.34, 0.34), dt)
       this.nod.to(clamp(-pull * 0.007, -0.16, 0.2), dt)
       for (const k in this.want) this.mood[k].to(this.want[k], dt)
@@ -845,3 +845,80 @@
     invert(m, HOME_WORLD, RIG.head * 12)
     return through(m, 0, p)
   })()
+
+  // What it can take hold of things with, left and right: the shoulder, the elbow, and where on the last bone the palm is.
+  const CLASPS = (RIG.arms ? ['L', 'R'].map((n) => (RIG.arms[n] || []).map((joint) => bonesOf(joint)[0])) : ['FL', 'FR'].map((n) => RIG.legs?.[n] || [])).filter((c) => c.length > 1).map((c) => {
+    const last = c[c.length - 1], joint = spot(HOME_WORLD, last), at = []
+    for (let v = 0; v < POS.length / 3; v++) {
+      let most = 0
+      for (let i = 1; i < 4; i++) if (WEIGHT[v * 4 + i] > WEIGHT[v * 4 + most]) most = i
+      if (BONE[v * 4 + most] === last) at.push([POS[v * 3], POS[v * 3 + 1], POS[v * 3 + 2]])
+    }
+    const far = Math.max(...at.map((p) => apart(p, joint))), end = at.filter((p) => apart(p, joint) > 0.55 * far)
+    const palm = [0, 1, 2].map((i) => end.reduce((sum, p) => sum + p[i], 0) / (end.length || 1))
+    return { up: c[0], low: c[1], last, palm: through(BIND, last * 12, end.length ? palm : joint), side: Math.sign(spot(HOME_WORLD, c[0])[0]) }
+  })
+  const less = (a, b) => a.map((v, i) => v - b[i]), dots = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+  /** Put both palms `gap` to either side of the spot `at`, seen from the body, or `k` of the way there from where the pose has them. `face` is how it will look. */
+  function clasp(pose, at, gap, k, face) {
+    const turned = gazing(FACE || !LOOK ? face : {})
+    for (const { up, low, last, palm, side } of CLASPS) {
+      const W = compose(HELD, pose), hub = spot(W, up), elbow = spot(W, low), end = through(W, last * 12, palm)
+      const spread = [at[0] + side * gap, at[1], at[2]], neck = spot(W, DATA.head)
+      // Some turn all of their upper body to look, and the arms with it.
+      const there = ON_HEAD[up] ? less(spread, neck).map((_, i, d) => neck[i] + d[0] * turned[i] + d[1] * turned[4 + i] + d[2] * turned[8 + i]) : spread
+      const goal = less(end.map((v, i) => lerp(v, there[i], k)), hub)
+      const u = less(elbow, hub), v = less(end, elbow), a = Math.hypot(...u), b = Math.hypot(...v), far = Math.hypot(...goal)
+      const to = goal.map((x) => x / far), need = far / (a + b), long = Math.max(clamp(need / ROUND, 1, 1.42), Math.min(need / 0.97, 1.7)), d = clamp(far / long, Math.abs(a - b) + 0.01, a + b) // it gives a little, to stay bent
+      let axis = cross(u, v)
+      const bent = Math.atan2(Math.hypot(...axis), dots(u, v))
+      if (Math.sin(bent) < 0.03) axis = cross(to, [0, 0, -1]) // held straight: the elbow goes down
+      const size = Math.hypot(...axis) || 1, n = axis.map((x) => x / size)
+      const turn = Math.acos(clamp((d * d - a * a - b * b) / (2 * a * b), -1, 1)) - bent, c = Math.cos(turn), s = Math.sin(turn)
+      const fold = (p) => { const x = cross(n, p), m = dots(n, p) * (1 - c); return p.map((q, i) => q * c + x[i] * s + n[i] * m) }
+      const hand = u.map((x, i) => x + fold(v)[i]), reach = Math.hypot(...hand), from = hand.map((x) => x / reach)
+      // The elbow goes outwards and down, clear of the body.
+      const flat = (p) => { const m = dots(p, to); return p.map((x, i) => x - m * to[i]) }
+      const now = flat(tilt(from, to, u)), out = flat([side, 0, -0.35])
+      const roll = k * Math.atan2(dots(cross(now, out), to), dots(now, out)), cr = Math.cos(roll), sr = Math.sin(roll)
+      const swing = (p) => {
+        const q = tilt(from, to, p), x = cross(to, q), m = dots(q, to) * (long - cr)
+        return q.map((v, i) => v * cr + x[i] * sr + m * to[i])
+      }
+      const move = (bone, bend) => {
+        const o = bone * 12
+        for (let j = 0; j < 4; j++) {
+          let p = [W[o + j], W[o + 4 + j], W[o + 8 + j]]
+          if (j === 3) p = less(p, hub)
+          if (bend) p = j === 3 ? fold(less(p, u)).map((x, i) => x + u[i]) : fold(p)
+          swing(p).forEach((x, i) => { W[o + i * 4 + j] = x + (j === 3 ? hub[i] : 0) })
+        }
+      }
+      const under = DATA.parents[low]
+      move(up)
+      if (under !== up) move(under)
+      move(low, true)
+      for (const bone of [up, low]) { invert(INV, W, DATA.parents[bone] * 12); mul(pose, bone * 12, INV, 0, W, bone * 12) }
+    }
+  }
+  const HELD = new Float32Array(LENGTH), ROUND = RIG.solid ? 0.78 : 0.92 // how nearly straight an arm may be; it has to go round a stout body
+
+  /** Where it holds on to a thing in the pose a clip starts with: how far before it, how high, and how far its palms are apart. */
+  function holdIn(clip, tight) {
+    const pose = new Float32Array(LENGTH)
+    sample(pose, clip, 0)
+    const W = compose(HELD, pose), mouth = through(W, RIG.head * 12, MOUTH), lip = DATA.pivot - mouth[1]
+    const mean = (points) => [0, 1, 2].map((i) => points.reduce((sum, p) => sum + p[i], 0) / points.length)
+    if (!CLASPS.length) return { far: lip, high: mouth[2], gap: 0 }
+    const palms = CLASPS.map((c) => through(W, c.last * 12, c.palm))
+    if (!RIG.arms) { const [, y, z] = mean(palms); return tight ? { far: lip - 0.09, high: mouth[2] - 0.03, gap: 0 } : { far: DATA.pivot - y, high: z, gap: Math.abs(palms[0][0] - palms[1][0]) / 2 } }
+    const [, y, z] = mean(CLASPS.map((c) => spot(W, c.up)))
+    const long = mean(CLASPS.map((c, i) => [apart(spot(W, c.up), spot(W, c.low)) + apart(spot(W, c.low), palms[i]), 0, 0]))[0]
+    const wide = Math.abs(spot(W, CLASPS[0].up)[0]), least = 0.055, high = Math.max(0.1, Math.min(z, mouth[2]) - (tight ? 0.14 : 0.06))
+    // Short arms hold on further apart, where they get past the body, and are stretched if that is not enough.
+    const fore = lip + 0.05 - DATA.pivot + y, drop = z - high, room = (1.4 * long) ** 2 - fore * fore - drop * drop
+    const gap = clamp(wide - Math.sqrt(Math.max(0, room)), least, Math.max(least, 0.45 * wide))
+    return { far: DATA.pivot - y + Math.min(fore, Math.sqrt(Math.max(0.01, (1.45 * long) ** 2 - (wide - gap) ** 2 - drop * drop))), high, gap }
+  }

@@ -531,6 +531,12 @@
     return [...held].sort((a, b) => a - b).map((b) => ({ b, mid: box(b, 1, (l, h) => l + h), half: box(b, 0, (l, h) => h - l) }))
   })()
 
+  /** How the head is turned by the way it looks. */
+  const gazing = ({ yaw = 0, nod = 0 }) => {
+    const [cy, sy, cn, sn] = [Math.cos(yaw), -Math.sin(yaw), Math.cos(nod), Math.sin(nod)]
+    return [cy, -sy, 0, 0, cn * sy, cn * cy, -sn, 0, sn * sy, sn * cy, cn, 0]
+  }
+
   const density = () => Math.min(3, window.devicePixelRatio || 1)
   /** A canvas that can draw the cat. `unit` is the length of one floor unit in CSS pixels. */
   function createView(unit, ratio = density(), worn = PLAIN) {
@@ -672,9 +678,7 @@
       // In profile the face turns a little to the viewer.
       const o = DATA.head * 12
       const [hx, hy, hz] = [world[o + 3], world[o + 7], world[o + 11]]
-      const yaw = -(face.yaw || 0), nod = face.nod || 0
-      const [cy, sy, cn, sn] = [Math.cos(yaw), Math.sin(yaw), Math.cos(nod), Math.sin(nod)]
-      look.set([cy, -sy, 0, 0, cn * sy, cn * cy, -sn, 0, sn * sy, sn * cy, cn, 0])
+      look.set(gazing(face))
       for (let r = 0; r < 3; r++) look[r * 4 + 3] = [hx, hy, hz][r] - (look[r * 4] * hx + look[r * 4 + 1] * hy + look[r * 4 + 2] * hz)
       for (let b = 0; b < BONES; b++) {
         if (ON_HEAD[b]) { tmp.set(world.subarray(b * 12, b * 12 + 12)); mul(world, b * 12, look, 0, tmp, 0) }
