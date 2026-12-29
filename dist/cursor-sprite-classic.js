@@ -813,7 +813,7 @@
   // On two legs it waddles, one foot after the other, and once that is too slow it goes down on its belly and slides.
   const BIPED = LEGS.length === 2
   // Some just run instead, and some go down on their hands for it.
-  const SLIDES = BIPED && (RIG.dash ?? 'slide') === 'slide', FOURS = BIPED && RIG.dash === 'fours', SWEEP = +(BIPED && RIG.dash === 'run' && RIG.arms.L.length < 3) // arms without hands trail behind when it runs
+  const SLIDES = BIPED && (RIG.dash ?? 'slide') === 'slide', FOURS = BIPED && RIG.dash === 'fours', SWEEP = +(BIPED && RIG.dash === 'run' && RIG.arms.L.length < 3) // with arms that have no hands it runs leaning back, belly first, and throws them up
   // Then its hands step on the floor like feet: one for each arm, left and right, and more if it has several pairs.
   const HANDS = FOURS ? Object.fromEntries(['L', 'R'].flatMap((s) => bonesOf(RIG.arms[s][0]).map((_, k) => [`A${s}${k}`, RIG.arms[s].map((joint) => bonesOf(joint)[k])]))) : {}
   const FEET = [...LEGS, ...Object.keys(HANDS)]
@@ -1500,12 +1500,12 @@
       const swing = walk * 0.13 * Math.cos(a) // the side of the leading foot goes first
       const bank = this.roll.x, flap = Math.sin(t * 34), loft = this.air && !this.air.far ? 1 : 0
       const bow = 0.55 * m.lean + 0.10 * m.crouch + 0.15 * m.rear - 0.12 * m.arch + 0.06 * m.sway * Math.sin(t * 3.1)
-      const pitch = up * (this.pitch.x * 0.8 + 0.10 * trot * walk + (0.22 + 0.30 * SWEEP) * dash + bow) - 0.3 * this.arc.x
+      const pitch = up * (this.pitch.x * 0.8 + 0.10 * trot * walk + (0.22 - 0.62 * SWEEP) * dash + bow) - 0.3 * this.arc.x
       const head = up * (-pitch * 0.55 + this.nod.x + 0.5 * m.lean - 0.25 * m.arch - 0.3 * m.chin - 0.2 * m.crouch) - 1.45 * down - STOOP.tip * 0.92 * low - 0.22 * gather - 0.75 * dive + 0.3 * chew
       // Arms: how far they are out to the side, and how far forward. They balance it, and trail when it slides.
       const out = up * (0.30 * walk + 0.55 * trot * walk + 1.15 * m.arch + 0.45 * m.plane * (1 - trot) + 0.3 * m.crouch + 0.6 * m.sway + 0.5 * m.lean + 0.1 * m.rear + 0.4 * m.tailUp) +
-        down * (0.55 + 0.10 * Math.sin(t * 9)) + loft * (1.15 + 0.55 * flap) + 0.25 * Math.abs(wring) + 0.05 * shake - 0.6 * SWEEP * dash
-      const forth = up * (1.75 * m.rear - 0.55 * m.lean + 0.35 * m.chew) - 1.3 * SWEEP * dash
+        down * (0.55 + 0.10 * Math.sin(t * 9)) + loft * (1.15 + 0.55 * flap) + 0.25 * Math.abs(wring) + 0.05 * shake + 0.95 * SWEEP * dash
+      const forth = up * (1.75 * m.rear - 0.55 * m.lean + 0.35 * m.chew) - 0.5 * SWEEP * dash
       this.tipped = pitch + PRONE.tip * down
       const extra = {
         [RIG.hips]: [-0.36 * gather, 0.10 * rump + 0.12 * after, up * swing + 0.16 * rump, 0],
