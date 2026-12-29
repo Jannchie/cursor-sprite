@@ -2,8 +2,8 @@
 
 uv run src/3d/sculpt.py recipe.json --out my-cat.json
 
-Needs numpy only. A recipe says how the cat differs from Mochi (docs/model-format.md); an empty one is
-Mochi itself, and mochi_build.py makes the Blender model of Mochi with the same code.
+Needs numpy only. A recipe says how the cat differs from Kimera (docs/model-format.md); an empty one is
+Kimera itself, and mochi_build.py makes the Blender model of Kimera with the same code.
 The model faces -Y, the floor is z = 0. Every part is a distance function; parts melt together by their
 own amount, so joins are soft where the drawing has no line and the tufts stay sharp. Skin weights come
 from the same distances.
@@ -21,7 +21,7 @@ import numpy as np
 
 A = lambda *v: np.array(v, dtype=np.float64)
 
-# What a recipe can change, and what Mochi has.
+# What a recipe can change, and what Kimera has.
 SHAPE = dict(
     head=dict(width=1.0, height=1.0, cheeks=1.0),
     body=dict(width=1.0, chest=1.0),
@@ -33,7 +33,7 @@ SHAPE = dict(
 )
 LEG_X = {"F": 0.175, "H": 0.205}
 
-# Mochi's skeleton, in the order the engine numbers it.
+# Kimera's skeleton, in the order the engine numbers it.
 BONES = [
     "Bone.010", "Bone", "Bone.021", "Bone.022.L", "Bone.023.L", "Bone.022.R", "Bone.023.R", "Bone.022.R.001",
     "Bone.004", "Bone.024.L", "Bone.024.R", "Bone.030", "Bone.001", "Bone.002", "Bone.010.L.004", "Bone.010.R.004",
@@ -209,7 +209,7 @@ class Body:
     def skin_surface(self, h):
         lo, hi = A(-0.56, -0.56, -0.05), A(0.56, 1.0, 1.66)
         # Room for ears and tails of any length, in whole steps, so that the grid itself stays where it is.
-        ears, tail = self.ear_pts * A(1, 1, 1), self.tail_pts
+        ears, tail = self.ear_pts, self.tail_pts
         reach = np.concatenate([ears + 0.2, ears - 0.2, ears * A(-1, 1, 1) - 0.2, tail + 0.25, tail - 0.25,
                                 [A(0.42 * self.shape["head"]["width"], 0, 0) + 0.06, A(0.34 * self.shape["body"]["width"], 0, 0) + 0.06]])
         reach = np.concatenate([reach, reach * A(-1, 1, 1)])
@@ -266,7 +266,6 @@ class Body:
                 for i, j in ((a, b), (b, a)):
                     np.add.at(near, quads[:, i], pos[quads[:, j]])
                     np.add.at(cnt, quads[:, i], 1)
-            d0 = self.field(pos)
             pos = pos + 0.4 * (near / cnt[:, None] - pos)
             for _ in range(2):
                 pos = pos - np.clip(self.field(pos), -0.01, 0.01)[:, None] * self.slope(pos)
@@ -406,6 +405,16 @@ def pack(values, scale):
     return base64.b64encode(a.tobytes()).decode()
 
 
+def influences(weight, least=0):
+    """The four bones that hold each vertex, and by how much, adding up to 255; anything below `least` does not count."""
+    bone = np.argsort(-weight, axis=1, kind="stable")[:, :4]
+    w = np.take_along_axis(weight, bone, axis=1)
+    w[w < least] = 0
+    w = np.round(w / w.sum(axis=1, keepdims=True) * 255).astype(int)
+    w[:, 0] += 255 - w.sum(axis=1)
+    return bone, w
+
+
 def model(recipe, voxel=0.019, kind=Body):
     """The model file, ready for json.dump. `kind` is the class of the body, for a cat with parts that a recipe has no words for."""
     known = {"name", "title", "author", "license", "palette", "shape", "look", "style"}
@@ -430,11 +439,7 @@ def model(recipe, voxel=0.019, kind=Body):
     for name, ids in rigid.items():
         weight[ids] = 0
         weight[ids, BONES.index(name)] = 1
-    bone = np.argsort(-weight, axis=1, kind="stable")[:, :4]
-    w = np.take_along_axis(weight, bone, axis=1)
-    w[w < 0.005] = 0
-    w = np.round(w / w.sum(axis=1, keepdims=True) * 255).astype(int)
-    w[:, 0] += 255 - w.sum(axis=1)
+    bone, w = influences(weight, 0.005)
 
     colours = {k: rgb(v) for k, v in {**PALETTE, **recipe.get("palette", {})}.items()}
     claw = np.array(claw_of)
@@ -449,7 +454,7 @@ def model(recipe, voxel=0.019, kind=Body):
         look["patches"] = [{**p, "colour": rgb(p["colour"])} for p in look["patches"]]
     look.update({k: colours[k] for k in ("mark", "fur", "tongue")})
 
-    # Joints that are not where Mochi has them.
+    # Joints that are not where Kimera has them.
     joints = {}
     ears, tail = body.shape["ears"]["points"], body.tail_joints
     if ears != SHAPE["ears"]["points"]:

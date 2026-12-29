@@ -11,7 +11,7 @@ The cat faces -y, z is up, the paws stand on z = 0. x runs from side to side and
 - ears from z 1.10 to 1.45. The tail leaves the body at y 0.47, z 0.45 and rises behind it to y 0.8, z 1.1
 
 FIELDS (leave out what stays as in the base cat; no others exist)
-- name: lowercase letters, digits and dashes; not shorthair, kimera, mochi, black, white or tuxedo. title: text. author, license: text, optional
+- name: lowercase letters, digits and dashes; not shorthair, kimera, mochi, penguin, slime, black, white or tuxedo. title: text. author, license: text, optional
 - palette: fur, mark, claws, tongue, ink, each "#rrggbb". fur is the ground colour of the whole cat. mark colours the ears and the tail: give it the same value as fur unless they differ. ink draws the outlines: always very dark
 - shape.head: width 0.6-1.5, height 0.6-1.5, cheeks 0-2 (tufts of fur on the cheeks, 0 for none). shape.body: width 0.6-1.6, chest 0-1.8 (tuft on the chest, 0 for none). shape.legs: width 0.5-1.6, claws true or false (big cartoon claws)
 - shape.ears: points, 4 of [x, y, z] from the root, inside the head, to the tip; width 0.03-0.3 at the root; taper 0.5-6 (higher is rounder); flat 0.2-1

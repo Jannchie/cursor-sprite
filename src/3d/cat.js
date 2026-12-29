@@ -8,9 +8,21 @@
   const EYE = 0.15 // further than this and the iris slides out of sight
   const TEXT = 'input,textarea,[contenteditable]'
 
+  const HIDE = CLIPS.hide ? 'hide' : 'sit' // how it looks away; a model need not have a move for it
+  const secrets = new WeakSet()
+  /** The field the focus is in, if what is typed there is a secret. It stays one when the page shows its text. Nothing is read from it. */
+  function secretField() {
+    if (!document.hasFocus()) return null
+    let at = document.activeElement
+    while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement
+    if (at?.localName !== 'input') return null
+    if (at.type === 'password' || /\b(current|new)-password\b/.test(at.autocomplete)) secrets.add(at)
+    return secrets.has(at) ? at : null
+  }
+
   // Every cat adds the coats it has to those of the page, so that a crowd can be made of cats from several files.
-  const kind = { single, createView, sample, shutness, reach: DATA.reach, dyes: !!PAINT } // dyes: one view does for all of its coats
-  if (!DATA.foreign) for (const c of PAINT ? [DATA.defaultCoat] : ['black', 'white', 'tuxedo']) CLAN[c] = kind
+  const kind = { single, createView, sample, shutness, reach: DATA.reach, clips: CLIPS, size: LENGTH, Walker, Blend, Soft, Apart }
+  if (!DATA.foreign) for (const c of PAINT ? [PLAIN] : ['black', 'white', 'tuxedo']) CLAN[c] = kind
   if (!DATA.foreign && PAINT) Object.defineProperty(CLAN, 'mochi', { value: kind, configurable: true }) // the name of Kimera in 0.1; not listed
 
   /** The engine that draws a coat, if it is on the page; what follows a # is the coat's colour. */
@@ -21,19 +33,19 @@
 
   /** `stage` is what a cat in a crowd shares with the others. */
   function single(options, stage = null) {
-    const { size = 200, coat = DATA.defaultCoat || 'black', sleepAfter = 20000, dizzyAfter = 2, fidgets = false, drift: skid = false, hideCursor = false, contextMenu = false, force = false } = options
-    const none = { active: false, play() {}, loading() {}, stop() {} }
+    const { size = 200, coat = PLAIN, sleepAfter = 20000, dizzyAfter = 2, fidgets = false, footprints = false, shy: modest = true, drift: skid = false, hideCursor = false, contextMenu = false, force = false } = options
+    const none = { active: false, play() {}, loading() {}, lookAway() {}, stop() {} }
     const fits = matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!force && !fits) return none
-    const unit = size / 2.45 // one floor unit on screen
+    const unit = unitOf(size)
     let ratio = density()
     let view = stage ? stage.view(coat) : createView(unit, ratio, coat)
     if (!view) return none
     const R = DATA.reach
-    const cat = new Walker(), blend = new Blend()
+    const cat = new Walker(), blend = new Blend(), soft = new Soft(), clear = new Apart()
     cat.drift = skid
     let giddy = dizzyAfter > 0 ? dizzyAfter : Infinity // circles round it until it topples; never at 0
-    let pace = 1, worn = coatOf(coat) ? coat : DATA.defaultCoat || 'black'
+    let pace = 1, worn = coatOf(coat) ? coat : PLAIN
 
     // ------------------------------------------------------------ the page
     const root = stage?.root || document.createElement('div')
@@ -184,10 +196,12 @@
 
     // ------------------------------------------------------------ the mind
     let mode = 'free', since = 0 // what it is up to, and for how long
-    let clip = null, time = 0, phase = 0, back = false, spun = 0, mirrored = false
+    let opening = null, closing = null // the way into a move and out of it, if the model has one: { name, time }
+    let clip = null, time = 0, phase = 0, back = false, spun = 0, facing = 0, mirrored = false // facing: how far a clip has turned it to the viewer, whom it then looks at
     let strike = '', wish = '', busy = false
     let chasing = false, hunt = false, leaping = false, gather = 0, ram = false, recoil = 0, rested = 0, fidget = 4, charge = 0, caught = 0
     let edge = null, scratch = 0, kick = 0
+    let shy = !!modest, told = false, away = 0, peep = 0, side = 1, cover = null // told: the page says so itself; cover: what not to stand on
     const feel = { pupil: 23, swirl: 0, puff: 0, attention: 1, glance: 1 } // wanted
     const felt = { pupil: new Spring(15, 0.7), swirl: new Spring(12, 1), puff: new Spring(16, 0.55), attention: new Spring(8, 1), glance: new Spring(9, 1) }
     felt.pupil.x = 23
@@ -197,7 +211,34 @@
     let dangle = new Spring(9, 0.18), coil = 0
     let particles = []
     const spawn = (kind, x, z, life, h = 0) => particles.push({ kind, x, z, h, age: 0, life })
-    cat.onStep = (x, z, paw, yaw) => options.onStep?.(x * unit, z * unit * SIN, paw, yaw)
+    const LASTS = stage ? 2.5 : 4 // seconds
+    let stamp // drawn for the first print; null if this model leaves none
+    let trail = []
+    let printing = !!footprints
+    /** Leave a print that fades by itself. Only hind paws do: a cat puts them where the forepaws have been. */
+    function print(x, z, paw, yaw) {
+      if (paw[0] !== 'H' || trail.some((p) => Math.hypot(p.x - x, p.z - z) < 0.16)) return // not over and over on the spot
+      const el = stamp.cloneNode(true), half = stamp.getAttribute('width') / 2
+      el.style.cssText = `position:absolute;left:${-half}px;top:${-half}px;transform:translate(${x * unit}px,${z * unit * SIN}px) scale(1,${SIN}) rotate(${yaw}rad)`
+      root.prepend(el)
+      trail.push({ x, z, el, age: 0, shows: -1 })
+    }
+    /** In a dozen steps, not every frame: a crowd leaves hundreds, and each change is painted anew. */
+    function fade(dt) {
+      for (const p of trail) {
+        p.age += dt
+        const shows = Math.ceil(12 * Math.min(1, (1 - p.age / LASTS) / 0.6))
+        if (shows === p.shows) continue
+        p.shows = shows
+        if (shows > 0) p.el.style.opacity = (0.5 * shows) / 12
+        else p.el.remove()
+      }
+      trail = trail.filter((p) => p.shows > 0)
+    }
+    cat.onStep = (x, z, paw, yaw) => {
+      if (printing && (stamp ??= pawPrint(unit))) print(x, z, paw, yaw)
+      options.onStep?.(x * unit, z * unit * SIN, paw, yaw)
+    }
     /** Leave a mark at a point of the floor. It takes the canvas that has been at it longest, so they never pile up. */
     function mark(kind, x, z, power = 0) {
       const k = marks.reduce((a, b) => (b.age > a.age ? b : a))
@@ -229,11 +270,14 @@
     function play(name, seconds = 0.34, reverse = false) {
       if (name === clip && !reverse) return
       if (spun) { cat.heading = wrap(cat.heading + spun); spun = 0 }
-      const upright = !clip || /^(stand|sit|settle|paw|drag|groom|stretch|meow|purr)/.test(clip)
+      const upright = !clip || /^(stand|sit|settle|hide|paw|drag|groom|stretch|meow|purr)/.test(clip)
       if (!name && upright) cat.adopt(cat.x, cat.z, cat.heading, blend.shown)
       else if (!name) cat.place(cat.x, cat.z, cat.heading)
       else { cat.speed = cat.push = cat.spinning = 0; cat.air = cat.whip = cat.grip = null }
       blend.cut(seconds)
+      // The way out is played under the walking, which takes over the legs at once: nothing has to wait for it.
+      closing = !name && clip && !opening && CLIPS[`${clip}Out`] ? { name: `${clip}Out`, time: 0 } : null
+      opening = name && CLIPS[`${name}In`] ? { name: `${name}In`, time: 0 } : null
       clip = name
       time = phase = 0
       patted = mirrored = false
@@ -274,6 +318,8 @@
       const w = cat.want
       for (const k in w) w[k] = 0
       Object.assign(feel, { pupil: 23, swirl: 0, puff: 0, attention: 1, glance: 1 })
+
+      if (avert(dt)) return
 
       // --- things that must run their course
       if (ASLEEP.includes(clip)) {
@@ -330,6 +376,81 @@
       if (mine() && atEdge(dt)) return
       if (mode !== 'free') enter('free')
       free(dt, dist, toDot, off)
+    }
+
+    /**
+     * While a password is typed it stops short, turns its back on the field and covers its eyes, whatever the pointer
+     * does. Afterwards it takes a look over its shoulder first.
+     */
+    function avert(dt) {
+      const field = told || (shy && secretField())
+      away = field ? 0.35 : away - dt // the focus may only be on its way to the next one
+      if (mode !== 'away') {
+        if (!field || mode === 'startle' || mode === 'dizzy' || (clip === 'fall' && !done())) return false
+        if (clip) play(null, 0.3)
+        enter('away')
+        cat.grip = edge = seat = wary = spot = cover = null
+        caught = charge = gather = 0
+        patting = hunt = leaping = ram = false
+        side = Math.cos(cat.heading) < 0 ? -1 : 1
+      }
+      const next = field !== cover && edges(field)
+      if (next) cover = field
+      const box = next || edges(cover)
+      if (next && clip === HIDE && (clearOf(box) || Math.abs(wrap(awayFrom(box) - cat.heading)) > 0.7)) { play(null, 0.3); enter('away') } // on to the next field
+      strike = wish = ''
+      swings = []
+      whirl = toRoll = drift = rested = shaking = recoil = 0
+      sinceWheel = 1e9
+      feel.attention = feel.glance = 0
+      if (stage) stage.goal({ x: cat.x, z: cat.z })
+      if (away <= 0) {
+        if (!peep) play(null, 0.4)
+        peep += dt
+        feel.attention = 1
+        feel.pupil = 27
+        go(dt, { far: false, face: awayFrom(box) + 1.3 * side })
+        if (peep > 1.1) { peep = still = 0; enter('free') }
+        return true
+      }
+      peep = 0
+      if (clip === HIDE) return true
+      if (cat.air) { hold(dt); return true }
+      if (since < 0.3) {
+        cat.want.tense = 0.4
+        feel.attention = 1
+        feel.pupil = 12
+        hold(dt)
+        return true
+      }
+      const back = awayFrom(box), to = since < 4 && clearOf(box) // it does not go on looking for a place for ever
+      if (to) go(dt, to)
+      else if (Math.abs(wrap(back - cat.heading)) > 0.07 || Math.abs(cat.speed) > 0.2) go(dt, { far: false, face: back })
+      else play(HIDE, 0.42)
+      return true
+    }
+    /** Left, top, right and bottom of a field, an element or a rectangle, on the screen in floor units; null if it is not known where it is. */
+    function edges(field) {
+      const r = field?.getBoundingClientRect?.() ?? field
+      return r?.width === undefined ? null : [r.left, r.top, r.left + r.width, r.top + r.height].map((v) => v / unit)
+    }
+    /** The way to face with its back to the nearest point of a field; to the viewer if it is not known where that is. */
+    function awayFrom(box) {
+      if (!box) return -Math.PI / 2
+      const [l, t, r, b] = box, x = cat.x - clamp(cat.x, l, r), y = cat.z - clamp(cat.z, t / SIN, b / SIN)
+      return Math.hypot(x, y) > 0.05 ? Math.atan2(y, x) : Math.PI / 2
+    }
+    /** The nearest place where it does not stand in front of a field, or null if it does not now. */
+    function clearOf(box) {
+      if (!box) return null
+      const [WIDE, TALL] = [0.68, 1.45], x = cat.x, y = cat.z * SIN, W = innerWidth / unit, H = innerHeight / unit
+      const [l, t, r, b] = box
+      if (x + WIDE < l || x - WIDE > r || y < t || y - TALL > b) return null
+      const spots = [[l - WIDE - 0.1, y], [r + WIDE + 0.1, y], [x, b + TALL + 0.1], [x, t - 0.4]].filter(([x, y]) => x > 0.4 && x < W - 0.4 && y > 1 && y < H)
+      if (!spots.length) return null
+      const cost = (p) => Math.hypot(p[0] - x, p[1] - y) + (p[1] < t ? 3 : 0) // above it is mostly the field for the name
+      const [nx, ny] = spots.reduce((a, c) => (cost(c) < cost(a) ? c : a))
+      return { x: nx, z: ny / SIN }
     }
 
     /** Whether it is drawn over the pointer: the body stands up from the floor, the paws reach round its middle. */
@@ -522,7 +643,7 @@
       feel.swirl = since < 2.6 ? 1 : 0
       feel.attention = 0
       swings = []
-      whirl = strike = 0
+      whirl = 0
       strike = ''
       const a = Math.PI / 2 + 1.1 * Math.sin(since * 2.9) // reeling about, towards the viewer
       if (since < 2.2 && Math.abs(cat.speed) < 2) go(dt, { x: cat.x + Math.cos(a) * 1.5, z: cat.z + Math.sin(a) * 1.5, slow: 0.75 })
@@ -584,7 +705,7 @@
       if (kick < 0 && since > 0.5) { // the hind paws have a go as well
         kick = 0.15
         const p = cat.paws[Math.floor(since / 0.15) % 2 ? 'HL' : 'HR']
-        if (p.swing < 0) cat.lift(p)
+        if (p?.swing < 0) cat.lift(p)
       }
     }
 
@@ -696,13 +817,13 @@
         return true
       }
       edge.there = true
+      if (Math.abs(wrap(n - cat.heading)) < 0.25) { if (side === 'bottom') { w.lean = 0.6; w.crouch = 0.4 } else w.rear = 1 }
       go(dt, { far: false, face: n })
       if (Math.abs(wrap(n - cat.heading)) > 0.25 || Math.abs(cat.speed) > 0.5) return true
       scratch += dt
       const pawing = (k) => (scratch % 1.5 > k && scratch % 1.5 < k + 0.35 ? 0.1 : 0)
       const risen = side === 'bottom' || cat.mood.rear.x > 0.55 // up on its hind legs first, then the paws
       cat.grip = risen ? { FL: [ex + s * 0.12, ez - c * 0.12, up + pawing(0.5)], FR: [ex - s * 0.12, ez + c * 0.12, up + pawing(1)] } : null
-      if (side === 'bottom') { w.lean = 0.6; w.crouch = 0.4 } else w.rear = 1
       still = Math.min(still, 1)
       return true
     }
@@ -715,7 +836,7 @@
       const dx = hx / unit - cat.x, dz = hy / SIN / unit - cat.z
       const dist = Math.hypot(dx, dz), h = cat.heading + spun
       const a = felt.attention.x, off = wrap(Math.atan2(dz, dx) - h)
-      const notice = a * (1 - smooth(2.1, 2.9, Math.abs(off))) * smooth(0.1, 0.35, dist)
+      const notice = a * (1 - facing) * (1 - smooth(2.1, 2.9, Math.abs(off))) * smooth(0.1, 0.35, dist)
       const turn = clamp(off, -1.3, 1.3) * 0.74 * notice
       // In profile, and with nothing to look at to the side, the face turns a little to the viewer.
       const glance = 0.74 * Math.cos(h) * felt.glance.x * (1 - 0.65 * Math.min(1, Math.abs(turn) * 1.4))
@@ -739,22 +860,30 @@
       step(dt)
 
       let u = 0
+      facing = 0
       if (clip) {
         const c = CLIPS[clip]
         u = !c.seconds ? phase : c.loop ? (time / c.seconds) % 1 : clamp(time / c.seconds, 0, 1)
         if (back) u = 1 - u
         const lean = clip === 'fall' ? (mirrored ? -1 : 1) : Math.cos(cat.heading) < 0 ? -1 : 1
-        spun = sample(pose, clip, u) * lean
+        if (opening && (opening.time += dt) >= CLIPS[opening.name].seconds) { opening = null; time = phase = u = 0 }
+        spun = (opening ? sample(pose, opening.name, opening.time / CLIPS[opening.name].seconds) : sample(pose, clip, u)) * lean
+        facing = opening ? 0 : fronting(clip, u)
+        spun += wrap(Math.PI / 2 - cat.heading) * facing
         if (mirrored) mirror(pose)
         cat.soften(dt, 0, 0) // its springs go on settling meanwhile
         blend.apply(pose, dt)
         if (/^paw/.test(clip) && !patted && u > (clip === 'paws' ? 0.52 : 0.42)) { patted = true; mark(clip === 'paws' ? 'pats' : 'pat', ...ahead(R)) }
       } else {
         stood += dt / CLIPS.stand.seconds
-        sample(pose, 'stand', stood)
+        if (closing && (closing.time += dt * (1 + 0.15 * Math.abs(cat.speed))) >= CLIPS[closing.name].seconds) { closing = null; stood = 0 }
+        if (closing) sample(pose, closing.name, closing.time / CLIPS[closing.name].seconds)
+        else sample(pose, 'stand', stood)
         cat.pose(pose, dt, blend)
       }
       blend.keep(pose, dt)
+      soft.sway(pose, cat.x, cat.z, cat.heading + spun, dt)
+      clear.apply(pose, dt)
       const spin = clip === 'ball' ? Math.min(1, Math.abs(tumble) / 2) : 0
       const q = squash.to(spin * (0.05 + 0.045 * Math.sin(phase * TAU * 2)), dt)
       if (Math.abs(q) > 0.002) { // only for the eye, and always down on the floor
@@ -777,15 +906,16 @@
       if (Math.abs(cat.speed) < 0.05 && !cat.air) [l, t] = [Math.round(l * ratio) / ratio, Math.round(t * ratio) / ratio] // standing, it stands on whole pixels
       view.canvas.style.transform = `translate(${l}px,${t}px)`
       if (stage) view.canvas.style.zIndex = 10 + Math.max(0, Math.round(cat.z * 50)) // whoever is nearer hides those behind
-      const up = cat.air ? cat.air.z : 0
+      const over = cat.over, up = clip ? 0 : over.h
       shade.style.opacity = 0.2 * smooth(0, 0.2, up)
-      if (up) shade.style.transform = `translate(${ox}px,${oy}px) scale(${1 - 0.35 * Math.min(up, 1)})`
+      if (up) shade.style.transform = `translate(${over.x * unit}px,${over.z * unit * SIN}px) scale(${1 - 0.35 * Math.min(up, 1)})`
       const kx = knock.x.to(0, dt), ky = knock.y.to(0, dt), flat = mode === 'press' || mode === 'bite' ? 0.8 : 1
       dot.style.transform = `translate(${hx + kx}px,${hy + ky}px) scale(${2 - flat},${flat})`
       const covered = ASLEEP.includes(clip) && Math.hypot(hx / unit - cat.x, hy / SIN / unit - cat.z) < 1.1
       dot.style.opacity = covered || caught > 0.5 ? 0 : 1 // it would sit on the sleeping face
 
       drawMarks(dt)
+      fade(dt)
       particles = particles.filter((p) => (p.age += dt) < p.life)
       const hang = dangle.to(clamp(-cat.push * 0.02 - cat.spinning * 0.05, -0.6, 0.6), dt)
       const named = mode === 'dizzy' ? 'dizzy' : clip
@@ -821,10 +951,7 @@
       get state() {
         return { mode, clip: clip || cat.gait, x: cat.x * unit, y: cat.z * unit * SIN, heading: Math.round((cat.heading * 180) / Math.PI), speed: Math.round(cat.speed * unit) }
       },
-      /** For tests: the pose on screen. */
-      get shown() { return blend.shown },
-      get paws() { return LEGS.map((n) => `${n}${cat.paws[n].swing.toFixed(2)}/${(cat[n]?.k || 1).toFixed(2)}`).join(' ') + (cat.whip ? ` whip ${cat.whip.planted}` : '') + (cat.air ? ' air' : '') },
-      /** black, white or tuxedo */
+      /** Any coat of the same model. */
       get coat() { return worn },
       set coat(v) { if (coatOf(v)) view.wear((worn = v)) },
       /** Whether sharp turns at speed are taken as a skid. */
@@ -833,6 +960,14 @@
       /** How many circles round it make it dizzy; shaking the pointer goes by it too. 0: it never is. */
       get dizzyAfter() { return giddy === Infinity ? 0 : giddy },
       set dizzyAfter(v) { giddy = v > 0 ? v : Infinity },
+      /** Whether it leaves paw prints, which fade in a few seconds. */
+      get footprints() { return printing },
+      set footprints(v) { printing = !!v },
+      /** Whether it turns its back while the focus is in a password field. */
+      get shy() { return shy },
+      set shy(v) { shy = !!v },
+      /** Have it do so for something the page knows of: true, or the { left, top, width, height } not to stand in front of. */
+      lookAway(on = true) { told = on || false },
       /** 1 is real time; smaller is slow motion. */
       get pace() { return pace },
       set pace(v) { pace = clamp(v, 0, 2) },
@@ -845,7 +980,7 @@
         for (const [n, f] of events) removeEventListener(n, f)
         removeEventListener('contextmenu', onMenu)
         document.documentElement.removeEventListener('pointerleave', onLeave)
-        if (stage) for (const el of [view.canvas, fx, dot, shade, ...marks.map((k) => k.c)]) el.remove()
+        if (stage) for (const el of [view.canvas, fx, dot, shade, ...marks.map((k) => k.c), ...trail.map((p) => p.el)]) el.remove()
         else { view.dispose(); root.remove() }
         style.remove()
       },
@@ -854,18 +989,20 @@
 
   /** Any number of cats. They share the page's layer and the WebGL views, of which a browser allows only a few. */
   function crowd(options) {
-    const { size = 200, coat, coats = [coat || DATA.defaultCoat || 'black'], sleepAfter = 20000 } = options
-    const unit = size / 2.45, most = 30
+    const { size = 200, coat, sleepAfter = 20000 } = options
+    const unit = unitOf(size), most = 30
     const root = document.createElement('div'), views = new Map(), cats = []
     const flock = new Flock(DATA.reach)
-    const kin = (coat) => kinOf(coat) || CLAN[DATA.defaultCoat || 'black']
-    let x = 0, y = 0, seen = false, raf = 0, last = performance.now(), pace = 1, busy = false, ratio = density()
+    const kin = (coat) => kinOf(coat) || kind
+    const paceOf = (i) => pace * (1 - 0.1 * ((i * 0.382) % 1)) // no two quite alike
+    let coats = options.coats || [coat || PLAIN]
+    let x = 0, y = 0, seen = false, raf = 0, last = performance.now(), pace = 1, busy = false, told = false, ratio = density()
 
     /** The picture is drawn on a shared view, then copied to the cat's own canvas. */
     function view(coat) {
-      const from = kin(coat), key = from.dyes ? from : coat
-      if (!views.has(key)) views.set(key, from.createView(unit, undefined, coat))
-      const shared = views.get(key)
+      const from = kin(coat)
+      if (!views.has(from)) views.set(from, from.createView(unit, undefined, coat))
+      const shared = views.get(from)
       if (!shared) return null
       const canvas = document.createElement('canvas')
       canvas.width = shared.canvas.width
@@ -887,7 +1024,8 @@
       const i = cats.length
       let m = null
       const stage = {
-        root, view, first: i === 0,
+        root, view,
+        get first() { return !cats.length || cats[0].m === m },
         leads: () => flock.leader === m,
         aim(held) { m.locked = !!held; m.goal = null; return m.aim },
         goal(at) { m.goal = at },
@@ -899,16 +1037,41 @@
       if (!one.active) return false
       m = flock.add(one.walker, kin(worn).reach)
       one.m = m
-      one.pace = pace * (1 - 0.1 * ((i * 0.382) % 1))
+      one.pace = paceOf(i)
       if (busy) one.loading(true)
+      if (told) one.lookAway(told)
       if (seen) one.join(x, y)
       cats.push(one)
       return true
     }
     function resize(n) {
       n = clamp(Math.round(n) || 1, 1, most)
-      while (cats.length > n) { const one = cats.pop(); flock.remove(one.m); one.stop() }
+      while (cats.length > n) part(cats[cats.length - 1])
       while (cats.length < n && add());
+    }
+    function part(one) {
+      cats.splice(cats.indexOf(one), 1)
+      flock.remove(one.m)
+      one.stop()
+    }
+    /** Exactly one cat for each coat of a list. Whoever can wear one of them stays; the others leave and the rest come. */
+    function cast(list) {
+      const open = list.slice(0, most), staying = new Set()
+      if (!open.length) return
+      for (const fits of [(one, c) => one.coat === c, (one, c) => kin(one.coat) === kin(c)]) {
+        for (const one of cats) {
+          const at = staying.has(one) ? -1 : open.findIndex((c) => fits(one, c))
+          if (at < 0) continue
+          const [c] = open.splice(at, 1)
+          staying.add(one)
+          if (one.coat !== c) one.coat = c
+        }
+      }
+      for (const one of cats.filter((c) => !staying.has(c))) part(one)
+      coats = [...cats.map((one) => one.coat), ...open]
+      resize(coats.length)
+      const worn = new Set(cats.map((one) => kin(one.coat)))
+      for (const [from, v] of views) if (!worn.has(from)) { v?.dispose(); views.delete(from) } // a browser allows only a few
     }
     const onMove = (e) => { if (e.pointerType !== 'touch') { x = e.clientX; y = e.clientY; seen = true } }
     function tick(now) {
@@ -926,7 +1089,7 @@
 
     root.setAttribute('aria-hidden', 'true')
     resize(options.count)
-    if (!cats.length) return { active: false, count: 0, cats: [], play() {}, loading() {}, stop() {} }
+    if (!cats.length) return { active: false, count: 0, cats: [], play() {}, loading() {}, lookAway() {}, stop() {} }
     document.body.append(root)
     const heard = ['pointermove', 'pointerdown', 'dragover']
     for (const n of heard) addEventListener(n, onMove, { passive: true })
@@ -941,9 +1104,23 @@
       get state() { return leader().state },
       get cats() { return cats.map((one) => one.state) },
       get pace() { return pace },
-      set pace(v) { pace = clamp(v, 0, 2); cats.forEach((one, i) => { one.pace = pace * (1 - 0.1 * ((i * 0.382) % 1)) }) },
+      set pace(v) { pace = clamp(v, 0, 2); cats.forEach((one, i) => { one.pace = paceOf(i) }) },
+      /** The coats they wear in turn. Cats keep their model: a coat of another one is for those still to come. */
+      get coats() { return coats },
+      set coats(v) {
+        coats = v
+        cats.forEach((one, i) => { const next = v[i % v.length]; if (kin(next) === kin(one.coat)) one.coat = next })
+      },
+      /** The coat of each cat; set it to say cat by cat who is there. */
+      get cast() { return cats.map((one) => one.coat) },
+      set cast(list) { cast(list) },
       get dizzyAfter() { return cats[0].dizzyAfter },
       set dizzyAfter(v) { options = { ...options, dizzyAfter: v }; for (const one of cats) one.dizzyAfter = v },
+      get footprints() { return cats[0].footprints },
+      set footprints(v) { options = { ...options, footprints: v }; for (const one of cats) one.footprints = v },
+      get shy() { return cats[0].shy },
+      set shy(v) { options = { ...options, shy: v }; for (const one of cats) one.shy = v },
+      lookAway(on = true) { told = on; for (const one of cats) one.lookAway(on) },
       play(name) { leader().play(name) },
       loading(on = true) { busy = !!on; for (const one of cats) one.loading(on) },
       stop() {
@@ -956,4 +1133,4 @@
     }
   }
 
-  return { kind, start, clan: CLAN, coats: Object.keys(COATS), createView, sample, effects, shutness, clips: CLIPS, size: LENGTH, ready: skinReady, Walker, Blend, VIEW, SIN, FINE, ground }
+  return { kind, start, clan: CLAN, unitOf, createView, sample, effects, shutness, clips: CLIPS, size: LENGTH, ready: skinReady, VIEW, SIN, FINE, ground }

@@ -28,7 +28,7 @@ The cat faces −Y, up is +Z, and the paws stand on z = 0. x runs from side to s
 | Field | Content |
 |---|---|
 | `format` | `"cursor-sprite/1"` |
-| `name` | 1–32 lowercase letters, digits or dashes. `shorthair`, `kimera`, `black`, `white` and `tuxedo` are taken |
+| `name` | 1–32 lowercase letters, digits or dashes. `shorthair`, `kimera`, `penguin`, `slime`, `black`, `white` and `tuxedo` are taken |
 | `title`, `author`, `license` | Text |
 | `count` | Number of vertices, up to 65535 |
 
@@ -51,13 +51,57 @@ A field that is left out is borrowed from Kimera, so `dist/kitty.js` has to be l
 
 | Field | Content |
 |---|---|
+| `base` | Whose bones and moves to borrow: `kimera` (default), `penguin` for a [biped](#two-legs), or `slime` for a [body without legs](#no-legs) |
 | `joints` | `{ name: [x, y, z] }`: joints that sit elsewhere than in Kimera. The borrowed moves are adapted. Names: `hips`, `chest`, `head`, `jaw`, `tail1`–`tail7`, `earL`, `earL2`, `earR`, `earR2`, and `HL`, `HR`, `FL`, `FR`, each also with `knee` and `foot` |
 | `style` | How it moves, see below |
 | `look` | The face and markings, see below. Without it the cat has no drawn face |
 | `ink`, `line`, `lash` | Colours of the outline, inner lines and lashes, as three numbers from 0 to 1 |
 | `reach`, `pivot`, `top`, `mouthpos` | How far a paw reaches, the turning point, the top of the head and the mouth |
 
-A skeleton of its own needs all of `parents`, `rig`, `head`, `lids`, `bind`, `home`, `closed`, `stream` and `clips`, with every clip that Kimera has.
+A skeleton of its own needs all of `parents`, `rig`, `head`, `lids`, `bind`, `home`, `closed`, `stream` and `clips`, with every clip that Kimera has, except that `hide` may be left out.
+
+### Two legs
+
+A model with `"base": "penguin"` walks upright on two legs, sways from side to side, and slides on its belly when it has to hurry. `models/penguin.py` builds the penguin and is the example to follow. Every bone stands level with the model when at rest, except for those of the legs.
+
+| Bone | Number | Place | Bone | Number | Place |
+|---|---|---|---|---|---|
+| hips | 1 | 0, 0, 0.30 | tail | 12 | 0, 0.29, 0.19 |
+| chest | 2 | 0, 0, 0.50 | upper arm, left and right | 13, 14 | ±0.315, 0, 0.665 |
+| head | 3 | 0, 0, 0.74 | lower arm | 15, 16 | ±0.405, 0.01, 0.50 |
+| upper beak | 4 | 0, −0.27, 0.80 | upper leg | 17, 20 | ±0.145, 0.01, 0.255 |
+| lower beak | 5 | 0, −0.26, 0.785 | lower leg | 18, 21 | ±0.145, 0.03, 0.155 |
+| tuft, left and right | 10, 11 | ±0.02, 0, 1.19 | foot | 19, 22 | ±0.145, 0.01, 0.055 |
+
+Its `joints` are `hips`, `chest`, `head`, `jaw`, `tail1`, `earL` and `earR` (the tuft), `armL`, `armL2`, `armR`, `armR2`, and `HL` and `HR`, each also with `knee` and `foot`. Its middle is on y = 0, so `look.axis` is 0.
+
+A skeleton of its own is a biped if `rig.legs` holds only `HL` and `HR`; `rig.arms` then lists the bones of the arms as `{ L: [], R: [] }`. `rig.dash` says how it hurries: `"slide"` on its belly (default), `"run"` upright, or `"fours"`, bent down and on its hands as well, for which each arm needs three joints, the last in the palm; and `rig.knees: "front"` bends its knees forwards. In `rig.tail` and `rig.arms`, an entry may be a list of bones that move as one, for several tails or arms side by side. The clips keep the names they have for a cat: in `pawL`, `pawR` and `paws` it strikes the spot 0.5 in front of it in whatever way suits it.
+
+### Loose parts, shading, and ways in and out
+
+All three are optional.
+
+- `rig.soft` lists what hangs loose, such as ears, tails or the ends of a scarf: `{ "bones": [], "tip": [x, y, z], "pace": 13, "wobble": 0.35, "air": 0.3, "most": 45 }`, at most 24 of them. Each bone hangs on the one before it; `tip` is where the last one ends, standing. `pace` is how fast it swings, `wobble` how soon it settles (1: without swinging past), `air` how far it is left behind at speed, and `most` how many degrees it bends.
+- `rig.solid` keeps thick or numerous arms from passing through each other and the body: `{ "arms": [], "body": [] }`, at most 12 of each. Every entry is a rod with round ends, `{ "bone": 0, "from": [x, y, z], "to": [x, y, z], "radius": 0.08 }`, measured standing. An arm also names its `shoulder`, the bone it is turned at, and `way`, the direction it moves off in when it is deep inside another.
+- `shade` adds light from the upper left to the flat colours: `{ "tone": [r, g, b], "edge": 0.12, "rim": 0.35, "soft": 0, "fur": 0 }`. `tone` tints the shaded side, `edge` is where that begins (-1 to 1), `rim` the brightness along the edge, `soft` goes from two flat tones to a gradual change, and `fur` is the depth of the fur, on models without a `look`, where the first number of `tex` is above 0.
+- A model with a skeleton of its own may have clips named after another one with `In` or `Out` at the end. `dragIn` is played once before `drag`, and `sitOut` after `sit` while the legs are already walking off.
+- `hide` is a loop for while a password is typed: the model has its back to the field, often facing the viewer, covers its eyes and keeps still. Without it, `sit` is shown.
+- A clip may have `front`, a number from 0 to 1 for each of its samples: how far the model has turned to the viewer by then, whichever way it stood. At 1 it also takes its eyes off the pointer and looks at the viewer.
+
+`dist/sheet.html` plays every clip of a model, and lets it walk at any speed.
+
+### No legs
+
+A model with `"base": "slime"` moves in hops. The whole body is stretched and squashed about the floor and keeps its volume; `models/slime.py` builds the slime and is the example to follow. Every bone stands level with the model when at rest.
+
+| Bone | Number | Place | Bone | Number | Place |
+|---|---|---|---|---|---|
+| hips | 1 | 0, 0, 0.04 | head | 3 | 0, 0, 0.27 |
+| chest | 2 | 0, 0, 0.16 | top | 4 | 0, 0, 0.44 |
+
+The `joints` are `hips`, `chest`, `head`, `jaw` (without skin) and `tail1` (the top, which lags behind).
+
+A skeleton of its own hops if `rig.legs` is `{}`; `rig.ears` may then be empty.
 
 ### `style`
 
@@ -70,12 +114,14 @@ Colours are three numbers from 0 to 1 in a model file, and `#rrggbb` in a recipe
 | Field | Content |
 |---|---|
 | `mark`, `fur`, `tongue` | Colours. Required, as are the next six |
+| `face` | `false` for a body without a face, which then needs only `mark`, `fur`, `axis` and `capMiddle` |
+| `jelly` | A clear body: `{ clear, base, bubbles }`. `clear`, 0 to 0.8, is how much of the page shows through its middle; `base` is the radius it stands on, seen through the body; `bubbles` holds up to 12 of `[x, y, z, radius]` |
 | `eye`, `eyeSize` | `[x, z]` of the eye, and its half width and half height |
 | `mouth` | Height of the mouth |
 | `axis`, `round`, `capMiddle` | The y of the axis through the head, the radius at which the face is drawn, and the z from which the angles of `cap` are measured. The defaults fit a head like Kimera's |
 | `iris` | Colour of the iris, with a round pupil. Without it the eye is a scribble of ink |
 | `sly` | 0 to 1: how far the upper lids slant. Default 1 |
-| `muzzle` | `grin` (default) or `small`, a nose with a closed mouth |
+| `muzzle` | `grin` (default), `small`, a nose with a closed mouth, or `none` for a beak or mouth made of mesh |
 | `nose` | Colour of the nose of the `small` muzzle; default `tongue` |
 | `inner` | Inside of the ears: `{ colour, at: [x, z], size: [x, z], lean }` |
 | `toes` | `true` draws lines between the toes |

@@ -3,3 +3,4 @@ build/
 _tmp/
 *.blend1
 .wrangler/
+__pycache__/

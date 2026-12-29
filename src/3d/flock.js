@@ -55,7 +55,7 @@
       while (this.trail.length > 2 && this.trail[1][0] < this.clock - 0.4) this.trail.shift()
       this.lead(x, z)
       this.spread(dt, x, z, w, h)
-      for (const m of this.members) this.steer(m, dt, x, z, w, h)
+      for (const m of this.members) this.steer(m, dt, x, z)
       this.jostle(dt)
     }
 
@@ -157,7 +157,7 @@
      * What a cat takes for the pointer: a point just past its spot, so that it comes to a stop on the
      * spot itself, turned a little aside while something is in the way. Null: the pointer itself.
      */
-    steer(m, dt, x, z, w, h) {
+    steer(m, dt, x, z) {
       const { cat } = m, first = m === this.leader
       const [px, pz] = first ? [x, z] : this.past(m.late)
       let gx = px + m.ox - cat.x, gz = pz + m.oz - cat.z

@@ -1,29 +1,31 @@
   // ----------------------------------------------------------------- breed
   // Cats from other people's model files; the format is described in docs/model-format.md.
-  // A file holds data only. What it leaves out - bones, moves - is borrowed from Kimera, and
+  // A file holds data only. What it leaves out - bones, moves - is borrowed from Kimera, or from the
+  // penguin or the slime if its `base` says so, and
   // joints it has moved are moved in the borrowed moves as well.
 
   const FORMAT = 'cursor-sprite/1'
-  const BUILT_IN = ['shorthair', 'kimera', 'mochi', 'black', 'white', 'tuxedo']
   const MESH = { pos: 6, nor: 6, tex: 4, paint: 6, bone: 4, weight: 4 } // bytes to a vertex
   const SKELETON = ['parents', 'rig', 'head', 'lids', 'bind', 'home', 'closed', 'stream', 'clips']
   const MANNERS = ['step', 'beat', 'bounce', 'lean', 'tail', 'ears', 'tempo']
   const FIDGETS = ['groom', 'stretch', 'meow']
-  const raw = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 
   /** The joints a file may move, by name. */
   function jointsOf({ rig, parents }) {
     const out = { hips: rig.hips, chest: rig.chest, head: rig.head, jaw: rig.jaw }
-    rig.tail.forEach((b, i) => { out[`tail${i + 1}`] = b })
+    rig.tail.forEach((b, i) => { out[`tail${i + 1}`] = [b].flat()[0] })
     rig.ears.forEach((b, i) => { out[`ear${'LR'[i]}`] = b; out[`ear${'LR'[i]}2`] = parents.indexOf(b) })
     for (const n in rig.legs) rig.legs[n].forEach((b, i) => { out[n + ['', 'knee', 'foot'][i]] = b })
-    return out
+    for (const n in rig.arms) rig.arms[n].forEach((b, i) => { out[`arm${n}${i ? i + 1 : ''}`] = [b].flat()[0] })
+    return Object.fromEntries(Object.entries(out).filter(([, b]) => b >= 0))
   }
 
+  /** Whose bones and moves a file goes by, unless it has its own. */
+  const baseOf = (file) => (LENDERS.includes(file?.base ?? 'kimera') ? bases[file?.base ?? 'kimera'] : undefined)
+
   /** Everything that is wrong with a model file, in words; an empty list means it will load. */
-  function check(file, base) {
+  function check(file, base = baseOf(file)) {
     const bad = [], say = (t) => { if (bad.length < 20) bad.push(t) }
-    const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
     const isList = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite)
     if (!isObject(file)) return ['not a JSON object']
     if (file.format !== FORMAT) return [`"format" must be "${FORMAT}", not ${JSON.stringify(file.format)}`]
@@ -33,30 +35,41 @@
 
     const own = SKELETON.filter((k) => k in file)
     if (own.length && own.length < SKELETON.length) say(`a skeleton of its own needs all of ${SKELETON.join(', ')}; missing ${SKELETON.filter((k) => !(k in file)).join(', ')}`)
-    else if (!own.length && !base) say('it borrows the bones and moves of Kimera: load dist/kitty.js first')
+    else if (!own.length && !base) say(file.base ? `"base" must be ${LENDERS.join(' or ')}` : 'it borrows the bones and moves of Kimera: load dist/kitty.js first')
     if (bad.length) return bad
     const body = own.length ? file : base, bones = Array.isArray(body.parents) ? body.parents.length : 0
     if (own.length) {
       if (!body.parents.every((p, i) => Number.isInteger(p) && p < i && p >= -1)) return ['"parents": every bone must come after its parent']
       if (bones > 80) return [`${bones} bones; 80 at most`]
-      const { root, hips, chest, head, jaw, muzzle, eyes, ears, tail, legs } = isObject(file.rig) ? file.rig : {}
-      const all = [root, hips, chest, head, jaw, muzzle, ...[eyes, ears, tail].map((v) => (Array.isArray(v) ? v : [NaN])).flat(), ...['HL', 'HR', 'FL', 'FR'].flatMap((n) => (legs?.[n]?.length === 3 ? legs[n] : [NaN]))]
-      if (!all.every((b) => Number.isInteger(b) && b >= 0 && b < bones) || eyes.length !== 2 || ears.length !== 2) return ['"rig" must name root, hips, chest, head, jaw, muzzle, eyes[2], ears[2], tail[] and legs{HL,HR,FL,FR}[3]']
-      const missing = Object.keys(base?.clips || {}).filter((n) => !file.clips?.[n])
+      const { root, hips, chest, head, jaw, muzzle, eyes, ears, tail, legs, arms } = isObject(file.rig) ? file.rig : {}
+      const feet = !legs || !Object.keys(legs).length ? [] : !('FL' in legs) && !('FR' in legs) ? ['HL', 'HR'] : ['HL', 'HR', 'FL', 'FR'] // without forelegs it goes on two, without any it hops
+      const all = [root, hips, chest, head, jaw, muzzle, ...[eyes, ears, tail].map((v) => (Array.isArray(v) ? v : [NaN])).flat(2), ...feet.flatMap((n) => (legs?.[n]?.length === 3 ? legs[n] : [NaN])), ...['L', 'R'].flatMap((n) => arms?.[n] ?? []).flat()]
+      if (!all.every((b) => Number.isInteger(b) && b >= 0 && b < bones) || eyes.length !== 2 || ![0, 2].includes(ears.length)) return ['"rig" must name root, hips, chest, head, jaw, muzzle, eyes[2], ears[2], tail[] and legs{HL,HR,FL,FR}[3], or legs{HL,HR}[3] and arms{L,R}[] for a biped, or neither for a body that hops']
+      const { dash = 'slide', knees = 'back', soft = [], solid } = file.rig, isBone = (b) => Number.isInteger(b) && b > 0 && b < bones
+      if (!['slide', 'run', 'fours'].includes(dash)) return ['"rig.dash" must be "slide", "run" or "fours"']
+      if (dash === 'fours' && !['L', 'R'].every((s) => arms?.[s]?.length === 3 && arms[s].every((j) => [j].flat().length === [arms[s][0]].flat().length))) return ['"rig.dash" fours needs arms of three joints: upper arm, lower arm, hand']
+      if (!['front', 'back'].includes(knees)) return ['"rig.knees" must be "front" or "back"']
+      const within = (v, lo, hi) => v === undefined || (v >= lo && v <= hi)
+      if (!Array.isArray(soft) || soft.length > 24 || !soft.every((c) => isObject(c) && Array.isArray(c.bones) && c.bones.length && c.bones.every((b, i) => isBone(b) && (!i || body.parents[b] === c.bones[i - 1])) && isList(c.tip, 3) && within(c.pace, 4, 40) && within(c.wobble, 0.1, 2) && within(c.air, 0, 1) && within(c.most, 0, 90))) return ['"rig.soft" must be at most 24 { bones: each hanging on the one before, tip: [x, y, z], pace? 4 to 40, wobble? 0.1 to 2, air? 0 to 1, most? 0 to 90 degrees }']
+      const isRod = (r) => isObject(r) && isBone(r.bone) && isList(r.from, 3) && isList(r.to, 3) && r.radius > 0 && r.radius < 0.5
+      const rods = (v, more) => Array.isArray(v) && v.length <= 12 && v.every((r) => isRod(r) && more(r))
+      if (solid !== undefined && !(isObject(solid) && rods(solid.arms, (r) => isBone(r.shoulder) && isList(r.way, 3)) && rods(solid.body, () => true))) return ['"rig.solid" must be { arms: [{ bone, shoulder, from, to, radius, way }], body: [{ bone, from, to, radius }] }, at most 12 of each']
+      const missing = Object.keys(bases.kimera?.clips || {}).filter((n) => n !== 'hide' && !file.clips?.[n])
       if (missing.length) return [`"clips": missing ${missing.join(', ')}`]
-      let floats = 0
-      try { floats = raw(file.stream).length / 2 } catch { return ['"stream" is not base64'] }
-      for (const [n, c] of Object.entries(file.clips)) if (!c.tracks?.every?.(([b, start, moves]) => b >= 0 && b < bones && start >= 0 && (start + (moves ? c.count : 1)) * 12 <= floats)) return [`"clips": ${n} reaches outside "stream"`]
+      let held = 0
+      try { held = shorts(file.stream).length } catch { return ['"stream" is not base64'] }
+      for (const [n, c] of Object.entries(file.clips)) if (!c.tracks?.every?.(([b, start, moves]) => b >= 0 && b < bones && start >= 0 && (start + (moves ? c.count : 1)) * 12 <= held)) return [`"clips": ${n} reaches outside "stream"`]
+      for (const [n, c] of Object.entries(file.clips)) if (c.front !== undefined && !(isList(c.front, c.count) && c.front.every((v) => v >= 0 && v <= 1))) return [`"clips": "front" of ${n} must be ${c.count} numbers from 0 to 1`]
     }
 
     const n = file.count
     if (!Number.isInteger(n) || n < 3 || n > 65535) return [...bad, `"count" is ${n}; 3 to 65535 vertices are possible`]
     const data = {}
     for (const [k, size] of Object.entries(MESH)) {
-      try { data[k] = raw(file[k]) } catch { say(`"${k}" is not base64`); continue }
+      try { data[k] = bytes(file[k]) } catch { say(`"${k}" is not base64`); continue }
       if (data[k].length !== n * size) say(`"${k}" has ${data[k].length} bytes; ${n} vertices need ${n * size}`)
     }
-    try { data.tris = raw(file.tris) } catch { say('"tris" is not base64') }
+    try { data.tris = bytes(file.tris) } catch { say('"tris" is not base64') }
     if (bad.length) return bad
     if (!data.tris.length || data.tris.length % 6) return ['"tris" must be three uint16 to a triangle']
     if (new Uint16Array(data.tris.buffer).some((v) => v >= n)) say('"tris" points at a vertex that does not exist')
@@ -83,13 +96,15 @@
       else if (!MANNERS.includes(k)) say(`"style": no ${k}; there are ${MANNERS.join(', ')}, moves`)
       else if (!(v >= 0.4 && v <= 2)) say(`"style.${k}" must be 0.4 to 2`)
     }
+    if ('shade' in file && !(isObject(file.shade) && Object.entries(file.shade).every(([k, v]) => (k === 'tone' ? isList(v, 3) && v.every((x) => x > 0 && x < 1) : k === 'edge' ? v >= -1 && v <= 1 : ['rim', 'soft', 'fur'].includes(k) && v >= 0 && v <= 1)))) say('"shade" may hold tone: three numbers between 0 and 1, edge: -1 to 1, rim, soft and fur: 0 to 1')
     if ('look' in file) look(file.look)
     return bad
 
     // These numbers end up in the shader, so nothing but numbers may pass.
     function look(l) {
       if (!isObject(l)) return say('"look" must be an object')
-      const need = { axis: 0, round: 0, mouth: 0, capMiddle: 0, eye: 2, eyeSize: 2, mark: 3, fur: 3, tongue: 3 }
+      if ('face' in l && typeof l.face !== 'boolean') say('"look.face" must be true or false')
+      const need = { axis: 0, capMiddle: 0, mark: 3, fur: 3, ...(l.face === false ? {} : { round: 0, mouth: 0, eye: 2, eyeSize: 2, tongue: 3 }) }
       for (const [k, len] of Object.entries(need)) if (len ? !isList(l[k], len) : !Number.isFinite(l[k])) say(`"look.${k}" must be ${len ? `${len} numbers` : 'a number'}`)
       if ('iris' in l && !isList(l.iris, 3)) say('"look.iris" must be three numbers')
       if ('cap' in l && !(Array.isArray(l.cap) && l.cap.length > 1 && l.cap.length <= 24 && l.cap.every((p, i) => isList(p, 2) && (!i || p[0] > l.cap[i - 1][0])))) say('"look.cap" must be 2-24 [azimuth, degrees], azimuths rising')
@@ -97,7 +112,8 @@
       if ('chest' in l && !(Array.isArray(l.chest) && l.chest.length <= 12 && l.chest.every((s) => Array.isArray(s) && Number.isFinite(s[0]) && Number.isFinite(s[1]) && Array.isArray(s[2]) && s[2].length > 1 && s[2].length <= 12 && s[2].every((p) => isList(p, 2))))) say('"look.chest" must be at most 12 [width, width, [[x, z], ...]]')
       if ('nose' in l && !isList(l.nose, 3)) say('"look.nose" must be three numbers')
       if ('sly' in l && !(l.sly >= 0 && l.sly <= 1)) say('"look.sly" must be 0 to 1')
-      if ('muzzle' in l && !['grin', 'small'].includes(l.muzzle)) say('"look.muzzle" must be "grin" or "small"')
+      if ('muzzle' in l && !['grin', 'small', 'none'].includes(l.muzzle)) say('"look.muzzle" must be "grin", "small" or "none"')
+      if ('jelly' in l && !(isObject(l.jelly) && l.jelly.clear >= 0 && l.jelly.clear <= 0.8 && Number.isFinite(l.jelly.base) && (!('bubbles' in l.jelly) || (Array.isArray(l.jelly.bubbles) && l.jelly.bubbles.length <= 12 && l.jelly.bubbles.every((b) => isList(b, 4) && b[3] > 0))))) say('"look.jelly" must be { clear: 0 to 0.8, base, bubbles? }, with at most 12 bubbles [x, y, z, radius]')
       if ('toes' in l && typeof l.toes !== 'boolean') say('"look.toes" must be true or false')
       if ('inner' in l && !(isObject(l.inner) && isList(l.inner.colour, 3) && isList(l.inner.at, 2) && isList(l.inner.size, 2) && l.inner.size.every((v) => v > 0) && (!('lean' in l.inner) || Number.isFinite(l.inner.lean)))) say('"look.inner" must be { colour, at: [x, z], size: [x, z], lean? }')
       if ('patches' in l && !(Array.isArray(l.patches) && l.patches.length <= 48 && l.patches.every((p) => isObject(p) && isList(p.colour, 3) && isList(p.at, 3) && isList(p.size, 3) && p.size.every((v) => v > 0) && (!('turn' in p) || isList(p.turn, 3)) && (!('mirror' in p) || typeof p.mirror === 'boolean')))) say('"look.patches" must be at most 48 { colour, at, size, turn?, mirror? }')
@@ -115,8 +131,7 @@
     data.reach ??= base.reach
     if (!('look' in file)) delete data.look
     if (!file.joints) return data
-    const nums = (s) => Float32Array.from(new Int16Array(raw(s).buffer), (v) => v / 8192)
-    const [bind, home, closed, stream] = ['bind', 'home', 'closed', 'stream'].map((k) => nums(data[k]))
+    const [bind, home, closed, stream] = ['bind', 'home', 'closed', 'stream'].map((k) => floats(data[k]))
     const names = jointsOf(data), moved = data.parents.map(() => [0, 0, 0])
     // Where a joint rests: the way back out of its bind matrix, which is a turn and a shift.
     const at = (b) => [0, 1, 2].map((i) => -[0, 1, 2].reduce((s, r) => s + bind[b * 12 + r * 4 + i] * bind[b * 12 + r * 4 + 3], 0))
@@ -138,10 +153,15 @@
     return Object.assign(data, { bind, home, closed, stream })
   }
 
-  /** Give a sound file an engine and a place among the cats. */
-  function adopt(file, base) {
-    CLAN[file.name] = { ...breed(complete(file, base), null).kind, title: file.title, author: file.author, license: file.license }
-    return file.name
+  /** Give a sound file a place among the cats, and an engine, which takes a while to build: the first time it is wanted. */
+  function adopt(file) {
+    const base = baseOf(file), { title, author, license } = file
+    let made
+    const kind = () => (made ??= breed(complete(file, base), null).kind)
+    const place = { title, author, license, reach: file.reach ?? base.reach }
+    for (const k of ['single', 'createView', 'sample', 'shutness', 'clips', 'size', 'Walker', 'Blend', 'Soft', 'Apart']) Object.defineProperty(place, k, { get: () => kind()[k], enumerable: true })
+    CLAN[file.name] = place
+    return { name: file.name, build: kind }
   }
 
   /**
@@ -162,7 +182,8 @@
       try { file = JSON.parse(file.slice(file.indexOf('{'), file.lastIndexOf('}') + 1)) } catch (e) { refuse([`not valid JSON: ${e.message}`]) }
     }
     if (sculpt.isRecipe(file)) { refuse(sculpt.wrong(file)); file = sculpt.model(file) }
-    const base = window.StickerCat.bases.kimera
-    refuse(check(file, base))
-    return adopt(file, base)
+    refuse(check(file))
+    const { name, build } = adopt(file)
+    build() // someone's own cat fails here, not in the middle of a page
+    return name
   }

@@ -137,14 +137,17 @@
       for (let i = 0, at = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) d[at++] = field(lo[0] + h * i, lo[1] + h * j, lo[2] + h * k)
       const index = new Int32Array(d.length).fill(-1), pos = [], quads = []
       for (let i = 0; i < n[0] - 1; i++) for (let j = 0; j < n[1] - 1; j++) for (let k = 0; k < n[2] - 1; k++) {
-        const o = i * step[0] + j * step[1] + k, sum = [0, 0, 0]
+        const o = i * step[0] + j * step[1] + k
+        let within = 0
+        for (let c = 0; c < 8; c++) if (d[o + (c & 1) * step[0] + ((c >> 1) & 1) * step[1] + (c >> 2)] < 0) within++
+        if (!within || within === 8) continue // as most cells are
+        const sum = [0, 0, 0]
         let count = 0
         for (let axis = 0; axis < 3; axis++) for (const u of [0, 1]) for (const w of [0, 1]) {
           const U = (axis + 1) % 3, W = (axis + 2) % 3, a = d[o + u * step[U] + w * step[W]], b = d[o + u * step[U] + w * step[W] + step[axis]]
           if ((a < 0) === (b < 0)) continue
           sum[U] += u; sum[W] += w; sum[axis] += a / (a - b); count++
         }
-        if (!count) continue
         index[o] = pos.length / 3
         pos.push(lo[0] + h * (i + sum[0] / count), lo[1] + h * (j + sum[1] / count), lo[2] + h * (k + sum[2] / count))
       }
@@ -246,7 +249,6 @@
 
     const base64 = (typed) => { const b = new Uint8Array(typed.buffer); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s) }
     const shorts = (values, scale) => base64(Int16Array.from(values, (v) => clamp(Math.round(v * scale), -32767, 32767)))
-    const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
     const isColour = (c) => /^#[0-9a-f]{6}$/i.test(c) || (Array.isArray(c) && c.length === 3 && c.every((v) => v >= 0 && v <= 1))
     const rgb = (c) => (typeof c === 'string' ? [1, 3, 5].map((i) => +(parseInt(c.slice(i, i + 2), 16) / 255).toFixed(4)) : c)
 

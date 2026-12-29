@@ -115,6 +115,52 @@
     }
   }
 
+  /** The hind paw as the model has it: half its length and width, how far its middle is ahead of the ankle, and its claws. */
+  function measurePaw() {
+    const foot = HOPS ? RIG.root : RIG.legs.HL[2], own = new Set([foot])
+    DATA.parents.forEach((p, b) => { if (own.has(p)) own.add(b) }) // and all that hangs on it
+    const lo = [9, 9], hi = [-9, -9], horn = [], tex = LOOK && shorts(DATA.tex)
+    for (let v = 0; v < DATA.count; v++) {
+      let held = 0
+      for (let i = v * 4; i < v * 4 + 4; i++) if (own.has(BONE[i])) held += WEIGHT[i]
+      if (held < 128 || POS[v * 3 + 2] > 0.1) continue
+      for (const k of [0, 1]) { lo[k] = Math.min(lo[k], POS[v * 3 + k]); hi[k] = Math.max(hi[k], POS[v * 3 + k]) }
+      if (tex?.[v * 2 + 1] > 4000) horn.push([POS[v * 3], POS[v * 3 + 1]])
+    }
+    if (lo[0] > hi[0]) return null // nothing there: it leaves no prints
+    // A claw is a point with nothing beside it that reaches further. The numbers on them will not do: those
+    // only tell neighbouring areas apart, and a claw may be made of several.
+    const tips = []
+    for (const [x, y] of horn.sort((a, b) => a[1] - b[1])) {
+      if (!horn.some(([u, w]) => w < y - 1e-4 && Math.abs(u - x) < 0.035) && !tips.some((t) => Math.abs(t - x) < 0.035)) tips.push(x)
+    }
+    return { long: (hi[1] - lo[1]) / 2, wide: (hi[0] - lo[0]) / 2, ahead: spot(HOME_WORLD, foot)[1] - (lo[1] + hi[1]) / 2, claws: tips.length }
+  }
+
+  /**
+   * The print this model leaves, facing right and seen from straight above, with the ankle in the middle
+   * of the picture: a pad with four round toes, or with as many pointed claws as the paw has. A body without
+   * legs leaves a wet patch and a few drops. Null if nothing of it touches the floor.
+   */
+  function pawPrint(unit) {
+    const PAW = measurePaw()
+    if (!PAW) return null
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path')
+    const long = PAW.long * unit, wide = PAW.wide * unit, half = Math.ceil(Math.abs(PAW.ahead) * unit + long + 2)
+    const at = (x, y) => `${(PAW.ahead * unit + x * long).toFixed(2)} ${(y * wide).toFixed(2)}`
+    const round = (x, y, rx, ry) => `M${at(x - rx, y)}A${rx * long} ${ry * wide} 0 1 0 ${at(x + rx, y)}A${rx * long} ${ry * wide} 0 1 0 ${at(x - rx, y)}Z`
+    /** Round at the root, pointed at the tip. */
+    const claw = (y, tip) => `M${at(tip, y * 1.15)}Q${at(tip - 0.25, y + 0.24)} ${at(tip - 0.55, y + 0.17)}Q${at(tip - 0.7, y)} ${at(tip - 0.55, y - 0.17)}Q${at(tip - 0.25, y - 0.24)} ${at(tip, y * 1.15)}Z`
+    const toes = PAW.claws
+      ? Array.from({ length: PAW.claws }, (_, i) => { const y = PAW.claws > 1 ? (i / (PAW.claws - 1)) * 2 - 1 : 0; return claw(y * 0.62, 1 - 0.2 * Math.abs(y)) })
+      : [[0.2, -0.76], [0.68, -0.29], [0.68, 0.29], [0.2, 0.76]].map(([x, y]) => round(x, y, 0.25, 0.21))
+    path.setAttribute('d', HOPS ? round(-0.08, 0, 0.46, 0.44) + round(0.62, -0.28, 0.1, 0.1) + round(0.50, 0.44, 0.07, 0.07) + round(-0.52, 0.54, 0.09, 0.09) : (PAW.claws ? round(-0.3, 0, 0.52, 0.78) : round(-0.42, 0, 0.46, 0.62)) + toes.join(''))
+    path.setAttribute('fill', '#85838f') // seen on a light page and on a dark one
+    for (const [k, v] of Object.entries({ viewBox: `${-half} ${-half} ${half * 2} ${half * 2}`, width: half * 2, height: half * 2 })) svg.setAttribute(k, v)
+    svg.append(path)
+    return svg
+  }
+
   /** A sheet of paper hanging from the mouth. */
   function paperIn(g, x, y, swing, size) {
     g.save()
