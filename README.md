@@ -11,11 +11,11 @@
   </p>
 </p>
 
-A cat that follows the mouse pointer, across a web page or the whole Windows desktop. For the web it is one JavaScript file with no dependencies.
+3D characters that follow the mouse pointer, across a web page or the whole Windows desktop: cats, a penguin, a slime, and any made by users. For the web it is one JavaScript file with no dependencies.
 
 ![A cat following the pointer, jumping, pawing, rolling, dizzy, asleep, and a flock of cats](docs/demo.gif)
 
-The cat is a rigged 3D model drawn with ink outlines in WebGL2. Its gait is computed on every frame rather than played from a sprite sheet: each paw is planted on the page and stays there until the next step, so the cat can turn to any heading without its feet sliding.
+Each character is a rigged 3D model drawn with ink outlines in WebGL2. The gait is computed on every frame rather than played from a sprite sheet: each foot is planted on the page and stays there until the next step, so a character can turn to any heading without its feet sliding.
 
 - Follows the pointer; sits, grooms and falls asleep when the pointer rests
 - Paws at the pointer on click and rolls with the mouse wheel
@@ -26,7 +26,7 @@ The cat is a rigged 3D model drawn with ink outlines in WebGL2. Its gait is comp
 
 Download the installer from [Releases](https://github.com/Jannchie/cursor-sprite/releases/latest). It requires 64-bit Windows 10 or later. The installer is not code-signed, so SmartScreen may show a warning on first run.
 
-The cat walks over all windows without taking clicks or focus. Click the tray icon to choose which cats are out, up to 12 and any of them more than once, and to set the size and launch at startup. Updates come from GitHub Releases. The interface is in Chinese.
+The characters walk over all windows without taking clicks or focus. Click the tray icon to choose who is out, up to 12 and any of them more than once, and to set the size and launch at startup. Updates come from GitHub Releases. The interface is in Chinese.
 
 ## Web page
 
@@ -36,7 +36,7 @@ Copy [`dist/kitty.js`](dist/kitty.js) into the site and start it:
 <script src="kitty.js"></script>
 <script>
   const cat = StickerCat.start({ size: 200 })
-  // cat.stop() removes the cat and its listeners
+  // cat.stop() removes the character and its listeners
 </script>
 ```
 
@@ -44,25 +44,25 @@ Copy [`dist/kitty.js`](dist/kitty.js) into the site and start it:
 
 | Option | Default | |
 |---|---|---|
-| `size` | `200` | Size of the cat in CSS pixels |
+| `size` | `200` | Size of the character in CSS pixels |
 | `coat` | `shorthair` | The character: `shorthair` (American Shorthair), `kimera`, `penguin`, which goes on two legs and slides on its belly when in a hurry, or `slime`, which has no legs and hops. Kimera comes in any colour: `kimera#f0563a` |
-| `count` | none | Number of cats, up to 30. They keep their distance and avoid one another on the way; `cat.count` can be changed at any time |
-| `coats` | none | Cats for a mixed flock, dealt in turn, such as `['shorthair', 'kimera']`. Set `cat.cast` to a list to say cat by cat who is there |
+| `count` | none | Number of characters, up to 30. They keep their distance and avoid one another on the way; `cat.count` can be changed at any time |
+| `coats` | none | Characters for a mixed flock, dealt in turn, such as `['shorthair', 'kimera']`. Set `cat.cast` to a list to say one by one who is there |
 | `sleepAfter` | `20000` | Milliseconds of rest before it falls asleep |
-| `dizzyAfter` | `2` | Turns of the pointer around the cat that make it dizzy; `0` never does |
-| `footprints` | `false` | Leave paw prints that fade after a few seconds |
+| `dizzyAfter` | `2` | Turns of the pointer around the character that make it dizzy; `0` never does |
+| `footprints` | `false` | Leave footprints that fade after a few seconds |
 | `shy` | `true` | While the focus is in a password field, turn its back on the field and cover its eyes. Only the kind of field is checked; what is typed is never read. Fields inside an iframe of another origin are not seen |
 | `hideCursor` | `false` | Replace the system pointer with a dot |
-| `contextMenu` | `false` | Keep the page's right-click menu. When off, the right button is the cat's other paw; text fields keep their menu, and Shift + right-click always opens it |
+| `contextMenu` | `false` | Keep the page's right-click menu. When off, the right button is the other paw; text fields keep their menu, and Shift + right-click always opens it |
 | `force` | `false` | Start even on touch devices or with reduced motion |
 
 [`dist/kitty-classic.js`](dist/kitty-classic.js) holds the earlier cats, `black`, `white` and `tuxedo`, with the same API. When both files are loaded, all coats can share a flock.
 
-`cat.play(name)` requests a move: `groom`, `stretch`, `meow`, `purr` or `fall`. `cat.loading(true)` shows a spinner above the cat. `cat.lookAway(true)` turns it away for anything else that is private, until `cat.lookAway(false)`.
+`cat.play(name)` requests a move: `groom`, `stretch`, `meow`, `purr` or `fall`. `cat.loading(true)` shows a spinner above the character. `cat.lookAway(true)` turns it away for anything else that is private, until `cat.lookAway(false)`.
 
-### Your own cat
+### Your own character
 
-Any AI chat can design a cat; no 3D software is involved. Describe the cat at the end of this prompt, or add a photo of one:
+Any AI chat can design a cat; no 3D software is involved. Other characters need a complete model file. Describe the cat at the end of this prompt, or add a photo of one:
 
 ```text
 Read https://cursor.jannchie.com/cat-prompt.txt and follow it. The cat I want: a chubby orange cat with folded ears
@@ -94,5 +94,5 @@ The interactions and their implementation draw heavily on [Cat cursor](https://w
 
 The code is released under the [MIT License](LICENSE), with two exceptions:
 
-- **The cat's likeness**: the character design, `assets/mochi/`, `models/`, `docs/demo.gif` and the model data embedded in `dist/kitty.js` are not covered by the MIT License, and no permission to reuse them is granted.
+- **The characters' likeness**: the character designs, `assets/mochi/`, `models/`, `docs/demo.gif` and the model data embedded in `dist/kitty.js` are not covered by the MIT License, and no permission to reuse them is granted.
 - **Cute Little Kitty**: `assets/cute-little-kitty/`, the model in `dist/kitty-classic.js`, `dist/sticker-cat.*`, `orig_texture.png`, `uv.json` are, or derive from, [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) by Diskette96, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [CREDITS](assets/cute-little-kitty/CREDITS.md).

@@ -2,7 +2,7 @@
   "name": "cursor-sprite",
   "productName": "Cursor Sprite",
   "version": "0.1.4",
-  "description": "A cat that follows the pointer over the whole desktop",
+  "description": "3D characters that follow the pointer over the whole desktop",
   "author": "Jianqi Pan",
   "private": true,
   "type": "module",

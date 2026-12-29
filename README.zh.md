@@ -11,11 +11,11 @@
   </p>
 </p>
 
-跟随鼠标指针的猫，可用于网页，也可在整个 Windows 桌面上运行。网页版为单个 JavaScript 文件，无依赖。
+跟随鼠标指针的 3D 角色，可用于网页，也可在整个 Windows 桌面上运行。内置猫、企鹅与史莱姆，并支持自制模型。网页版为单个 JavaScript 文件，无依赖。
 
 ![猫跟随指针、跳跃、伸爪、翻滚、眩晕、睡觉，以及一群猫](docs/demo.gif)
 
-猫是带骨骼的 3D 模型，由 WebGL2 绘制成带墨线的平面画风。步态逐帧计算，不使用序列帧：每只爪子落地后固定在页面上，直到下一次迈步，因此可朝任意方向转身，且脚下不打滑。
+角色是带骨骼的 3D 模型，由 WebGL2 绘制成带墨线的平面画风。步态逐帧计算，不使用序列帧：每只脚落地后固定在页面上，直到下一次迈步，因此可朝任意方向转身，且脚下不打滑。
 
 - 跟随指针移动；指针静止时坐下、舔毛、入睡
 - 点击时伸爪拍打指针，滚动滚轮时随之翻滚
@@ -26,7 +26,7 @@
 
 从 [Releases](https://github.com/Jannchie/cursor-sprite/releases/latest) 下载安装包，需要 64 位 Windows 10 或更高版本。安装包未经代码签名，首次运行时 SmartScreen 可能显示警告。
 
-猫在所有窗口之上活动，不拦截点击，也不抢占焦点。单击托盘图标可逐只添加角色（最多 12 只，可重复），并设置大小与开机启动。更新来自 GitHub Releases。
+角色在所有窗口之上活动，不拦截点击，也不抢占焦点。单击托盘图标可逐个添加角色（最多 12 个，可重复），并设置大小与开机启动。更新来自 GitHub Releases。
 
 ## 网页版
 
@@ -36,7 +36,7 @@
 <script src="kitty.js"></script>
 <script>
   const cat = StickerCat.start({ size: 200 })
-  // cat.stop() 移除猫及其事件监听
+  // cat.stop() 移除角色及其事件监听
 </script>
 ```
 
@@ -44,25 +44,25 @@
 
 | 选项 | 默认值 | |
 |---|---|---|
-| `size` | `200` | 猫的尺寸，单位为 CSS 像素 |
+| `size` | `200` | 角色的尺寸，单位为 CSS 像素 |
 | `coat` | `shorthair` | 角色外形：`shorthair`（美国短毛猫）、`kimera`、`penguin`（企鹅，双足行走，高速时以腹部滑行）或 `slime`（史莱姆，无足，弹跳移动）。Kimera 可指定任意颜色：`kimera#f0563a` |
-| `count` | 无 | 猫的数量，最多 30 只。各自保持间距，移动时相互避让；运行中可通过 `cat.count` 增减 |
-| `coats` | 无 | 混合猫群的外形列表，依次分配，例如 `['shorthair', 'kimera']`；运行中可通过 `cat.cast` 逐只指定成员 |
+| `count` | 无 | 角色的数量，最多 30 个。各自保持间距，移动时相互避让；运行中可通过 `cat.count` 增减 |
+| `coats` | 无 | 混合群体的外形列表，依次分配，例如 `['shorthair', 'kimera']`；运行中可通过 `cat.cast` 逐个指定成员 |
 | `sleepAfter` | `20000` | 指针静止多少毫秒后入睡 |
-| `dizzyAfter` | `2` | 指针绕猫转多少圈后猫会眩晕；`0` 表示不会眩晕 |
-| `footprints` | `false` | 走过时留下爪印，数秒后淡出 |
+| `dizzyAfter` | `2` | 指针绕角色转多少圈后角色会眩晕；`0` 表示不会眩晕 |
+| `footprints` | `false` | 走过时留下脚印，数秒后淡出 |
 | `shy` | `true` | 焦点位于密码框时背对输入框并捂住眼睛。仅判断输入框类型，不读取输入内容；无法识别跨域 iframe 中的密码框 |
 | `hideCursor` | `false` | 隐藏系统指针，以圆点代替 |
-| `contextMenu` | `false` | 保留页面的右键菜单。关闭时右键用于控制猫的另一只前爪；输入框的菜单不受影响，Shift + 右键始终可打开菜单 |
+| `contextMenu` | `false` | 保留页面的右键菜单。关闭时右键用于控制另一只前爪；输入框的菜单不受影响，Shift + 右键始终可打开菜单 |
 | `force` | `false` | 在触屏设备上或要求减少动态效果时仍然启动 |
 
 [`dist/kitty-classic.js`](dist/kitty-classic.js) 包含早期版本的猫 `black`、`white`、`tuxedo`，接口相同。同时加载两个文件后，所有外形均可混合成群。
 
-`cat.play(name)` 播放指定动作：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` 在猫头顶显示加载指示。其他需要保密的场合可调用 `cat.lookAway(true)` 使猫背过身，`cat.lookAway(false)` 恢复。
+`cat.play(name)` 播放指定动作：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` 在角色头顶显示加载指示。其他需要保密的场合可调用 `cat.lookAway(true)` 使角色背过身，`cat.lookAway(false)` 恢复。
 
 ### 自制模型
 
-无需三维软件，任何 AI 对话工具都可以设计一只猫。在以下 prompt 末尾描述想要的猫，也可附上照片：
+无需三维软件，任何 AI 对话工具都可以设计一只猫；其他角色需要完整的模型文件。在以下 prompt 末尾描述想要的猫，也可附上照片：
 
 ```text
 阅读 https://cursor.jannchie.com/cat-prompt.txt 并按其要求回答。我想要的猫：一只胖橘猫，折耳
@@ -94,5 +94,5 @@ StickerCat.start({ coat: name })
 
 代码采用 [MIT 许可证](LICENSE)，以下两项除外：
 
-- **猫的形象**：角色设计、`assets/mochi/`、`models/`、`docs/demo.gif` 以及 `dist/kitty.js` 中内嵌的模型数据不在 MIT 许可范围内，未授予使用许可。
+- **角色形象**：角色设计、`assets/mochi/`、`models/`、`docs/demo.gif` 以及 `dist/kitty.js` 中内嵌的模型数据不在 MIT 许可范围内，未授予使用许可。
 - **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/kitty-classic.js` 中的模型、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` 为 Diskette96 的 [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) 或其衍生内容，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，详见 [CREDITS](assets/cute-little-kitty/CREDITS.md)。

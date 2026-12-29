@@ -1,6 +1,6 @@
 # Cursor Sprite 桌面版
 
-让 `dist/` 里的猫在整个 Windows 桌面上跟着鼠标跑。单击托盘图标打开设置。
+让 `dist/` 里的角色在整个 Windows 桌面上跟着鼠标跑。单击托盘图标打开设置。
 
 ```sh
 cd desktop
@@ -11,9 +11,9 @@ pnpm run check  # 检查设置界面是否符合 Roku UI
 pnpm run build  # 安装包在 release/
 ```
 
-猫本身不在这里维护，每次运行和构建都从 `../dist/` 复制 `kitty.js` 和 `kitty-classic.js`。
+角色本身不在这里维护，每次运行和构建都从 `../dist/` 复制 `kitty.js` 和 `kitty-classic.js`。
 
-- `main/overlay.js`：猫所在的透明窗口，不接收点击，也不抢焦点。一只猫时窗口跟着猫走，多只时铺满桌面
+- `main/overlay.js`：角色所在的透明窗口，不接收点击，也不抢焦点。只有一个角色时窗口跟着它走，多个时铺满桌面
 - `main/win32.js`：读取光标、按键和滚轮，识别全屏程序
 - `ui/`：把系统光标转成网页的 pointer 事件，并控制帧率
 - `settings/`：设置窗口（Vue、Roku UI）

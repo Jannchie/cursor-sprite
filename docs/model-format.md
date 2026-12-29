@@ -1,6 +1,6 @@
 # Model format `cursor-sprite/1`
 
-A cat is one JSON file: a complete model, or a short [recipe](#recipes) from which the model is built on loading. It holds data only, no code. `StickerCat.load()` checks the whole file and either takes it in or throws an error that lists what is wrong.
+A character is one JSON file: a complete model, or a short [recipe](#recipes) from which the model is built on loading. It holds data only, no code. `StickerCat.load()` checks the whole file and either takes it in or throws an error that lists what is wrong.
 
 ```js
 const name = await StickerCat.load('ginger.json') // an address, the text itself, a File or Blob, or the parsed object
@@ -9,7 +9,7 @@ StickerCat.start({ coat: name })                  // or among others: { count: 6
 
 `dist/crowd.html` accepts model files by file picker or drag and drop, as does <https://cursor.jannchie.com>. Words or a code fence around the JSON do no harm.
 
-There are two ways to make a cat: write a [recipe](#recipes), which needs no 3D software and which an AI can do from [this prompt](cat-prompt.txt), or export a mesh from any 3D tool in the layout below.
+There are two ways to make one: write a [recipe](#recipes), which makes cats, needs no 3D software and can be done by an AI from [this prompt](cat-prompt.txt), or export a mesh from any 3D tool in the layout below.
 
 ## Space
 

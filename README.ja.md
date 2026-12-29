@@ -11,11 +11,11 @@
   </p>
 </p>
 
-マウスポインターを追いかける猫。ウェブページ上でも、Windows のデスクトップ全体でも動作する。ウェブ版は単一の JavaScript ファイルで、依存関係はない。
+マウスポインターを追いかける 3D キャラクター。ウェブページ上でも、Windows のデスクトップ全体でも動作する。猫、ペンギン、スライムを内蔵し、自作モデルにも対応する。ウェブ版は単一の JavaScript ファイルで、依存関係はない。
 
 ![ポインターを追い、跳び、手を出し、転がり、目を回し、眠る猫と、猫の群れ](docs/demo.gif)
 
-猫はボーン付きの 3D モデルで、WebGL2 により線画調に描画される。歩行は連番画像ではなく毎フレーム計算される。接地した足は次の一歩までページ上に固定されるため、足を滑らせることなく任意の方向へ向きを変えられる。
+キャラクターはボーン付きの 3D モデルで、WebGL2 により線画調に描画される。歩行は連番画像ではなく毎フレーム計算される。接地した足は次の一歩までページ上に固定されるため、足を滑らせることなく任意の方向へ向きを変えられる。
 
 - ポインターを追従し、静止すると座り、毛づくろいをし、眠る
 - クリックでポインターに手を出し、ホイール操作で転がる
@@ -26,7 +26,7 @@
 
 [Releases](https://github.com/Jannchie/cursor-sprite/releases/latest) からインストーラーを入手する。64 ビット版の Windows 10 以降が必要である。インストーラーにはコード署名がないため、初回実行時に SmartScreen の警告が表示される場合がある。
 
-猫はすべてのウィンドウの上で動き、クリックもフォーカスも奪わない。トレイアイコンをクリックすると、キャラクターを 1 匹ずつ追加し（最大 12 匹、重複可）、大きさと自動起動を設定できる。更新は GitHub Releases から取得する。画面表示は中国語のみ。
+キャラクターはすべてのウィンドウの上で動き、クリックもフォーカスも奪わない。トレイアイコンをクリックすると、1 体ずつ追加し（最大 12 体、重複可）、大きさと自動起動を設定できる。更新は GitHub Releases から取得する。画面表示は中国語のみ。
 
 ## ウェブ版
 
@@ -36,7 +36,7 @@
 <script src="kitty.js"></script>
 <script>
   const cat = StickerCat.start({ size: 200 })
-  // cat.stop() で猫とイベントリスナーを取り除く
+  // cat.stop() でキャラクターとイベントリスナーを取り除く
 </script>
 ```
 
@@ -44,25 +44,25 @@
 
 | オプション | 既定値 | |
 |---|---|---|
-| `size` | `200` | 猫の大きさ（CSS ピクセル） |
+| `size` | `200` | キャラクターの大きさ（CSS ピクセル） |
 | `coat` | `shorthair` | キャラクターの外見：`shorthair`（アメリカンショートヘア）、`kimera`、`penguin`（二足で歩き、速いときは腹ばいで滑るペンギン）、または `slime`（足がなく、跳ねて移動するスライム）。Kimera は任意の色を指定できる：`kimera#f0563a` |
-| `count` | なし | 猫の数（最大 30 匹）。互いに間隔を保ち、移動中は避け合う。実行中も `cat.count` で変更できる |
-| `coats` | なし | 混成の群れに順に割り当てる外見。例：`['shorthair', 'kimera']`。実行中は `cat.cast` で 1 匹ずつ指定できる |
+| `count` | なし | キャラクターの数（最大 30 体）。互いに間隔を保ち、移動中は避け合う。実行中も `cat.count` で変更できる |
+| `coats` | なし | 混成の群れに順に割り当てる外見。例：`['shorthair', 'kimera']`。実行中は `cat.cast` で 1 体ずつ指定できる |
 | `sleepAfter` | `20000` | 静止してから眠るまでのミリ秒数 |
-| `dizzyAfter` | `2` | ポインターが猫の周りを何周すると目を回すか。`0` では目を回さない |
+| `dizzyAfter` | `2` | ポインターがキャラクターの周りを何周すると目を回すか。`0` では目を回さない |
 | `footprints` | `false` | 歩いた跡に足跡を残す。数秒で消える |
 | `shy` | `true` | パスワード欄にフォーカスがある間、入力欄に背を向けて目を覆う。判定するのは入力欄の種類のみで、入力内容は読み取らない。別オリジンの iframe 内の欄は判定できない |
 | `hideCursor` | `false` | システムのポインターを隠し、点で置き換える |
-| `contextMenu` | `false` | ページの右クリックメニューを残す。無効時、右ボタンは猫のもう一方の前足の操作に使う。入力欄のメニューは維持され、Shift + 右クリックでは常にメニューが開く |
+| `contextMenu` | `false` | ページの右クリックメニューを残す。無効時、右ボタンはもう一方の前足の操作に使う。入力欄のメニューは維持され、Shift + 右クリックでは常にメニューが開く |
 | `force` | `false` | タッチ端末や視差効果を減らす設定でも起動する |
 
 [`dist/kitty-classic.js`](dist/kitty-classic.js) は初期版の猫 `black`、`white`、`tuxedo` を収め、API は共通である。両方のファイルを読み込むと、すべての外見を一つの群れに混在させられる。
 
-`cat.play(name)` で動作を指定する：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` は猫の頭上に読み込み表示を出す。ほかに見せたくない場面では `cat.lookAway(true)` で背を向けさせ、`cat.lookAway(false)` で戻す。
+`cat.play(name)` で動作を指定する：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` は頭上に読み込み表示を出す。ほかに見せたくない場面では `cat.lookAway(true)` で背を向けさせ、`cat.lookAway(false)` で戻す。
 
 ### 自作モデル
 
-3D ソフトは不要で、AI チャットに猫を設計させることができる。次のプロンプトの末尾に作りたい猫を書く。写真を添えてもよい。
+3D ソフトは不要で、AI チャットに猫を設計させることができる。猫以外のキャラクターには、完全なモデルファイルが必要である。次のプロンプトの末尾に作りたい猫を書く。写真を添えてもよい。
 
 ```text
 https://cursor.jannchie.com/cat-prompt.txt を読み、その指示に従ってください。作りたい猫：太った茶トラで、耳が折れている
@@ -94,5 +94,5 @@ StickerCat.start({ coat: name })
 
 コードは [MIT ライセンス](LICENSE)で公開する。ただし、次の 2 点を除く。
 
-- **猫のキャラクター**：キャラクターデザイン、`assets/mochi/`、`models/`、`docs/demo.gif`、および `dist/kitty.js` に埋め込まれたモデルデータは MIT ライセンスの対象外であり、利用は許諾されない。
+- **キャラクター**：キャラクターデザイン、`assets/mochi/`、`models/`、`docs/demo.gif`、および `dist/kitty.js` に埋め込まれたモデルデータは MIT ライセンスの対象外であり、利用は許諾されない。
 - **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/kitty-classic.js` 内のモデル、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` は、Diskette96 氏の [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) またはその派生物であり、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) に従う。詳細は [CREDITS](assets/cute-little-kitty/CREDITS.md) を参照。
