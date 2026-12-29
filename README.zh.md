@@ -26,7 +26,7 @@
 
 从 [Releases](https://github.com/Jannchie/cursor-sprite/releases/latest) 下载安装包，需要 64 位 Windows 10 或更高版本。安装包未经代码签名，首次运行时 SmartScreen 可能显示警告。
 
-猫在所有窗口之上活动，不拦截点击，也不抢占焦点。单击托盘图标可选择四种猫，并设置大小、数量（最多 12 只）与开机启动。更新来自 GitHub Releases。
+猫在所有窗口之上活动，不拦截点击，也不抢占焦点。单击托盘图标可逐只添加角色（最多 12 只，可重复），并设置大小与开机启动。更新来自 GitHub Releases。
 
 ## 网页版
 
@@ -45,18 +45,20 @@
 | 选项 | 默认值 | |
 |---|---|---|
 | `size` | `200` | 猫的尺寸，单位为 CSS 像素 |
-| `coat` | `shorthair` | 猫的外形：`shorthair`（美国短毛猫）或 `kimera`。Kimera 可指定任意颜色：`kimera#f0563a` |
+| `coat` | `shorthair` | 角色外形：`shorthair`（美国短毛猫）、`kimera`、`penguin`（企鹅，双足行走，高速时以腹部滑行）或 `slime`（史莱姆，无足，弹跳移动）。Kimera 可指定任意颜色：`kimera#f0563a` |
 | `count` | 无 | 猫的数量，最多 30 只。各自保持间距，移动时相互避让；运行中可通过 `cat.count` 增减 |
-| `coats` | 无 | 混合猫群的外形列表，依次分配，例如 `['shorthair', 'kimera']` |
+| `coats` | 无 | 混合猫群的外形列表，依次分配，例如 `['shorthair', 'kimera']`；运行中可通过 `cat.cast` 逐只指定成员 |
 | `sleepAfter` | `20000` | 指针静止多少毫秒后入睡 |
 | `dizzyAfter` | `2` | 指针绕猫转多少圈后猫会眩晕；`0` 表示不会眩晕 |
+| `footprints` | `false` | 走过时留下爪印，数秒后淡出 |
+| `shy` | `true` | 焦点位于密码框时背对输入框并捂住眼睛。仅判断输入框类型，不读取输入内容；无法识别跨域 iframe 中的密码框 |
 | `hideCursor` | `false` | 隐藏系统指针，以圆点代替 |
 | `contextMenu` | `false` | 保留页面的右键菜单。关闭时右键用于控制猫的另一只前爪；输入框的菜单不受影响，Shift + 右键始终可打开菜单 |
 | `force` | `false` | 在触屏设备上或要求减少动态效果时仍然启动 |
 
 [`dist/kitty-classic.js`](dist/kitty-classic.js) 包含早期版本的猫 `black`、`white`、`tuxedo`，接口相同。同时加载两个文件后，所有外形均可混合成群。
 
-`cat.play(name)` 播放指定动作：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` 在猫头顶显示加载指示。
+`cat.play(name)` 播放指定动作：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` 在猫头顶显示加载指示。其他需要保密的场合可调用 `cat.lookAway(true)` 使猫背过身，`cat.lookAway(false)` 恢复。
 
 ### 自制模型
 

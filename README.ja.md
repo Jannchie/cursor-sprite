@@ -26,7 +26,7 @@
 
 [Releases](https://github.com/Jannchie/cursor-sprite/releases/latest) からインストーラーを入手する。64 ビット版の Windows 10 以降が必要である。インストーラーにはコード署名がないため、初回実行時に SmartScreen の警告が表示される場合がある。
 
-猫はすべてのウィンドウの上で動き、クリックもフォーカスも奪わない。トレイアイコンをクリックすると、4 種類の猫の選択、大きさ、数（最大 12 匹）、自動起動を設定できる。更新は GitHub Releases から取得する。画面表示は中国語のみ。
+猫はすべてのウィンドウの上で動き、クリックもフォーカスも奪わない。トレイアイコンをクリックすると、キャラクターを 1 匹ずつ追加し（最大 12 匹、重複可）、大きさと自動起動を設定できる。更新は GitHub Releases から取得する。画面表示は中国語のみ。
 
 ## ウェブ版
 
@@ -45,18 +45,20 @@
 | オプション | 既定値 | |
 |---|---|---|
 | `size` | `200` | 猫の大きさ（CSS ピクセル） |
-| `coat` | `shorthair` | 猫の外見：`shorthair`（アメリカンショートヘア）または `kimera`。Kimera は任意の色を指定できる：`kimera#f0563a` |
+| `coat` | `shorthair` | キャラクターの外見：`shorthair`（アメリカンショートヘア）、`kimera`、`penguin`（二足で歩き、速いときは腹ばいで滑るペンギン）、または `slime`（足がなく、跳ねて移動するスライム）。Kimera は任意の色を指定できる：`kimera#f0563a` |
 | `count` | なし | 猫の数（最大 30 匹）。互いに間隔を保ち、移動中は避け合う。実行中も `cat.count` で変更できる |
-| `coats` | なし | 混成の群れに順に割り当てる外見。例：`['shorthair', 'kimera']` |
+| `coats` | なし | 混成の群れに順に割り当てる外見。例：`['shorthair', 'kimera']`。実行中は `cat.cast` で 1 匹ずつ指定できる |
 | `sleepAfter` | `20000` | 静止してから眠るまでのミリ秒数 |
 | `dizzyAfter` | `2` | ポインターが猫の周りを何周すると目を回すか。`0` では目を回さない |
+| `footprints` | `false` | 歩いた跡に足跡を残す。数秒で消える |
+| `shy` | `true` | パスワード欄にフォーカスがある間、入力欄に背を向けて目を覆う。判定するのは入力欄の種類のみで、入力内容は読み取らない。別オリジンの iframe 内の欄は判定できない |
 | `hideCursor` | `false` | システムのポインターを隠し、点で置き換える |
 | `contextMenu` | `false` | ページの右クリックメニューを残す。無効時、右ボタンは猫のもう一方の前足の操作に使う。入力欄のメニューは維持され、Shift + 右クリックでは常にメニューが開く |
 | `force` | `false` | タッチ端末や視差効果を減らす設定でも起動する |
 
 [`dist/kitty-classic.js`](dist/kitty-classic.js) は初期版の猫 `black`、`white`、`tuxedo` を収め、API は共通である。両方のファイルを読み込むと、すべての外見を一つの群れに混在させられる。
 
-`cat.play(name)` で動作を指定する：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` は猫の頭上に読み込み表示を出す。
+`cat.play(name)` で動作を指定する：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` は猫の頭上に読み込み表示を出す。ほかに見せたくない場面では `cat.lookAway(true)` で背を向けさせ、`cat.lookAway(false)` で戻す。
 
 ### 自作モデル
 

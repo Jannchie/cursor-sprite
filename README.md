@@ -26,7 +26,7 @@ The cat is a rigged 3D model drawn with ink outlines in WebGL2. Its gait is comp
 
 Download the installer from [Releases](https://github.com/Jannchie/cursor-sprite/releases/latest). It requires 64-bit Windows 10 or later. The installer is not code-signed, so SmartScreen may show a warning on first run.
 
-The cat walks over all windows without taking clicks or focus. Click the tray icon to choose among four cats and set the size, the number of cats (up to 12) and launch at startup. Updates come from GitHub Releases. The interface is in Chinese.
+The cat walks over all windows without taking clicks or focus. Click the tray icon to choose which cats are out, up to 12 and any of them more than once, and to set the size and launch at startup. Updates come from GitHub Releases. The interface is in Chinese.
 
 ## Web page
 
@@ -45,18 +45,20 @@ Copy [`dist/kitty.js`](dist/kitty.js) into the site and start it:
 | Option | Default | |
 |---|---|---|
 | `size` | `200` | Size of the cat in CSS pixels |
-| `coat` | `shorthair` | The cat: `shorthair` (American Shorthair), or `kimera`. Kimera comes in any colour: `kimera#f0563a` |
+| `coat` | `shorthair` | The character: `shorthair` (American Shorthair), `kimera`, `penguin`, which goes on two legs and slides on its belly when in a hurry, or `slime`, which has no legs and hops. Kimera comes in any colour: `kimera#f0563a` |
 | `count` | none | Number of cats, up to 30. They keep their distance and avoid one another on the way; `cat.count` can be changed at any time |
-| `coats` | none | Cats for a mixed flock, dealt in turn, such as `['shorthair', 'kimera']` |
+| `coats` | none | Cats for a mixed flock, dealt in turn, such as `['shorthair', 'kimera']`. Set `cat.cast` to a list to say cat by cat who is there |
 | `sleepAfter` | `20000` | Milliseconds of rest before it falls asleep |
 | `dizzyAfter` | `2` | Turns of the pointer around the cat that make it dizzy; `0` never does |
+| `footprints` | `false` | Leave paw prints that fade after a few seconds |
+| `shy` | `true` | While the focus is in a password field, turn its back on the field and cover its eyes. Only the kind of field is checked; what is typed is never read. Fields inside an iframe of another origin are not seen |
 | `hideCursor` | `false` | Replace the system pointer with a dot |
 | `contextMenu` | `false` | Keep the page's right-click menu. When off, the right button is the cat's other paw; text fields keep their menu, and Shift + right-click always opens it |
 | `force` | `false` | Start even on touch devices or with reduced motion |
 
 [`dist/kitty-classic.js`](dist/kitty-classic.js) holds the earlier cats, `black`, `white` and `tuxedo`, with the same API. When both files are loaded, all coats can share a flock.
 
-`cat.play(name)` requests a move: `groom`, `stretch`, `meow`, `purr` or `fall`. `cat.loading(true)` shows a spinner above the cat.
+`cat.play(name)` requests a move: `groom`, `stretch`, `meow`, `purr` or `fall`. `cat.loading(true)` shows a spinner above the cat. `cat.lookAway(true)` turns it away for anything else that is private, until `cat.lookAway(false)`.
 
 ### Your own cat
 
