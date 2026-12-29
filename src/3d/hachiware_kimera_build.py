@@ -1,12 +1,12 @@
-"""Build the original chibi cat model "Mochi" from a signed distance field.
+"""Build the original chibi cat model "Hachiware Kimera" from a signed distance field.
 
-blender -b -P src/3d/mochi_build.py -- --out assets/mochi/mochi.blend
+blender -b -P src/3d/hachiware_kimera_build.py -- --out assets/hachiware-kimera/hachiware-kimera.blend
 
 White round cat: wide head with cheek tufts, leaf-shaped
 ears, chubby limbs, fat mint claws and a short flame of a tail. Every part is a distance
 function; parts melt together by their own amount, so joins are soft where the drawing has
 no line and the tufts stay sharp. Skin weights come from the same distances.
-The face, the cap and the ear folds are not modelled: the shader inks them (see FACE in bake_mochi.py).
+The face, the cap and the ear folds are not modelled: the shader inks them (see FACE in bake_hachiware_kimera.py).
 The bones follow the conventions of bake.py (model faces -Y, floor z = 0, same bone names).
 
 Vertex attributes: "area" how much a vertex belongs to the tail (up to 1) or to an ear (down to -1); "claw" 0 = skin, 1..3 = which claw.
@@ -20,7 +20,7 @@ import numpy as np
 from mathutils import Vector
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--out", default="assets/mochi/mochi.blend")
+ap.add_argument("--out", default="assets/hachiware-kimera/hachiware-kimera.blend")
 ap.add_argument("--voxel", type=float, default=0.019)
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 

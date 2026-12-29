@@ -66,7 +66,7 @@ CursorSprite.start({ coat: name })
 
 | プレビュー | キャラクター | 体型 | 出典 | ファイル |
 |---|---|---|---|---|
-| <img src="docs/examples/horned-chimera.webp" height="110" alt="あのこ"> | あのこ | 四足 | 非公式ファンモデル、個人利用のみ | [horned-chimera.json](https://cursor.jannchie.com/models/horned-chimera.json) |
+| <img src="docs/examples/anoko.webp" height="110" alt="あのこ"> | あのこ | 四足 | 非公式ファンモデル、個人利用のみ | [anoko.json](https://cursor.jannchie.com/models/anoko.json) |
 | <img src="docs/examples/ginger.webp" height="110" alt="茶トラ"> | 茶トラ | 四足 | 本プロジェクトで制作、個人利用のみ | [ginger.json](https://cursor.jannchie.com/models/ginger.json) |
 | <img src="docs/examples/faputa.webp" height="110" alt="ファプタ"> | ファプタ | 二足四腕、走行時は手も使用 | DimitriyArts の[モデル](https://sketchfab.com/3d-models/acadaa63eaa241ff81952352e3dca34b)を改変、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [faputa.json](https://cursor.jannchie.com/models/faputa.json) |
 | <img src="docs/examples/maa.webp" height="110" alt="マアアさん"> | マアアさん | 足なし、直立で滑走 | Hasksoft の[モデル](https://sketchfab.com/3d-models/maa-san-made-in-abyss-dd28e4eb4d6a4941beeb847e05d71664)を改変、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [maa.json](https://cursor.jannchie.com/models/maa.json) |
@@ -95,9 +95,9 @@ CursorSprite.start({ coat: name })
 | オプション | 既定値 | |
 |---|---|---|
 | `size` | `200` | キャラクターの大きさ（CSS ピクセル） |
-| `coat` | `shorthair` | キャラクターの外見：`shorthair`（アメリカンショートヘア）、`kimera`、`penguin`（二足で歩き、速いときは腹ばいで滑るペンギン）、または `slime`（足がなく、跳ねて移動するスライム）。Kimera は任意の色を指定できる：`kimera#f0563a` |
+| `coat` | `shorthair` | キャラクターの外見：`shorthair`（アメリカンショートヘア）、`hachiware-kimera`、`penguin`（二足で歩き、速いときは腹ばいで滑るペンギン）、または `slime`（足がなく、跳ねて移動するスライム）。Hachiware Kimera は任意の色を指定できる：`hachiware-kimera#f0563a` |
 | `count` | なし | キャラクターの数（最大 30 体）。互いに間隔を保ち、移動中は避け合う。実行中も `cat.count` で変更できる |
-| `coats` | なし | 混成の群れに順に割り当てる外見。例：`['shorthair', 'kimera']`。実行中は `cat.cast` で 1 体ずつ指定できる |
+| `coats` | なし | 混成の群れに順に割り当てる外見。例：`['shorthair', 'hachiware-kimera']`。実行中は `cat.cast` で 1 体ずつ指定できる |
 | `sleepAfter` | `20000` | 静止してから眠るまでのミリ秒数 |
 | `dizzyAfter` | `2` | ポインターがキャラクターの周りを何周すると目を回すか。`0` では目を回さない |
 | `footprints` | `false` | 歩いた跡に足跡を残す。数秒で消える |
@@ -127,6 +127,6 @@ CursorSprite.start({ coat: name })
 
 コードは [MIT ライセンス](LICENSE)で公開する。ただし、次の 3 点を除く。
 
-- **キャラクター**：キャラクターデザイン、`assets/mochi/`、`models/`（下記の 2 ファイルを除く）、`docs/demo.gif`、および `dist/cursor-sprite.js` に埋め込まれたモデルデータは MIT ライセンスの対象外であり、利用は許諾されない。ただし、[サンプルモデル](#サンプルモデル)のファイルは、個人利用に限りダウンロードして読み込める。
+- **キャラクター**：キャラクターデザイン、`assets/hachiware-kimera/`、`models/`（下記の 2 ファイルを除く）、`docs/demo.gif`、および `dist/cursor-sprite.js` に埋め込まれたモデルデータは MIT ライセンスの対象外であり、利用は許諾されない。ただし、[サンプルモデル](#サンプルモデル)のファイルは、個人利用に限りダウンロードして読み込める。
 - **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/cursor-sprite-classic.js` 内のモデル、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` は、Diskette96 氏の [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) またはその派生物であり、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) に従う。詳細は [CREDITS](assets/cute-little-kitty/CREDITS.md) を参照。
 - **ファプタとマアアさん**：`models/faputa.json` は DimitriyArts 氏の[モデル](https://sketchfab.com/3d-models/acadaa63eaa241ff81952352e3dca34b)、`models/maa.json` は Hasksoft 氏の[モデル](https://sketchfab.com/3d-models/maa-san-made-in-abyss-dd28e4eb4d6a4941beeb847e05d71664)を改変したもので、いずれも [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) に従う。メッシュと配色を調整し、骨格と動きを追加した。キャラクターの権利は『メイドインアビス』の権利者に帰属する。

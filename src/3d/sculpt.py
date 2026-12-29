@@ -3,7 +3,7 @@
 uv run src/3d/sculpt.py recipe.json --out my-cat.json
 
 Needs numpy only. A recipe says how the cat differs from Kimera (docs/model-format.md); an empty one is
-Kimera itself, and mochi_build.py makes the Blender model of Kimera with the same code.
+Kimera itself, and hachiware_kimera_build.py makes the Blender model of Kimera with the same code.
 The model faces -Y, the floor is z = 0. Every part is a distance function; parts melt together by their
 own amount, so joins are soft where the drawing has no line and the tufts stay sharp. Skin weights come
 from the same distances.
@@ -44,7 +44,7 @@ BONES = [
     "Bone.014.R", "Bone.035", "Bone.036",
 ]
 
-# chest locks: root, tip. Low, blunt bumps under the strokes the shader inks (FACE["chest"] in bake_mochi.py).
+# chest locks: root, tip. Low, blunt bumps under the strokes the shader inks (FACE["chest"] in bake_hachiware_kimera.py).
 CHEST = (
     ((0.050, -0.262, 0.545), (0.108, -0.264, 0.540)), ((0.050, -0.275, 0.488), (0.118, -0.290, 0.482)),
     ((0.045, -0.270, 0.440), (0.092, -0.288, 0.420)),

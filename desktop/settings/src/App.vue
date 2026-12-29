@@ -13,7 +13,7 @@ const state = ref<State>()
 
 const builtIn: { id: Look; name: string; model?: Model }[] = [
   { id: 'shorthair', name: '美国短毛猫' },
-  { id: 'kimera', name: 'Kimera' },
+  { id: 'hachiware-kimera', name: 'Hachiware Kimera' },
   { id: 'penguin', name: '企鹅' },
   { id: 'slime', name: '史莱姆' },
   { id: 'white', name: '白猫' },
@@ -138,7 +138,7 @@ onMounted(async () => {
       </div>
       <div class="mt-3 h-8 flex items-center gap-1">
         <p class="min-w-0 truncate">{{ chosen.name }}<span class="text-text-3 ml-2 text-xs">{{ credit }}</span></p>
-        <div v-if="breedOf(chosen.look) === 'kimera'" class="ml-auto flex items-center gap-1" role="group" aria-label="颜色">
+        <div v-if="breedOf(chosen.look) === 'hachiware-kimera'" class="ml-auto flex items-center gap-1" role="group" aria-label="颜色">
           <button
             v-for="(c, i) in COLORS" :key="c" type="button" class="tint" :aria-label="colorNames[i]" :aria-pressed="colorOf(chosen.look) === c"
             @click="color = c"

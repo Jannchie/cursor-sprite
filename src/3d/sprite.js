@@ -25,7 +25,7 @@
   // Every cat adds the coats it has to those of the page, so that a crowd can be made of cats from several files.
   const kind = { single, createView, sample, shutness, reach: DATA.reach, clips: CLIPS, size: LENGTH, Walker, Blend, Soft, Apart }
   if (!DATA.foreign) for (const c of PAINT ? [PLAIN] : ['black', 'white', 'tuxedo']) CLAN[c] = kind
-  if (!DATA.foreign && PAINT) Object.defineProperty(CLAN, 'mochi', { value: kind, configurable: true }) // the name of Kimera in 0.1; not listed
+  if (!DATA.foreign && PAINT) Object.defineProperty(CLAN, 'kimera', { value: kind, configurable: true }) // its name up to 0.1.6; not listed
 
   /** The engine that draws a coat, if it is on the page; what follows a # is the coat's colour. */
   const kinOf = (coat) => CLAN[String(coat).split('#')[0]]

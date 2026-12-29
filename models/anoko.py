@@ -1,8 +1,8 @@
-"""Sculpt the horned chimera: Kimera's body and bones, with parts that a recipe has no words for.
+"""Sculpt Anoko, who has horns: Hachiware Kimera's body and bones, with parts that a recipe has no words for.
 
-uv run models/horned-chimera.py
+uv run models/anoko.py
 
-It writes models/horned-chimera.json, a complete model file (docs/model-format.md). Body, legs and skin
+It writes models/anoko.json, a complete model file (docs/model-format.md). Body, legs and skin
 weights come from src/3d/sculpt.py. The face, horn, heart of chest fur, scaly toes and snake's tail are
 meshes of their own. Their second `tex` number tells neighbouring areas apart, and the engine inks a line
 wherever two areas meet.
@@ -90,8 +90,8 @@ MOUTH = [
 HORN = [(0.0, 0.225), (0.013, 0.200), (0.026, 0.172), (0.031, 0.157), (0.022, 0.147), (0.0, 0.144)]  # half its outline
 
 RECIPE = {
-    "name": "horned-chimera",
-    "title": "那个孩子",
+    "name": "anoko",
+    "title": "Anoko",
     "author": "Cursor Sprite",
     "license": "Unofficial fan model for personal use; the character belongs to its creator",
     "palette": {"fur": WHITE, "mark": WHITE, "tongue": "#f89d92", "ink": INK},
@@ -387,6 +387,6 @@ class Chimera(sculpt.Body):
 
 if __name__ == "__main__":
     made = sculpt.model(RECIPE, kind=Chimera)
-    out = ROOT / "models" / "horned-chimera.json"
+    out = ROOT / "models" / "anoko.json"
     out.write_text(json.dumps(made, separators=(",", ":"), ensure_ascii=False), encoding="utf8")
     print(f"{out}: {made['count']} vertices")

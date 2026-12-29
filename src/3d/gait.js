@@ -708,8 +708,8 @@
       const head = up * (-pitch * 0.55 + this.nod.x + 0.5 * m.lean - 0.25 * m.arch - 0.3 * m.chin - 0.2 * m.crouch) - 1.45 * down - STOOP.tip * 0.92 * low - 0.22 * gather - 0.75 * dive + 0.3 * chew
       // Arms: how far they are out to the side, and how far forward. They balance it, and trail when it slides.
       const out = up * (0.30 * walk + 0.55 * trot * walk + 1.15 * m.arch + 0.45 * m.plane * (1 - trot) + 0.3 * m.crouch + 0.6 * m.sway + 0.5 * m.lean + 0.1 * m.rear + 0.4 * m.tailUp) +
-        down * (0.55 + 0.10 * Math.sin(t * 9)) + loft * (1.15 + 0.55 * flap) + 0.25 * Math.abs(wring) + 0.05 * shake + 0.25 * SWEEP * dash
-      const forth = up * (1.75 * m.rear - 0.55 * m.lean + 0.35 * m.chew) - 1.15 * SWEEP * dash
+        down * (0.55 + 0.10 * Math.sin(t * 9)) + loft * (1.15 + 0.55 * flap) + 0.25 * Math.abs(wring) + 0.05 * shake - 0.6 * SWEEP * dash
+      const forth = up * (1.75 * m.rear - 0.55 * m.lean + 0.35 * m.chew) - 1.3 * SWEEP * dash
       this.tipped = pitch + PRONE.tip * down
       const extra = {
         [RIG.hips]: [-0.36 * gather, 0.10 * rump + 0.12 * after, up * swing + 0.16 * rump, 0],

@@ -463,18 +463,18 @@
 
   // Fur, the markings (muzzle, chest, paws, tail tip), lines, closed eyes, outline and iris.
   const COATS = {
-    kimera: { fur: [0.985, 0.98, 0.965], marks: [0.985, 0.98, 0.965], line: [0.10, 0.10, 0.12], lash: [0.10, 0.10, 0.12], ink: [0.10, 0.10, 0.12], iris: [0.995, 0.99, 0.98] },
+    'hachiware-kimera': { fur: [0.985, 0.98, 0.965], marks: [0.985, 0.98, 0.965], line: [0.10, 0.10, 0.12], lash: [0.10, 0.10, 0.12], ink: [0.10, 0.10, 0.12], iris: [0.995, 0.99, 0.98] },
     black: { fur: DATA.ink, marks: DATA.ink, line: [0.42, 0.4, 0.53], lash: [0.74, 0.72, 0.82], ink: DATA.ink, iris: [0.42, 0.86, 0.62] },
     white: { fur: [0.985, 0.978, 0.955], marks: [0.985, 0.978, 0.955], line: [0.66, 0.64, 0.72], lash: [0.3, 0.28, 0.37], ink: [0.2, 0.18, 0.26], iris: [0.3, 0.62, 0.92], whites: [0.79, 0.87, 0.94] },
     tuxedo: { fur: DATA.ink, marks: [0.985, 0.975, 0.945], line: DATA.line, lash: DATA.lash, ink: DATA.ink, iris: [0.42, 0.86, 0.62] },
   }
 
-  if (DATA.foreign) COATS[DATA.defaultCoat] = { ...COATS.kimera, line: DATA.line, lash: DATA.lash, ink: DATA.ink }
+  if (DATA.foreign) COATS[DATA.defaultCoat] = { ...COATS['hachiware-kimera'], line: DATA.line, lash: DATA.lash, ink: DATA.ink }
 
-  /** The coat of a name. Kimera comes in any colour: "kimera#f0563a" has that one where it is blue. */
+  /** The coat of a name. Kimera comes in any colour: "hachiware-kimera#f0563a" has that one where it is blue. */
   function coatOf(called) {
-    const name = String(called).replace(/^mochi(?=#|$)/, 'kimera') // its name in 0.1
-    const [, base, hex] = /^(\w+)#([0-9a-f]{6})$/i.exec(name) || []
+    const name = String(called).replace(/^kimera(?=#|$)/, 'hachiware-kimera') // its name up to 0.1.6
+    const [, base, hex] = /^([\w-]+)#([0-9a-f]{6})$/i.exec(name) || []
     if (!hex || !PAINT || DATA.foreign || base !== DATA.defaultCoat) return COATS[name]
     const mark = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
     return { ...COATS[base], mark, claw: [...mark.map((v) => 0.45 * v + 0.55), 1] }

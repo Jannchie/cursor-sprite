@@ -4,7 +4,7 @@ A character is one JSON file: a complete model, or a short [recipe](#recipes) fr
 
 ```js
 const name = await CursorSprite.load('ginger.json') // an address, the text itself, a File or Blob, or the parsed object
-CursorSprite.start({ coat: name })                  // or among others: { count: 6, coats: [name, 'shorthair', 'kimera'] }
+CursorSprite.start({ coat: name })                  // or among others: { count: 6, coats: [name, 'shorthair', 'hachiware-kimera'] }
 ```
 
 `dist/crowd.html` accepts model files by file picker or drag and drop, as does <https://cursor.jannchie.com>. Words or a code fence around the JSON do no harm.
@@ -15,7 +15,7 @@ There are two ways to make one. A [recipe](#recipes) makes characters on four le
 
 The cat faces −Y, up is +Z, and the paws stand on z = 0. x runs from side to side.
 
-| | Kimera |
+| | Hachiware Kimera |
 |---|---|
 | Height, with ears | 1.5 (0.7 to 1.9 is accepted) |
 | Eyes | x ±0.196, z 0.985 |
@@ -28,7 +28,7 @@ The cat faces −Y, up is +Z, and the paws stand on z = 0. x runs from side to s
 | Field | Content |
 |---|---|
 | `format` | `"cursor-sprite/1"` |
-| `name` | 1–32 lowercase letters, digits or dashes. `shorthair`, `kimera`, `penguin`, `slime`, `black`, `white` and `tuxedo` are taken |
+| `name` | 1–32 lowercase letters, digits or dashes. `shorthair`, `hachiware-kimera`, `penguin`, `slime`, `black`, `white` and `tuxedo` are taken |
 | `title`, `author`, `license` | Text |
 | `count` | Number of vertices, up to 65535 |
 
@@ -47,12 +47,12 @@ The mesh is little-endian binary in base64:
 
 ## Optional fields
 
-A field that is left out is borrowed from Kimera, so `dist/cursor-sprite.js` has to be loaded first.
+A field that is left out is borrowed from Hachiware Kimera, so `dist/cursor-sprite.js` has to be loaded first.
 
 | Field | Content |
 |---|---|
-| `base` | Whose bones and moves to borrow: `kimera` (default), `penguin` for a [biped](#two-legs), or `slime` for a [body without legs](#no-legs) |
-| `joints` | `{ name: [x, y, z] }`: joints that sit elsewhere than in Kimera. The borrowed moves are adapted. Names: `hips`, `chest`, `head`, `jaw`, `tail1`–`tail7`, `earL`, `earL2`, `earR`, `earR2`, and `HL`, `HR`, `FL`, `FR`, each also with `knee` and `foot` |
+| `base` | Whose bones and moves to borrow: `hachiware-kimera` (default), `penguin` for a [biped](#two-legs), or `slime` for a [body without legs](#no-legs) |
+| `joints` | `{ name: [x, y, z] }`: joints that sit elsewhere than in Hachiware Kimera. The borrowed moves are adapted. Names: `hips`, `chest`, `head`, `jaw`, `tail1`–`tail7`, `earL`, `earL2`, `earR`, `earR2`, and `HL`, `HR`, `FL`, `FR`, each also with `knee` and `foot` |
 | `style` | How it moves, see below |
 | `effects` | What appears around it, such as the Zs when it sleeps, see [below](#effects) |
 | `look` | The face and markings, see below. Without it the cat has no drawn face |
@@ -135,7 +135,7 @@ A skeleton of its own hops if `rig.legs` is `{}`; `rig.ears` may then be empty.
 
 ### `style`
 
-Factors from 0.4 to 2, where 1 is Kimera: `step` (length of a step), `beat` (rate of steps), `bounce`, `lean`, `tail`, `ears`, `tempo` (speed of moves). `moves` lists what it does when idle: `groom`, `stretch`, `meow`, or [clips of its own](#clips). An empty list keeps it sitting.
+Factors from 0.4 to 2, where 1 is Hachiware Kimera: `step` (length of a step), `beat` (rate of steps), `bounce`, `lean`, `tail`, `ears`, `tempo` (speed of moves). `moves` lists what it does when idle: `groom`, `stretch`, `meow`, or [clips of its own](#clips). An empty list keeps it sitting.
 
 ### `effects`
 
@@ -182,7 +182,7 @@ Colours are three numbers from 0 to 1 in a model file, and `#rrggbb` in a recipe
 | `jelly` | A clear body: `{ clear, base, bubbles }`. `clear`, 0 to 0.8, is how much of the page shows through its middle; `base` is the radius it stands on, seen through the body; `bubbles` holds up to 12 of `[x, y, z, radius]` |
 | `eye`, `eyeSize` | `[x, z]` of the eye, and its half width and half height |
 | `mouth` | Height of the mouth |
-| `axis`, `round`, `capMiddle` | The y of the axis through the head, the radius at which the face is drawn, and the z from which the angles of `cap` are measured. The defaults fit a head like Kimera's |
+| `axis`, `round`, `capMiddle` | The y of the axis through the head, the radius at which the face is drawn, and the z from which the angles of `cap` are measured. The defaults fit a head like Hachiware Kimera's |
 | `iris` | Colour of the iris, with a round pupil. Without it the eye is a scribble of ink |
 | `sly` | 0 to 1: how far the upper lids slant. Default 1 |
 | `muzzle` | `grin` (default), `small`, a nose with a closed mouth, or `none` for a beak or mouth made of mesh |
@@ -198,7 +198,7 @@ A patch is an ellipsoid at `at` with half axes `size`, turned by `turn` degrees 
 
 ## Recipes
 
-A recipe says how a cat differs from Kimera. [`models/shorthair.recipe.json`](../models/shorthair.recipe.json) is the one to start from; [`models/ginger.recipe.json`](../models/ginger.recipe.json) is a smaller example.
+A recipe says how a cat differs from Hachiware Kimera. [`models/shorthair.recipe.json`](../models/shorthair.recipe.json) is the one to start from; [`models/ginger.recipe.json`](../models/ginger.recipe.json) is a smaller example.
 
 `CursorSprite.load()` takes a recipe as it is and builds the mesh in about a second. To spare a page that second, build the model file beforehand with [uv](https://docs.astral.sh/uv/):
 
@@ -215,5 +215,5 @@ uv run src/3d/sculpt.py my-cat.recipe.json --out my-cat.json
 | `shape.legs` | `width`, `claws` (`true` or `false`) |
 | `shape.ears` | `points` (from root to tip), `width`, `taper`, `flat` |
 | `shape.tail` | `points` (at least 8 of `[y, z]`), `radii` (`[position, radius]`), `tufts` |
-| `look` | As above; `null` removes what Kimera has |
+| `look` | As above; `null` removes what Hachiware Kimera has |
 | `style`, `effects` | As above |

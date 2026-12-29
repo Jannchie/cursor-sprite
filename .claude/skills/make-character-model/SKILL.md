@@ -38,7 +38,7 @@ description: Makes or changes a character model for Cursor Sprite, on four legs,
 4. Run it with `uv run models/<name>.py`, then `preview.py` as above. Repeat until it holds up from every side.
 5. Look at the moves in `dist/sheet.html`, which plays every clip and lets the character walk at any speed. Check that limbs do not pass through the body and that the feet stay on the floor.
 
-If Blender is installed and the shape is easier to model there, or the user has a model already, run it without a window (`blender -b file.blend -P script.py`) and write mesh, bones and clips in the layout of the format. `src/3d/bake_mochi.py` does this for Kimera. A mesh with the bones of the penguin or the slime can borrow their moves with `"base": "penguin"` or `"base": "slime"`. Ask before using a model by someone else, and keep its author and licence in the file.
+If Blender is installed and the shape is easier to model there, or the user has a model already, run it without a window (`blender -b file.blend -P script.py`) and write mesh, bones and clips in the layout of the format. `src/3d/bake_hachiware_kimera.py` does this for Kimera. A mesh with the bones of the penguin or the slime can borrow their moves with `"base": "penguin"` or `"base": "slime"`. Ask before using a model by someone else, and keep its author and licence in the file.
 
 ## What works in a recipe
 

@@ -66,7 +66,7 @@ Models to import as they are. [The demo page](https://cursor.jannchie.com/?lang=
 
 | Preview | Character | Build | Source | File |
 |---|---|---|---|---|
-| <img src="docs/examples/horned-chimera.webp" height="110" alt="That Kid"> | That Kid | Four legs | Unofficial fan model, personal use only | [horned-chimera.json](https://cursor.jannchie.com/models/horned-chimera.json) |
+| <img src="docs/examples/anoko.webp" height="110" alt="Anoko"> | Anoko | Four legs | Unofficial fan model, personal use only | [anoko.json](https://cursor.jannchie.com/models/anoko.json) |
 | <img src="docs/examples/ginger.webp" height="110" alt="Ginger"> | Ginger | Four legs | Made for this project, personal use only | [ginger.json](https://cursor.jannchie.com/models/ginger.json) |
 | <img src="docs/examples/faputa.webp" height="110" alt="Faputa"> | Faputa | Two legs and four arms; runs on all of them | Changed from [a model by DimitriyArts](https://sketchfab.com/3d-models/acadaa63eaa241ff81952352e3dca34b), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [faputa.json](https://cursor.jannchie.com/models/faputa.json) |
 | <img src="docs/examples/maa.webp" height="110" alt="Maaa-san"> | Maaa-san | No legs; glides upright | Changed from [a model by Hasksoft](https://sketchfab.com/3d-models/maa-san-made-in-abyss-dd28e4eb4d6a4941beeb847e05d71664), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [maa.json](https://cursor.jannchie.com/models/maa.json) |
@@ -95,9 +95,9 @@ Copy [`dist/cursor-sprite.js`](dist/cursor-sprite.js) into the site and start it
 | Option | Default | |
 |---|---|---|
 | `size` | `200` | Size of the character in CSS pixels |
-| `coat` | `shorthair` | The character: `shorthair` (American Shorthair), `kimera`, `penguin`, which goes on two legs and slides on its belly when in a hurry, or `slime`, which has no legs and hops. Kimera comes in any colour: `kimera#f0563a` |
+| `coat` | `shorthair` | The character: `shorthair` (American Shorthair), `hachiware-kimera`, `penguin`, which goes on two legs and slides on its belly when in a hurry, or `slime`, which has no legs and hops. Hachiware Kimera comes in any colour: `hachiware-kimera#f0563a` |
 | `count` | none | Number of characters, up to 30. They keep their distance and avoid one another on the way; `cat.count` can be changed at any time |
-| `coats` | none | Characters for a mixed flock, dealt in turn, such as `['shorthair', 'kimera']`. Set `cat.cast` to a list to say one by one who is there |
+| `coats` | none | Characters for a mixed flock, dealt in turn, such as `['shorthair', 'hachiware-kimera']`. Set `cat.cast` to a list to say one by one who is there |
 | `sleepAfter` | `20000` | Milliseconds of rest before it falls asleep |
 | `dizzyAfter` | `2` | Turns of the pointer around the character that make it dizzy; `0` never does |
 | `footprints` | `false` | Leave footprints that fade after a few seconds |
@@ -127,6 +127,6 @@ The interactions and their implementation draw heavily on [Cat cursor](https://w
 
 The code is released under the [MIT License](LICENSE), with three exceptions:
 
-- **The characters' likeness**: the character designs, `assets/mochi/`, `models/` except the two files below, `docs/demo.gif` and the model data embedded in `dist/cursor-sprite.js` are not covered by the MIT License, and no permission to reuse them is granted, except that the files under [Examples](#examples) may be downloaded and imported for personal use.
+- **The characters' likeness**: the character designs, `assets/hachiware-kimera/`, `models/` except the two files below, `docs/demo.gif` and the model data embedded in `dist/cursor-sprite.js` are not covered by the MIT License, and no permission to reuse them is granted, except that the files under [Examples](#examples) may be downloaded and imported for personal use.
 - **Cute Little Kitty**: `assets/cute-little-kitty/`, the model in `dist/cursor-sprite-classic.js`, `dist/sticker-cat.*`, `orig_texture.png`, `uv.json` are, or derive from, [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) by Diskette96, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [CREDITS](assets/cute-little-kitty/CREDITS.md).
 - **Faputa and Maaa-san**: `models/faputa.json` is changed from [a model by DimitriyArts](https://sketchfab.com/3d-models/acadaa63eaa241ff81952352e3dca34b) and `models/maa.json` from [a model by Hasksoft](https://sketchfab.com/3d-models/maa-san-made-in-abyss-dd28e4eb4d6a4941beeb847e05d71664), both under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): meshes and colours adjusted, bones and moves added. The characters belong to the creators of Made in Abyss.

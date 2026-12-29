@@ -27,7 +27,7 @@ test('a model is kept as it came, replaced under the same name, and removed', ()
 test('nothing is written, read or removed outside the folder', () => {
   const dir = fresh(), models = createModels(dir), outside = join(dir, '..', 'settings.json')
   writeFileSync(outside, 'mine')
-  for (const name of ['../settings', '..\\settings', 'a/b', 'a.b', 'Ginger', '', '-a', 'a'.repeat(33), 'con', 'com1', 'kimera', 'mochi', 'white', null, undefined, 7, ['ginger'], {}]) {
+  for (const name of ['../settings', '..\\settings', 'a/b', 'a.b', 'Ginger', '', '-a', 'a'.repeat(33), 'con', 'com1', 'hachiware-kimera', 'kimera', 'white', null, undefined, 7, ['ginger'], {}]) {
     assert.equal(isModelName(name), false)
     assert.throws(() => models.save(name, '{}'))
     assert.equal(models.read(name), null)

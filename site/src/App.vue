@@ -186,7 +186,7 @@ onMounted(async () => {
             </button>
           </div>
         </div>
-        <div v-if="members[picked].id === 'kimera'" class="colours" role="group" :aria-label="T.colour">
+        <div v-if="members[picked].id === 'hachiware-kimera'" class="colours" role="group" :aria-label="T.colour">
           <button v-for="c in COLOURS" :key="c" class="colour" type="button" :aria-label="c" :aria-pressed="colour === c" :style="{ background: c }" @click="colour = c" />
           <RColorField v-model="colour" :label="T.colour" class="own-colour" />
         </div>

@@ -1,10 +1,10 @@
-"""Bake the original chibi cat "Mochi" into data for the real-time renderer.
+"""Bake the original chibi cat "Hachiware Kimera" into data for the real-time renderer.
 
-blender -b -P src/3d/bake_mochi.py -- --out build/mochi
+blender -b -P src/3d/bake_hachiware_kimera.py -- --out build/hachiware-kimera
 
-Opens assets/mochi/mochi.blend (made by mochi_build.py), paints it in flat vertex colours,
+Opens assets/hachiware-kimera/hachiware-kimera.blend (made by hachiware_kimera_build.py), paints it in flat vertex colours,
 poses every clip on its rig and writes mesh, bones and clips as local bone matrices to
-mochi.json. The page draws it flat, turns it to any heading and blends between clips.
+hachiware-kimera.json. The page draws it flat, turns it to any heading and blends between clips.
 
 The model faces -Y, the floor is z = 0. Same bone names as the old kitty, so gait.js,
 blend.js and sprite.js drive it unchanged (walking and running are not baked at all).
@@ -30,11 +30,11 @@ LID_SINK = 0.105  # how far the lid shells slide into the head to open the eyes
 TAIL_BONES = [f"Bone.{n:03d}" for n in range(30, 37)]  # Bone.015..Bone.021 are in use elsewhere
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--out", default="build/mochi")
+ap.add_argument("--out", default="build/hachiware-kimera")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 os.makedirs(args.out, exist_ok=True)
 
-rig, mesh = open_model("mochi/mochi.blend", TAIL_BONES)
+rig, mesh = open_model("hachiware-kimera/hachiware-kimera.blend", TAIL_BONES)
 
 # ---------------------------------------------------------------- colours
 
@@ -506,8 +506,8 @@ def export():
 
     clips["ball"]["round"] = bones.roll(ball)
     ink = PALETTE["ink"]
-    bones.write(os.path.join(args.out, "mochi.json"), LIDS, home, closed, clips, stream, dict(pos=pos, nor=nor, tex=tex, bone=bone, weight=weight, tris=tris),
-                reach=REACH, line=ink, ink=ink, lash=ink, defaultCoat="kimera", top=[0, 0.68, 0], mouthpos=[0, -0.50, FACE["mouth"]],
+    bones.write(os.path.join(args.out, "hachiware-kimera.json"), LIDS, home, closed, clips, stream, dict(pos=pos, nor=nor, tex=tex, bone=bone, weight=weight, tris=tris),
+                reach=REACH, line=ink, ink=ink, lash=ink, defaultCoat="hachiware-kimera", top=[0, 0.68, 0], mouthpos=[0, -0.50, FACE["mouth"]],
                 look=dict(FACE, mark=PALETTE["mark"], fur=PALETTE["fur"], tongue=PALETTE["tongue"]), paint=pack(paint.ravel(), 4096))
 
 

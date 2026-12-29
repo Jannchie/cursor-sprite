@@ -24,7 +24,7 @@
     for (const [name, others] of Object.entries(STAND_INS)) {
       if (out[name]) continue
       const from = others.find((n) => out[n]), { tracks, count, front, turn } = out[from]
-      const { seconds, loop, stride, round } = { ...(bases.kimera?.clips[name] || out[from]), ...(name === 'drag' && out[from].stride && { stride: out[from].stride }) }
+      const { seconds, loop, stride, round } = { ...(bases['hachiware-kimera']?.clips[name] || out[from]), ...(name === 'drag' && out[from].stride && { stride: out[from].stride }) }
       out[name] = /^paw/.test(name) && /^paw/.test(from) ? out[from] : { count, tracks, front, turn: /^paw/.test(from) ? turn : undefined, seconds, loop, stride, round }
     }
     return out
@@ -41,7 +41,10 @@
   }
 
   /** Whose bones and moves a file goes by, unless it has its own. */
-  const baseOf = (file) => (LENDERS.includes(file?.base ?? 'kimera') ? bases[file?.base ?? 'kimera'] : undefined)
+  const baseOf = (file) => {
+    const name = file?.base === undefined || file?.base === 'kimera' ? 'hachiware-kimera' : file.base // the short name is that of 0.1.6
+    return LENDERS.includes(name) ? bases[name] : undefined
+  }
 
   /** Everything that is wrong with a model file, in words; an empty list means it will load. */
   function check(file, base = baseOf(file)) {

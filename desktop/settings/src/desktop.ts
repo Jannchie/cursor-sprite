@@ -1,7 +1,7 @@
 /** 主进程给的接口，见 main/settings-preload.cjs */
 export type Breed = keyof typeof import('../../shared/characters.js').FILES
-/** Kimera 可以带颜色；own: 开头的是导入的模型 */
-export type Look = Breed | `kimera#${string}` | `own:${string}`
+/** Hachiware Kimera 可以带颜色；own: 开头的是导入的模型 */
+export type Look = Breed | `hachiware-kimera#${string}` | `own:${string}`
 
 export interface Cat {
   /** 桌面上的每一只，至少一只 */

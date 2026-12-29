@@ -6,7 +6,7 @@ import { type Breed, desktop, type Model } from './desktop'
 interface Painter {
   createView(unit: number, ratio?: number, coat?: string): {
     canvas: HTMLCanvasElement
-    /** 换毛色；Kimera 可以带颜色：kimera#rrggbb */
+    /** 换毛色；Hachiware Kimera 可以带颜色：hachiware-kimera#rrggbb */
     wear(coat: string): void
     draw(pose: Float32Array, heading: number, look: { yaw: number; nod: number }, face: { shut: number }): unknown
     dispose(): void
