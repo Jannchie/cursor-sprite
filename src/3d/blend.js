@@ -68,21 +68,6 @@
     }
   }
 
-  /** Move `pose` a share `k` of the way to `other`, bone by bone. */
-  function toward(pose, other, k) {
-    for (let b = 0; b < BONES; b++) {
-      const o = b * 12
-      read(A, pose, o)
-      read(B, other, o)
-      between(T, A, B)
-      const angle = Math.hypot(T[0], T[1], T[2]), s = angle < 1e-6 ? k / 2 : Math.sin((angle * k) / 2) / angle
-      times(Q, T[0] * s, T[1] * s, T[2] * s, Math.cos((angle * k) / 2), A)
-      for (let i = 0; i < 4; i++) A[i] = Q[i]
-      for (let i = 0; i < 6; i++) A[4 + i] += T[3 + i] * k
-      write(pose, o, A)
-    }
-  }
-
   // A bone as [turn x y z w, shift x y z, size x y z]
   const A = new Float32Array(10), B = new Float32Array(10), C = new Float32Array(10), Q = new Float32Array(4), T = new Float32Array(9), U = new Float32Array(9)
 
