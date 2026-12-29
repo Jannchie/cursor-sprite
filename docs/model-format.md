@@ -58,7 +58,7 @@ A field that is left out is borrowed from Kimera, so `dist/kitty.js` has to be l
 | `ink`, `line`, `lash` | Colours of the outline, inner lines and lashes, as three numbers from 0 to 1 |
 | `reach`, `pivot`, `top`, `mouthpos` | How far a paw reaches, the turning point, the top of the head and the mouth |
 
-A skeleton of its own needs all of `parents`, `rig`, `head`, `lids`, `bind`, `home`, `closed`, `stream` and `clips`, with every clip that Kimera has, except that `hide` may be left out. `cry` and `cheer` may be added.
+A skeleton of its own needs all of `parents`, `rig`, `head`, `lids`, `bind`, `home`, `closed`, `stream` and `clips`, with every clip that Kimera has, except that `hide` may be left out. `cry`, `cheer`, `wall` and `roof` may be added.
 
 ### Two legs
 
@@ -88,6 +88,7 @@ All three are optional.
 - `hide` is a loop for while a password is typed: the model has its back to the field, often facing the viewer, covers its eyes and keeps still. Without it, `sit` is shown.
 - `cry` is played once when the model is woken. Without it, the model jumps up with its fur on end.
 - `cheer` is a loop shown now and then in place of `stand` while the model runs; it goes round once with every two steps.
+- `wall` and `roof` are loops for while the pointer is at a side or at the top of the window: leaning on a wall 0.42 before it, and reaching up to what is above it.
 - A clip may have `front`, a number from 0 to 1 for each of its samples: how far the model has turned to the viewer by then, whichever way it stood. At 1 it also takes its eyes off the pointer and looks at the viewer.
 
 `dist/sheet.html` plays every clip of a model, and lets it walk at any speed.

@@ -8,6 +8,7 @@
   const EYE = 0.15 // further than this and the iris slides out of sight
   const TEXT = 'input,textarea,[contenteditable]'
 
+  const FOURFOOTED = 'FL' in RIG.legs
   const HIDE = CLIPS.hide ? 'hide' : 'sit' // how it looks away; a model need not have a move for it
   const secrets = new WeakSet()
   /** The field the focus is in, if what is typed there is a secret. It stays one when the page shows its text. Nothing is read from it. */
@@ -210,6 +211,7 @@
     let edge = null, scratch = 0, kick = 0
     let shy = !!modest, told = false, away = 0, peep = 0, side = 1, cover = null // told: the page says so itself; cover: what not to stand on
     let spell = 0, glad = false // see cheer()
+    let manner = '', dressed = '' // a clip that is shown in place of standing, this frame and the last
     const feel = { pupil: 23, swirl: 0, puff: 0, attention: 1, glance: 1 } // wanted
     const felt = { pupil: new Spring(15, 0.7), swirl: new Spring(12, 1), puff: new Spring(16, 0.55), attention: new Spring(8, 1), glance: new Spring(9, 1) }
     felt.pupil.x = 23
@@ -327,6 +329,7 @@
       const w = cat.want
       for (const k in w) w[k] = 0
       if (!strike) blows.length = 0
+      manner = ''
       Object.assign(feel, { pupil: 23, swirl: 0, puff: 0, attention: 1, glance: 1 })
 
       if (CLIPS.cheer) cheer(dt)
@@ -645,11 +648,10 @@
     /** Now and then it runs with its arms thrown up: half of the time, decided anew every few steps. */
     function cheer(dt) {
       const runs = !clip && mode !== 'dizzy' && cat.speed > (spell > 0 ? 1.4 : 2.4)
-      const was = glad
       spell = runs ? spell - dt : 0
       if (!runs) glad = false
       else if (spell <= 0) { glad = !glad && Math.random() < 0.5; spell = 1.2 + Math.random() * 1.4 }
-      if (glad !== was && !clip) blend.cut(0.3)
+      if (glad) manner = 'cheer'
     }
 
     /** Woken: up in the air with every hair on end, then rather embarrassed. A model with a clip for it cries instead. */
@@ -843,12 +845,14 @@
       const side = near[0]
       const n = { right: 0, left: Math.PI, bottom: Math.PI / 2, top: -Math.PI / 2 }[side]
       const c = Math.cos(n), s = Math.sin(n)
-      const up = side === 'bottom' ? 0 : 0.48 // how high the paws go
+      const roof = side === 'top', own = side === 'bottom' ? '' : roof ? 'roof' : 'wall' // a model may have clips of its own for it
+      const up = side === 'bottom' ? 0 : roof && !FOURFOOTED ? ('HL' in RIG.legs ? 1.3 : 1) : 0.48 // how high the paws go; who stands upright keeps its head in sight
+      const off = FOURFOOTED || side === 'bottom' ? 0.5 : roof ? 0.1 : CLIPS.wall ? 0.36 : 0.46 // and how far from it it stands
       const [W, H] = [innerWidth / unit, innerHeight / SIN / unit]
       // Where paws at that height appear to touch the edge.
       const ex = side === 'right' ? W - 0.06 : side === 'left' ? 0.06 : clamp(mx / unit, 0.6, W - 0.6)
       const ez = side === 'bottom' ? H - 0.1 : side === 'top' ? (up * COS) / SIN + 0.12 : clamp(my / SIN / unit, 1.9, H - 0.3)
-      const [sx, sz] = [ex - c * 0.5, ez - s * 0.5]
+      const [sx, sz] = [ex - c * off, ez - s * off]
       const gap = Math.hypot(sx - cat.x, sz - cat.z)
       if (mode !== 'edge' || edge?.side !== side) { enter('edge'); edge = { side, there: false }; cat.grip = null; strike = '' }
       const w = cat.want
@@ -860,7 +864,7 @@
         return true
       }
       edge.there = true
-      if (Math.abs(wrap(n - cat.heading)) < 0.25) { if (side === 'bottom') { w.lean = 0.6; w.crouch = 0.4 } else w.rear = 1 }
+      if (Math.abs(wrap(n - cat.heading)) < 0.25) { if (side === 'bottom') { w.lean = 0.6; w.crouch = 0.4 } else if (CLIPS[own]) manner = own; else w.rear = FOURFOOTED ? 1 : 0.6 }
       go(dt, { far: false, face: n })
       if (Math.abs(wrap(n - cat.heading)) > 0.25 || Math.abs(cat.speed) > 0.5) return true
       scratch += dt
@@ -922,8 +926,9 @@
       } else {
         stood += dt / CLIPS.stand.seconds
         if (closing && (closing.time += dt * (1 + 0.15 * Math.abs(cat.speed))) >= CLIPS[closing.name].seconds) { closing = null; stood = 0 }
+        if (manner !== dressed) { dressed = manner; blend.cut(0.3) }
         if (closing) sample(pose, closing.name, closing.time / CLIPS[closing.name].seconds)
-        else if (glad) sample(pose, 'cheer', cat.phase)
+        else if (manner) sample(pose, manner, manner === 'cheer' ? cat.phase : (scratch / CLIPS[manner].seconds) % 1)
         else sample(pose, 'stand', stood)
         cat.pose(pose, dt, blend)
       }
