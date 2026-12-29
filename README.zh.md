@@ -11,7 +11,9 @@
   </p>
 </p>
 
-跟随鼠标指针的 3D 角色，可用于网页，也可在整个 Windows 桌面上运行。内置猫、企鹅与史莱姆，并支持自制模型。网页版为单个 JavaScript 文件，无依赖。
+跟随鼠标指针的 3D 角色，可用于网页，也可在整个 Windows 桌面上运行。网页版为单个 JavaScript 文件，无依赖。
+
+**可以制作并导入任意喜欢的角色**：向 AI 描述角色或附上照片，即可得到能够导入的模型文件；也可使用三维软件制作的模型。内置角色有猫、企鹅与史莱姆。[制作方法](#制作并导入任意角色)
 
 ![猫跟随指针、跳跃、伸爪、翻滚、眩晕、睡觉，以及一群猫](docs/demo.gif)
 
@@ -21,6 +23,28 @@
 - 点击时伸爪拍打指针，滚动滚轮时随之翻滚
 - 画布不接收指针事件，不影响点击、链接与文本选择
 - 在仅支持触屏的设备上，或系统要求减少动态效果时，不启动
+
+## 制作并导入任意角色
+
+角色不限于内置的几种，制作方式有两种：
+
+- **由 AI 制作**：适用于四足体型，无需三维软件。
+- **由三维软件制作**：适用于任意体型，包括双足与无足，按[模型格式](docs/model-format.md)导出。
+
+由 AI 制作时，在以下 prompt 末尾描述喜欢的角色，也可附上照片：
+
+```text
+阅读 https://cursor.jannchie.com/character-prompt.txt 并按其要求回答。我想要的角色：一只胖橘猫，折耳
+```
+
+如果 AI 无法访问网页，可改为复制[完整 prompt](docs/character-prompt.txt)。AI 会给出一个 `.json` 文件。两种方式得到的文件都可在 Windows 版（0.1.3 起）的设置窗口或[演示页面](https://cursor.jannchie.com)导入，也可在代码中载入：
+
+```js
+const name = await CursorSprite.load('my-cat.json') // 地址、File 对象或文本
+CursorSprite.start({ coat: name })
+```
+
+[模型格式](docs/model-format.md)说明这种配方，以及可由三维软件导出的完整模型文件。[make-character-model](.claude/skills/make-character-model/SKILL.md) skill 可让 Claude Code 制作模型并从各个角度检查。
 
 ## 桌面版
 
@@ -59,23 +83,6 @@
 [`dist/cursor-sprite-classic.js`](dist/cursor-sprite-classic.js) 包含早期版本的猫 `black`、`white`、`tuxedo`，接口相同。同时加载两个文件后，所有外形均可混合成群。
 
 `cat.play(name)` 播放指定动作：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` 在角色头顶显示加载指示。其他需要保密的场合可调用 `cat.lookAway(true)` 使角色背过身，`cat.lookAway(false)` 恢复。
-
-### 自制模型
-
-无需三维软件，任何 AI 对话工具都可以设计四足体型的角色；其他体型需要完整的模型文件。在以下 prompt 末尾描述想要的角色，也可附上照片：
-
-```text
-阅读 https://cursor.jannchie.com/character-prompt.txt 并按其要求回答。我想要的角色：一只胖橘猫，折耳
-```
-
-如果 AI 无法访问网页，可改为复制[完整 prompt](docs/character-prompt.txt)。AI 会给出一个 `.json` 文件，可在 Windows 版（0.1.3 起）的设置窗口或[演示页面](https://cursor.jannchie.com)导入，也可在代码中载入：
-
-```js
-const name = await CursorSprite.load('my-cat.json') // 地址、File 对象或文本
-CursorSprite.start({ coat: name })
-```
-
-[模型格式](docs/model-format.md)说明这种配方，以及可由三维软件导出的完整模型文件。[make-character-model](.claude/skills/make-character-model/SKILL.md) skill 可让 Claude Code 制作模型并从各个角度检查。
 
 ## 外部资源
 

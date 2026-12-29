@@ -11,7 +11,9 @@
   </p>
 </p>
 
-3D characters that follow the mouse pointer, across a web page or the whole Windows desktop: cats, a penguin, a slime, and any made by users. For the web it is one JavaScript file with no dependencies.
+3D characters that follow the mouse pointer, across a web page or the whole Windows desktop. For the web it is one JavaScript file with no dependencies.
+
+**Any character can be made and imported**: describe one to an AI, or show it a photo, and it answers with a model file to import. Models made in 3D software work as well. Cats, a penguin and a slime are built in. [How to make one](#make-and-import-any-character)
 
 ![A cat following the pointer, jumping, pawing, rolling, dizzy, asleep, and a flock of cats](docs/demo.gif)
 
@@ -21,6 +23,28 @@ Each character is a rigged 3D model drawn with ink outlines in WebGL2. The gait 
 - Paws at the pointer on click and rolls with the mouse wheel
 - Clicks, links and text selection keep working; the canvas ignores pointer events
 - Stays off on touch-only devices and when reduced motion is requested
+
+## Make and import any character
+
+The built-in characters are only a start. There are two ways to make another:
+
+- **With an AI**: for characters on four legs. No 3D software is involved.
+- **With 3D software**: for any build, on two legs or none included, exported in the [model format](docs/model-format.md).
+
+For the first, describe the character at the end of this prompt, or add a photo of one:
+
+```text
+Read https://cursor.jannchie.com/character-prompt.txt and follow it. The character I want: a chubby orange cat with folded ears
+```
+
+For an AI without web access, copy the [whole prompt](docs/character-prompt.txt) instead. The AI answers with a `.json` file. Import the file, made either way, in the settings of the Windows app (0.1.3 or later) or on [the demo page](https://cursor.jannchie.com), or load it in code:
+
+```js
+const name = await CursorSprite.load('my-cat.json') // an address, a File or the text itself
+CursorSprite.start({ coat: name })
+```
+
+[Model format](docs/model-format.md) describes these recipes and the complete model files that 3D software can export. The [make-character-model](.claude/skills/make-character-model/SKILL.md) skill lets Claude Code build a model and check it from every side.
 
 ## Desktop app
 
@@ -59,23 +83,6 @@ Copy [`dist/cursor-sprite.js`](dist/cursor-sprite.js) into the site and start it
 [`dist/cursor-sprite-classic.js`](dist/cursor-sprite-classic.js) holds the earlier cats, `black`, `white` and `tuxedo`, with the same API. When both files are loaded, all coats can share a flock.
 
 `cat.play(name)` requests a move: `groom`, `stretch`, `meow`, `purr` or `fall`. `cat.loading(true)` shows a spinner above the character. `cat.lookAway(true)` turns it away for anything else that is private, until `cat.lookAway(false)`.
-
-### Your own character
-
-Any AI chat can design a character on four legs; no 3D software is involved. Any other build needs a complete model file. Describe the character at the end of this prompt, or add a photo of one:
-
-```text
-Read https://cursor.jannchie.com/character-prompt.txt and follow it. The character I want: a chubby orange cat with folded ears
-```
-
-For an AI without web access, copy the [whole prompt](docs/character-prompt.txt) instead. The AI answers with a `.json` file. Import it in the settings of the Windows app (0.1.3 or later) or on [the demo page](https://cursor.jannchie.com), or load it in code:
-
-```js
-const name = await CursorSprite.load('my-cat.json') // an address, a File or the text itself
-CursorSprite.start({ coat: name })
-```
-
-[Model format](docs/model-format.md) describes these recipes and the complete model files that 3D software can export. The [make-character-model](.claude/skills/make-character-model/SKILL.md) skill lets Claude Code build a cat and check it from every side.
 
 ## External resources
 

@@ -83,4 +83,5 @@ section > * { min-width: 0 }
   .shy { flex: 1 1 100% }
   .shy input { flex: 1 }
 }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
 @media (prefers-reduced-motion: reduce) { .cat canvas, .member::before { transition: none } }

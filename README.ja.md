@@ -11,7 +11,9 @@
   </p>
 </p>
 
-マウスポインターを追いかける 3D キャラクター。ウェブページ上でも、Windows のデスクトップ全体でも動作する。猫、ペンギン、スライムを内蔵し、自作モデルにも対応する。ウェブ版は単一の JavaScript ファイルで、依存関係はない。
+マウスポインターを追いかける 3D キャラクター。ウェブページ上でも、Windows のデスクトップ全体でも動作する。ウェブ版は単一の JavaScript ファイルで、依存関係はない。
+
+**好きなキャラクターを自由に作って読み込める**。AI に説明するか写真を渡すと、読み込み可能なモデルファイルが得られる。3D ソフトで作ったモデルも使える。猫、ペンギン、スライムを内蔵する。[作り方](#好きなキャラクターを作って読み込む)
 
 ![ポインターを追い、跳び、手を出し、転がり、目を回し、眠る猫と、猫の群れ](docs/demo.gif)
 
@@ -21,6 +23,28 @@
 - クリックでポインターに手を出し、ホイール操作で転がる
 - キャンバスはポインターイベントを受け取らず、クリック、リンク、テキスト選択を妨げない
 - タッチ専用端末、および視差効果を減らす設定が有効な環境では起動しない
+
+## 好きなキャラクターを作って読み込む
+
+内蔵のキャラクター以外も、次の二つの方法で作れる。
+
+- **AI で作る**：四足の体型に対応する。3D ソフトは不要。
+- **3D ソフトで作る**：二足や足のないものを含め、あらゆる体型に対応する。[モデル形式](docs/model-format.md)（英語）で書き出す。
+
+AI で作る場合は、次のプロンプトの末尾に好きなキャラクターを書く。写真を添えてもよい。
+
+```text
+https://cursor.jannchie.com/character-prompt.txt を読み、その指示に従ってください。作りたいキャラクター：太った茶トラで、耳が折れている
+```
+
+ウェブを閲覧できない AI には、[プロンプトの全文](docs/character-prompt.txt)をコピーして渡す。AI は `.json` ファイルを返す。どちらの方法で作ったファイルも、Windows 版（0.1.3 以降）の設定画面または[デモページ](https://cursor.jannchie.com)で読み込む。コードからも読み込める。
+
+```js
+const name = await CursorSprite.load('my-cat.json') // アドレス、File、またはテキスト
+CursorSprite.start({ coat: name })
+```
+
+[モデル形式](docs/model-format.md)（英語）に、このレシピと、3D ソフトから書き出せる完全なモデルファイルの仕様を記載している。[make-character-model](.claude/skills/make-character-model/SKILL.md) スキルを使うと、Claude Code がモデルを作成し、あらゆる角度から確認できる。
 
 ## デスクトップ版
 
@@ -59,23 +83,6 @@
 [`dist/cursor-sprite-classic.js`](dist/cursor-sprite-classic.js) は初期版の猫 `black`、`white`、`tuxedo` を収め、API は共通である。両方のファイルを読み込むと、すべての外見を一つの群れに混在させられる。
 
 `cat.play(name)` で動作を指定する：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` は頭上に読み込み表示を出す。ほかに見せたくない場面では `cat.lookAway(true)` で背を向けさせ、`cat.lookAway(false)` で戻す。
-
-### 自作モデル
-
-3D ソフトは不要で、AI チャットに四足のキャラクターを設計させることができる。それ以外の体型には、完全なモデルファイルが必要である。次のプロンプトの末尾に作りたいキャラクターを書く。写真を添えてもよい。
-
-```text
-https://cursor.jannchie.com/character-prompt.txt を読み、その指示に従ってください。作りたいキャラクター：太った茶トラで、耳が折れている
-```
-
-ウェブを閲覧できない AI には、[プロンプトの全文](docs/character-prompt.txt)をコピーして渡す。AI が作った `.json` ファイルは、Windows 版（0.1.3 以降）の設定画面または[デモページ](https://cursor.jannchie.com)で読み込む。コードからも読み込める。
-
-```js
-const name = await CursorSprite.load('my-cat.json') // アドレス、File、またはテキスト
-CursorSprite.start({ coat: name })
-```
-
-[モデル形式](docs/model-format.md)（英語）に、このレシピと、3D ソフトから書き出せる完全なモデルファイルの仕様を記載している。[make-character-model](.claude/skills/make-character-model/SKILL.md) スキルを使うと、Claude Code がモデルを作成し、あらゆる角度から確認できる。
 
 ## 外部リソース
 

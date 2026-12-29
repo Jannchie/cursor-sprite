@@ -121,9 +121,20 @@ onMounted(async () => {
       <p class="lead">{{ T.lead }}<template v-if="touch"><br>{{ T.tap }}</template></p>
       <div class="links">
         <a class="btn btn--primary" :href="`${REPO}/releases/latest`">{{ T.get }}</a>
+        <a class="btn" href="#own">{{ T.make }}</a>
         <a class="btn" :href="REPO">GitHub</a>
       </div>
     </header>
+
+    <section id="own">
+      <h2>{{ T.own }}</h2>
+      <div>
+        <p class="how">{{ T.how }}</p>
+        <p class="more own"><RButton :copy="PROMPT" :copied-label="T.copied">{{ T.prompt }}</RButton><a class="btn" :href="`${REPO}/blob/main/docs/model-format.md`">{{ T.format }}</a></p>
+        <RDropzone :label="T.load" accept=".json,.txt" multiple :disabled="busy" @files="take">{{ busy ? T.busy : T.load }}</RDropzone>
+        <p v-if="wrong" class="wrong" role="alert">{{ wrong }}</p>
+      </div>
+    </section>
 
     <section>
       <h2>{{ T.web }}</h2>
@@ -159,16 +170,6 @@ onMounted(async () => {
           <div><span>{{ T.footprints }}</span><RSwitch v-model="footprints" :label="T.footprints" /></div>
           <div><span>{{ T.shy }}</span><span class="shy"><input type="password" autocomplete="off" :placeholder="T.tryShy" :aria-label="T.tryShy"><RSwitch v-model="shy" :label="T.shy" /></span></div>
         </div>
-      </div>
-    </section>
-
-    <section>
-      <h2>{{ T.own }}</h2>
-      <div>
-        <p class="how">{{ T.how }}</p>
-        <p class="more own"><RButton :copy="PROMPT" :copied-label="T.copied">{{ T.prompt }}</RButton><a class="btn" :href="`${REPO}/blob/main/docs/model-format.md`">{{ T.format }}</a></p>
-        <RDropzone :label="T.load" accept=".json,.txt" multiple :disabled="busy" @files="take">{{ busy ? T.busy : T.load }}</RDropzone>
-        <p v-if="wrong" class="wrong" role="alert">{{ wrong }}</p>
       </div>
     </section>
   </main>
