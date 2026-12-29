@@ -257,8 +257,8 @@
       const bad = []
       const known = (o, keys, where) => { for (const k of Object.keys(o)) if (!keys.includes(k)) bad.push(`${where} has no "${k}"; there are ${keys.join(', ')}`) }
       const list = (v, least, most, size, from, to) => Array.isArray(v) && v.length >= least && v.length <= most && v.every((p) => Array.isArray(p) && p.length === size && p.every((c) => c >= from && c <= to))
-      known(recipe, ['name', 'title', 'author', 'license', 'palette', 'shape', 'look', 'style'], 'a recipe')
-      for (const k of ['palette', 'shape', 'look', 'style']) if (k in recipe && !isObject(recipe[k])) return [...bad, `"${k}" must be an object`]
+      known(recipe, ['name', 'title', 'author', 'license', 'palette', 'shape', 'look', 'style', 'effects'], 'a recipe')
+      for (const k of ['palette', 'shape', 'look', 'style', 'effects']) if (k in recipe && !isObject(recipe[k])) return [...bad, `"${k}" must be an object`]
       const { palette = {}, shape = {}, look = {} } = recipe
       known(palette, Object.keys(PALETTE), '"palette"')
       for (const [k, v] of Object.entries(palette)) if (!isColour(v)) bad.push(`"palette.${k}" must be a colour like "#f3a64f"`)
@@ -326,7 +326,7 @@
       if (!same(tail.points.slice(0, 7), SHAPE.tail.points.slice(0, 7))) for (let i = 1; i < 7; i++) joints[`tail${i + 1}`] = [0, ...tail.points[i - 1]]
       return {
         format: 'cursor-sprite/1', name: recipe.name, title: recipe.title || recipe.name, author: recipe.author || 'Not stated', license: recipe.license || 'Not stated',
-        ...(Object.keys(joints).length && { joints }), ...(recipe.style && { style: recipe.style }), ink: colours.ink, look, count,
+        ...(Object.keys(joints).length && { joints }), ...(recipe.style && { style: recipe.style }), ...(recipe.effects && { effects: recipe.effects }), ink: colours.ink, look, count,
         pos: shorts(pos, 8192), nor: shorts(normals(pos, tris), 32767), tex: shorts(tex, 32767), paint: shorts(paint, 4096),
         bone: base64(bone), weight: base64(weight), tris: base64(Uint16Array.from(tris)),
       }

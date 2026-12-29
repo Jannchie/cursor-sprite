@@ -54,11 +54,38 @@ A field that is left out is borrowed from Kimera, so `dist/cursor-sprite.js` has
 | `base` | Whose bones and moves to borrow: `kimera` (default), `penguin` for a [biped](#two-legs), or `slime` for a [body without legs](#no-legs) |
 | `joints` | `{ name: [x, y, z] }`: joints that sit elsewhere than in Kimera. The borrowed moves are adapted. Names: `hips`, `chest`, `head`, `jaw`, `tail1`–`tail7`, `earL`, `earL2`, `earR`, `earR2`, and `HL`, `HR`, `FL`, `FR`, each also with `knee` and `foot` |
 | `style` | How it moves, see below |
+| `effects` | What appears around it, such as the Zs when it sleeps, see [below](#effects) |
 | `look` | The face and markings, see below. Without it the cat has no drawn face |
 | `ink`, `line`, `lash` | Colours of the outline, inner lines and lashes, as three numbers from 0 to 1 |
 | `reach`, `pivot`, `top`, `mouthpos` | How far a paw reaches, the turning point, the top of the head and the mouth |
 
-A skeleton of its own needs all of `parents`, `rig`, `head`, `lids`, `bind`, `home`, `closed`, `stream` and `clips`, with every clip that Kimera has, except that `hide` may be left out. `cry`, `cheer`, `wall` and `roof` may be added.
+A skeleton of its own needs all of `parents`, `rig`, `head`, `lids`, `bind`, `home`, `closed`, `stream` and `clips`. Of the [clips](#clips) only `stand` is required.
+
+### Clips
+
+A model with a skeleton of its own needs `stand`; everything else is optional. For a clip that is missing, the nearest one the model has is shown.
+
+| Clip | Played | Without it |
+|---|---|---|
+| `stand`, `sit` | as a loop | `sit`: `stand` |
+| `walk`, `run` | as a loop, in place of the gait the engine works out | the engine moves the legs, or the body hops |
+| `pawL`, `pawR`, `paws` | once, on a click and a double click | one of the others, then `stand` |
+| `drag` | by the way it is dragged | `walk`, then `stand` |
+| `curl`, `ball` | once, then by the way it rolls | `stand` |
+| `settle`, `lie`, `toSide`, `toBelly` | once, on the way to `sit`, `sleep`, `side` and `belly` | the clip they lead to |
+| `sleep`, `side`, `belly` | as loops, deeper and deeper asleep | `sit` |
+| `fall` | once, when it is dizzy | `stand` |
+| `groom`, `stretch`, `meow`, `purr` | once, when idle or asked for | left out when idle |
+| `hide`, `cry`, `cheer`, `wall`, `roof` | see [below](#loose-parts-shading-and-ways-in-and-out) | see there |
+| any other name | once, when idle, if `style.moves` lists it | |
+
+Each clip has `count`, the number of samples, and `tracks`. It also has `seconds`, and `"loop": true` if it is a loop; `drag` has `stride` instead, and `ball` has `round`, the floor units covered in one round.
+
+**A gait of its own.** With a `walk` clip the engine leaves the limbs alone: it moves the model over the floor, leans it into turns and plays the clip. That allows any number of legs, crawling, rolling or flying. `rig.legs` may then be left out. `walk` and `run` have either `stride`, the floor units covered in one round, which keeps the feet from slipping, or `seconds`, which suits wings. `run` takes over at speed and needs a `walk` as well. A model that flies stands on the floor in its mesh and is lifted by its clips. There are no footprints. In a script based on `src/3d/figure.py`, pass the strides to `Skeleton.record` as `strides={"walk": 0.4}`.
+
+**Idle moves.** `style.moves` may list any clip that is played once, under any name and as many as wanted. `cat.play(name)` plays them as well.
+
+Versions up to 0.1.5 of the desktop app refuse models that make use of this. They ignore `effects` in a model file and refuse a recipe that has them.
 
 ### Two legs
 
@@ -108,7 +135,43 @@ A skeleton of its own hops if `rig.legs` is `{}`; `rig.ears` may then be empty.
 
 ### `style`
 
-Factors from 0.4 to 2, where 1 is Kimera: `step` (length of a step), `beat` (rate of steps), `bounce`, `lean`, `tail`, `ears`, `tempo` (speed of moves). `moves` lists what it does when idle: `groom`, `stretch`, `meow`.
+Factors from 0.4 to 2, where 1 is Kimera: `step` (length of a step), `beat` (rate of steps), `bounce`, `lean`, `tail`, `ears`, `tempo` (speed of moves). `moves` lists what it does when idle: `groom`, `stretch`, `meow`, or [clips of its own](#clips). An empty list keeps it sitting.
+
+### `effects`
+
+Replaces what the engine draws around the character, by name. What is not named stays as usual.
+
+```json
+"effects": {
+  "sleep": { "text": "01", "colour": "#2f8f5b" },
+  "meow": { "say": "Beep!" },
+  "dust": null,
+  "sing": { "shape": [[0.2, -1], [-0.6, 0.15], [0, 0.15], [-0.2, 1], [0.6, -0.2], [0, -0.2]], "count": 4 }
+}
+```
+
+| Name | Usually | Accepts |
+|---|---|---|
+| `sleep` | Zs | `null`, or any field below |
+| `purr` | hearts and lines of shaking | the same |
+| `meow` | a speech bubble | the same |
+| the name of any other clip but `stand` | nothing | the same |
+| `dizzy` | stars round the head | `null`, `shape`, `text`, `line`, `colour`, `size` |
+| `shock` | an exclamation mark when it is woken | the same |
+| `hit`, `dust`, `pat` | lines when it runs into something, dust from its feet, lines where it strikes | `null`, `colour` |
+
+`null` draws nothing.
+
+| Field | Content |
+|---|---|
+| `shape` | `"heart"`, `"star"`, `"z"`, or 2 to 64 points `[x, y]` from -2 to 2, y downwards. It is filled, or drawn as a line if `line` gives a width, up to 5 |
+| `text` | Up to 4 characters in place of a shape |
+| `say` | Up to 12 characters in a speech bubble, alone or together with a shape |
+| `colour` | `#rrggbb`, or three numbers from 0 to 1 |
+| `count`, `size`, `pace` | How many there are at a time (1 to 8), how large (0.3 to 3) and how fast (0.2 to 4) |
+| `rise`, `drift`, `sway` | How far they go up (-2 to 2, negative for down), away from the head (-2 to 2) and from side to side (0 to 3) |
+
+The ring at a click and the spinner while the page loads are signals to the user and stay as they are.
 
 ### `look`
 
@@ -155,4 +218,4 @@ uv run src/3d/sculpt.py my-cat.recipe.json --out my-cat.json
 | `shape.ears` | `points` (from root to tip), `width`, `taper`, `flat` |
 | `shape.tail` | `points` (at least 8 of `[y, z]`), `radii` (`[position, radius]`), `tufts` |
 | `look` | As above; `null` removes what Kimera has |
-| `style` | As above |
+| `style`, `effects` | As above |

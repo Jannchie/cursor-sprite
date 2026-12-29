@@ -33,8 +33,8 @@ description: Makes or changes a character model for Cursor Sprite, on four legs,
    - `models/penguin.py`: two legs, arms, bones and moves of its own.
    - `models/slime.py`: no legs, moves in hops.
 
-   Both need numpy only. `src/3d/figure.py` has what they share: `Skeleton`, `Solid` for bodies melted together from distance functions, poses and timing, and `write`, which makes the file. Read it and the example whole before writing `models/<name>.py`.
-3. Build the body first, with the example's moves, and look at it before touching the moves. A skeleton of its own needs every clip in the section "Optional fields" of the format; change those that do not suit the character.
+   For any other build, such as many legs, a snake, a fish, a bird or a vehicle, take the structure of `models/slime.py` and give it `walk` and `run` clips of its own, see "Clips" in the format. Both need numpy only. `src/3d/figure.py` has what they share: `Skeleton`, `Solid` for bodies melted together from distance functions, poses and timing, and `write`, which makes the file. Read it and the example whole before writing `models/<name>.py`.
+3. Build the body first, with the example's moves, and look at it before touching the moves. Only `stand` is required; see "Clips" in the format for the others and what stands in for them. Make those that show the character best, at least `sit`, a click (`paws` or `pawL` and `pawR`) and one or two idle moves with names of their own in `style.moves`. Give it `walk` and `run` clips if the gaits of the engine do not suit it, and `effects` where the usual Zs, hearts or "喵！" do not suit the character.
 4. Run it with `uv run models/<name>.py`, then `preview.py` as above. Repeat until it holds up from every side.
 5. Look at the moves in `dist/sheet.html`, which plays every clip and lets the character walk at any speed. Check that limbs do not pass through the body and that the feet stay on the floor.
 

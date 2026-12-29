@@ -797,7 +797,9 @@
   const FLIGHT = 30 // the longest leaps are faster still
   const JERK = 900 // how fast the push itself can change
   const HEFT = 0.42 * STYLE.lean // how much of all that shows in the body: it leans, it does not topple
-  const LEGS = ['HL', 'HR', 'FL', 'FR'].filter((n) => RIG.legs?.[n])
+  // A model with a clip for walking brings its own gait, and whatever limbs it has are moved by that alone.
+  const PLAYS = !!CLIPS.walk
+  const LEGS = PLAYS ? [] : ['HL', 'HR', 'FL', 'FR'].filter((n) => RIG.legs?.[n])
   // On two legs it waddles, one foot after the other, and once that is too slow it goes down on its belly and slides.
   const BIPED = LEGS.length === 2
   // Some just run instead, and some go down on their hands for it.
@@ -806,8 +808,8 @@
   const HANDS = FOURS ? Object.fromEntries(['L', 'R'].flatMap((s) => bonesOf(RIG.arms[s][0]).map((_, k) => [`A${s}${k}`, RIG.arms[s].map((joint) => bonesOf(joint)[k])]))) : {}
   const FEET = [...LEGS, ...Object.keys(HANDS)]
   // Without any it hops: the whole body is one foot, which stays where it came down until it is thrown again.
-  const HOPS = !LEGS.length
-  const CARRY = BIPED ? 'upright' : HOPS ? 'wobble' : 'prowl' // which of the Walker's methods moves the body
+  const HOPS = !LEGS.length && !PLAYS
+  const CARRY = PLAYS ? 'played' : BIPED ? 'upright' : HOPS ? 'wobble' : 'prowl' // which of the Walker's methods moves the body
 
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
   const lerp = (a, b, t) => a + (b - a) * t
@@ -1143,8 +1145,9 @@
           this.first = Math.abs(w) > 0.5 ? (w > 0 ? 'HL' : 'HR') : this.first === 'HL' ? 'HR' : 'HL'
           this.phase = duty + late[this.first] + 0.01
         }
-        this.phase = (this.phase + beat * dt) % 1
+        this.phase = (this.phase + (PLAYS ? this.rounds(effort) * way : beat) * dt + 1) % 1
       } else if (effort < 0.2) this.moving = false
+      if (PLAYS) this.dash = !!CLIPS.run && this.moving && s > (this.dash ? 3.4 : 4.6)
 
       const lifted = LEGS.filter((n) => this.paws[n].swing >= 0).length
       let worst = null, gap = 0.035
@@ -1233,6 +1236,14 @@
         }
       }
       this.soften(dt, s, w)
+    }
+
+    /** Which clip of its own it goes by, or none while it stands. */
+    get stride() { return !PLAYS || !this.moving ? '' : this.dash ? 'run' : 'walk' }
+    /** How many times a second that goes round: by the way it covers, or by the clock. */
+    rounds(effort) {
+      const c = CLIPS[this.dash ? 'run' : 'walk']
+      return c.stride ? Math.min(effort / c.stride, 6) : 1 / c.seconds
     }
 
     /** One hop after another: it gathers itself, flies to where it will be by the middle of its next rest, and lands. */
@@ -1532,6 +1543,25 @@
         aside: dx * s - dz * c,
         ahead: dx * c + dz * s + 0.12 * m.rear,
         high: o.h + (this.air?.z || 0),
+      }
+    }
+
+    /** The same for a body with a gait of its own: it leans and looks about, and the rest is up to the clip. */
+    played(m, { shake, rump, reel, chew, wring, after }) {
+      const pitch = 0.5 * this.pitch.x - 0.3 * this.arc.x + 0.10 * m.crouch + 0.24 * m.lean - 0.35 * m.rear
+      const extra = {}
+      const add = (b, nod, roll, yaw) => { const e = (extra[b] ??= [0, 0, 0, 0]); e[0] += nod; e[1] += roll; e[2] += yaw } // a simple rig may name one bone twice
+      add(RIG.hips, -0.15 * m.arch, 0.12 * rump + 0.2 * after, 0.2 * rump)
+      add(RIG.chest, 0.3 * m.arch, -0.12 * after, -0.5 * this.bend.x - 0.1 * rump)
+      add(RIG.head, -0.7 * pitch + this.nod.x - 0.2 * m.chin - 0.15 * m.arch + 0.13 * chew, 0.25 * reel + 0.3 * wring, -0.5 * this.bend.x + 0.02 * shake)
+      if (RIG.jaw !== RIG.head) add(RIG.jaw, 1.1 * (m.jaw + 0.4 * m.chew + 0.4 * chew), 0, 0)
+      RIG.tail.forEach((joint, i) => { for (const b of bonesOf(joint)) add(b, 0.6 * this.tail[i].lift.x + (i ? 0 : 0.3 * m.tailUp), 0, 0.6 * this.tail[i].yaw.x) })
+      return {
+        extra,
+        tips: [[HIPS[2], pitch, -0.7 * this.roll.x - 0.15 * reel]],
+        aside: 0.03 * rump - this.aside.x,
+        ahead: this.ahead.x + 0.1 * m.lean,
+        high: -0.06 * m.crouch * Math.min(1, HIPS[2] * 3) + 0.05 * m.rear + 0.005 * shake + (this.air?.z || 0),
       }
     }
 
@@ -2026,6 +2056,31 @@
     return [Math.cos(a) * r, Math.sin(a) * r]
   })
 
+  const ZED = [[0, 0], [1, 0], [0, 1.1], [1, 1.1]]
+  const SHAPES = { heart: HEART, star: STAR, z: ZED }
+  const FONT = '"HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif'
+  // What a model has instead of the usual effects, by name; null for nothing at all. See docs/model-format.md.
+  const OWN = new Map(Object.entries(DATA.effects || {}).map(([name, e]) => [name, e && {
+    ...e,
+    ...(Array.isArray(e.colour) && { colour: `rgb(${e.colour.map((v) => Math.round(v * 255))})` }),
+    ...(e.shape && { shape: SHAPES[e.shape] || e.shape, line: e.line ?? (e.shape === 'z' ? 1.5 : 0) }),
+  }]))
+  const omits = (name) => OWN.get(name) === null
+
+  /** One thing that floats, circles or pops up: a shape, or a few letters, about `r` large. */
+  function glyph(g, x, y, r, { shape: points, text, line, colour = INK }) {
+    if (!text) return cut(g, shape(x, y, r, points), colour, line)
+    g.font = `700 ${(r * 2.6).toFixed(1)}px ${FONT}`
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.lineJoin = 'round'
+    g.strokeStyle = PAPER
+    g.lineWidth = 3.4
+    g.strokeText(text, x, y)
+    g.fillStyle = colour
+    g.fillText(text, x, y)
+  }
+
   const FILE = { page: [[-1, -1.25], [0.35, -1.25], [1, -0.6], [1, 1.25], [-1, 1.25], [-1, -1.25]], fold: [[0.35, -1.25], [0.35, -0.6], [1, -0.6]] }
 
   /** Things with a place and a life of their own: { kind, x, y, age, life }, in effect units from the cat's floor point. */
@@ -2033,21 +2088,24 @@
     for (const b of list) {
       const u = b.age / b.life
       g.globalAlpha = clamp((1 - u) * 1.6, 0, 1)
+      const own = OWN.get(b.kind)
+      if (own === null) continue
       if (b.kind === 'hit') {
         for (let i = 0; i < 7; i++) {
           const a = (i / 7) * TAU + 0.3, r = 5 + u * 9, p = new Path2D()
           p.moveTo(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r * 0.8)
           p.lineTo(b.x + Math.cos(a) * (r + 5 * (1 - u)), b.y + Math.sin(a) * (r + 5 * (1 - u)) * 0.8)
-          cut(g, p, i % 2 ? GOLD : INK, 1.7)
+          cut(g, p, i % 2 ? own?.colour || GOLD : INK, 1.7)
         }
       } else if (b.kind === 'shock') {
         const s = Math.min(1, b.age / 0.07), y = b.y - 13 * s
-        const p = new Path2D(), d = new Path2D()
+        if (own?.shape || own?.text) { glyph(g, b.x, y - 3, 6 * s * (own.size ?? 1) + 0.01, { colour: CORAL, ...own }); continue }
+        const p = new Path2D(), d = new Path2D(), red = own?.colour || CORAL
         p.moveTo(b.x, y - 9 * s)
         p.lineTo(b.x, y - 1)
         d.arc(b.x, y + 4, 1.1, 0, TAU)
-        cut(g, p, CORAL, 3.2)
-        cut(g, d, CORAL, 1.4)
+        cut(g, p, red, 3.2)
+        cut(g, d, red, 1.4)
       }
     }
     g.globalAlpha = 1
@@ -2062,7 +2120,8 @@
    *   puff        a little dust from skidding paws
    */
   function ground(g, kind, heading, power, u) {
-    const landing = kind === 'land'
+    const landing = kind === 'land', own = kind === 'tap' ? undefined : OWN.get(/^pat/.test(kind) ? 'pat' : 'dust')
+    if (own === null) return
     const c = Math.cos(heading), s = Math.sin(heading), out = 1 - (1 - u) ** 2.4
     if (kind === 'tap') { // a ring of paper opening from the point that was clicked, thinner and thinner
       const r = 4 + 13 * out, inner = r * Math.min(1, 0.15 + 0.95 * u), p = new Path2D()
@@ -2083,7 +2142,7 @@
         const p = new Path2D(), x = Math.cos(heading + off), y = Math.sin(heading + off) * SIN
         p.moveTo(x * r, y * r)
         p.lineTo(x * (r + 5 * (1 - u)), y * (r + 5 * (1 - u)))
-        cut(g, p, INK, 1.6)
+        cut(g, p, own?.colour || INK, 1.6)
       }
       return
     }
@@ -2097,7 +2156,7 @@
         const [ax, ay] = at(from, aside), [bx, by] = at(from - long, aside)
         p.moveTo(ax, ay - lift)
         p.lineTo(bx, by - lift)
-        cut(g, p, INK, 1.7)
+        cut(g, p, own?.colour || INK, 1.7)
       }
     }
     const puffs = kind === 'puff' ? [[0, 0, 0.6]] : landing ? [[4, -1, 0.62], [4, 1, 0.62]] : [[-10, -1, 0.95], [-14, 1, 1], [-26, 0.1, 0.75]].slice(0, power > 0.3 ? 3 : 2)
@@ -2111,14 +2170,14 @@
       g.strokeStyle = INK
       g.lineWidth = 2.6
       g.stroke(p)
-      g.fillStyle = PAPER
+      g.fillStyle = own?.colour || PAPER
       g.fill(p)
     }
   }
 
   /** The hind paw as the model has it: half its length and width, how far its middle is ahead of the ankle, and its claws. */
   function measurePaw() {
-    const foot = HOPS ? RIG.root : RIG.legs.HL[2], own = new Set([foot])
+    const foot = !LEGS.length ? RIG.root : RIG.legs.HL[2], own = new Set([foot])
     DATA.parents.forEach((p, b) => { if (own.has(p)) own.add(b) }) // and all that hangs on it
     const lo = [9, 9], hi = [-9, -9], horn = [], tex = LOOK && shorts(DATA.tex)
     for (let v = 0; v < DATA.count; v++) {
@@ -2176,14 +2235,57 @@
     g.restore()
   }
 
+  /** What circles a dizzy head: stars, or what the model has. */
+  const giddy = () => { const own = OWN.get('dizzy'); return { size: 1, colour: GOLD, line: 0, ...own, shape: own?.shape || STAR } }
+
   /** Stars going round the crown of the head, whichever way it points. */
   function halo(g, { x, y, mouth }, t) {
     const [ux, uy] = [x - mouth.x, y - mouth.y], l = Math.hypot(ux, uy) || 1
-    const [dx, dy] = [ux / l, uy / l]
+    const [dx, dy] = [ux / l, uy / l], what = giddy()
     for (let i = 0; i < 4; i++) {
       const a = t * 5 + (i / 4) * TAU, c = Math.cos(a) * 19, s = Math.sin(a) * 6
-      cut(g, shape(x * FINE + dx * 17 + dy * c - dx * s, y * FINE + dy * 17 - dx * c - dy * s, 3.3 + Math.sin(a), STAR), GOLD)
+      glyph(g, x * FINE + dx * 17 + dy * c - dx * s, y * FINE + dy * 17 - dx * c - dy * s, (3.3 + Math.sin(a)) * what.size, what)
     }
+  }
+
+  /** Things that rise from the head one after another and fade, as a model describes them. */
+  function float(g, x, y, side, t, fade, { shape: points, text, line, colour, count = 3, size = 1, pace = 1, rise = 1, drift = 0, sway = 1 }) {
+    for (let i = 0; i < count; i++) {
+      const v = (((t * pace) / 2.4 + i / count) % 1 + 1) % 1
+      g.globalAlpha = fade * Math.min(1, Math.sin(v * Math.PI) * 1.8)
+      glyph(g, x + side * drift * (6 + v * 15) + sway * 16 * Math.sin(i * 2.4 + v * 3), y - 2 - v * 26 * rise, (3.2 + v * 2) * size, { shape: points, text, line, colour })
+    }
+    g.globalAlpha = 1
+  }
+
+  /** A speech bubble beside the head. */
+  function bubble(g, x, y, side, u, text, colour = INK) {
+    const s = clamp(Math.min(u / 0.14, (1 - u) / 0.12), 0, 1)
+    if (s <= 0.02) return
+    g.save()
+    g.font = `700 13px ${FONT}`
+    const long = text ? g.measureText(text).width : 0, fit = Math.min(1, 80 / Math.max(long, 1)) // there is only so much room beside the head
+    const wide = text ? Math.max(17, (long * fit) / 2 + 7) : 17
+    if (fit < 1) g.font = `700 ${(13 * fit).toFixed(1)}px ${FONT}`
+    g.translate(x + side * (10 + wide), y - 9)
+    g.scale(s, s)
+    g.rotate(side * 0.08)
+    const p = new Path2D()
+    p.ellipse(0, 0, wide, 11, 0, 0, TAU)
+    const tail = shape(17 * side - wide * side, 0, 1, [[-side * 11, 5], [-side * 17, 14], [-side * 4, 9]])
+    g.lineJoin = 'round'
+    g.strokeStyle = INK
+    g.lineWidth = 3
+    g.stroke(p)
+    g.stroke(tail)
+    g.fillStyle = PAPER
+    g.fill(p)
+    g.fill(tail)
+    g.fillStyle = colour
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(text || '喵！', text ? 0 : 2.5, 0.8) // meow!
+    g.restore()
   }
 
   /** Draw what surrounds the cat. (0, 0) is its floor point, `head` the top of its head, u the progress of the clip. */
@@ -2191,11 +2293,21 @@
     const flat = clip === 'side' || clip === 'belly' || clip === 'fall' // lying down, the top of the head is off to one side
     const hx = (flat ? head.mouth.x : head.x) * FINE, hy = (flat ? head.mouth.y - 0.5 : head.y) * FINE
     const side = Math.cos(heading) < 0 ? -1 : 1
-    if (clip === 'sleep' || clip === 'side' || clip === 'belly') {
+    const asleep = clip === 'sleep' || clip === 'side' || clip === 'belly', name = asleep ? 'sleep' : clip === 'fall' ? 'dizzy' : clip
+    const own = OWN.get(name), once = CLIPS[clip]?.seconds && !CLIPS[clip].loop
+    if (own && name !== 'dizzy') {
+      if (own.say) bubble(g, hx, hy, side, once ? u : 0.5, own.say, own.colour)
+      if (own.shape || own.text || !own.say) {
+        const usual = asleep ? { colour: INK, drift: 1, sway: 0.15, shape: ZED, line: 1.5 } : { colour: CORAL, shape: HEART }
+        float(g, hx, hy, side, t, once ? clamp(Math.min(u, 1 - u) / 0.1, 0, 1) : 1, { ...usual, ...own })
+      }
+    } else if (own === null) {
+      // the model wants nothing here
+    } else if (asleep) {
       for (let i = 0; i < 3; i++) {
         const v = (t / 3.2 + i / 3) % 1
         g.globalAlpha = Math.min(1, Math.sin(v * Math.PI) * 1.8)
-        cut(g, shape(hx + side * (6 + v * 15) + Math.sin(v * 7) * 2, hy - 2 - v * 26, 3 + v * 4, [[0, 0], [1, 0], [0, 1.1], [1, 1.1]]), INK, 1.5)
+        cut(g, shape(hx + side * (6 + v * 15) + Math.sin(v * 7) * 2, hy - 2 - v * 26, 3 + v * 4, ZED), INK, 1.5)
       }
     } else if (clip === 'purr' && u > 0.1 && u < 0.92) {
       for (let i = 0; i < 4; i++) {
@@ -2214,36 +2326,12 @@
       }
     } else if (clip === 'fall' && u > 0.6 && u < 0.9) {
       halo(g, head, t)
-    } else if (clip === 'meow') {
-      const s = clamp(Math.min(u / 0.14, (1 - u) / 0.12), 0, 1)
-      if (s > 0.02) {
-        g.save()
-        g.translate(hx + side * 27, hy - 9)
-        g.scale(s, s)
-        g.rotate(side * 0.08)
-        const p = new Path2D()
-        p.ellipse(0, 0, 17, 11, 0, 0, TAU)
-        const tail = shape(0, 0, 1, [[-side * 11, 5], [-side * 17, 14], [-side * 4, 9]])
-        g.lineJoin = 'round'
-        g.strokeStyle = INK
-        g.lineWidth = 3
-        g.stroke(p)
-        g.stroke(tail)
-        g.fillStyle = PAPER
-        g.fill(p)
-        g.fill(tail)
-        g.fillStyle = INK
-        g.font = '700 13px "HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif'
-        g.textAlign = 'center'
-        g.textBaseline = 'middle'
-        g.fillText('喵！', 2.5, 0.8) // meow!
-        g.restore()
-      }
-    }
+    } else if (clip === 'meow') bubble(g, hx, hy, side, u)
     if (clip === 'dizzy') {
-      for (let i = 0; i < 4; i++) {
+      const what = giddy()
+      for (let i = 0; i < 4 && !omits('dizzy'); i++) {
         const a = t * 4.6 + (i / 4) * TAU
-        cut(g, shape(hx + Math.cos(a) * 21, hy - 3 + Math.sin(a) * 6.5, 3.3 + Math.sin(a), STAR), GOLD)
+        glyph(g, hx + Math.cos(a) * 21, hy - 3 + Math.sin(a) * 6.5, (3.3 + Math.sin(a)) * what.size, what)
       }
     }
     if (loading) {
@@ -2758,7 +2846,7 @@
       if (name === clip && !reverse) return
       pounce = null
       if (spun) { cat.heading = wrap(cat.heading + spun); spun = 0 }
-      const upright = !clip || /^(stand|sit|settle|hide|cry|paw|drag|groom|stretch|meow|purr)/.test(clip)
+      const upright = !/^(lie|sleep|toSide|side|toBelly|belly|fall|curl|ball)$/.test(clip)
       if (!name && upright) cat.adopt(cat.x, cat.z, cat.heading, blend.shown)
       else if (!name) cat.place(cat.x, cat.z, cat.heading)
       else { cat.speed = cat.push = cat.spinning = 0; cat.air = cat.whip = cat.grip = null }
@@ -3111,7 +3199,7 @@
       }
       if (bed) { drift = 0; return play('lie', 0.5) }
       if (clip !== 'sit') return play('settle')
-      if (!busy && fidgets && still > fidget) {
+      if (!busy && fidgets && STYLE.moves.length && still > fidget) {
         fidget = still + 4 + Math.random() * 4
         return play(STYLE.moves[Math.floor(Math.random() * STYLE.moves.length)])
       }
@@ -3421,9 +3509,10 @@
       } else {
         stood += dt / CLIPS.stand.seconds
         if (closing && (closing.time += dt * (1 + 0.15 * Math.abs(cat.speed))) >= CLIPS[closing.name].seconds) { closing = null; stood = 0 }
+        manner ||= cat.stride
         if (manner !== dressed) { dressed = manner; blend.cut(0.3) }
         if (closing) sample(pose, closing.name, closing.time / CLIPS[closing.name].seconds)
-        else if (manner) sample(pose, manner, manner === 'cheer' ? cat.phase : (scratch / CLIPS[manner].seconds) % 1)
+        else if (manner) sample(pose, manner, manner === 'cheer' || manner === cat.stride ? cat.phase : (scratch / CLIPS[manner].seconds) % 1)
         else sample(pose, 'stand', stood)
         cat.pose(pose, dt, blend)
       }
@@ -3469,8 +3558,8 @@
       fade(dt)
       particles = particles.filter((p) => (p.age += dt) < p.life)
       const hang = dangle.to(clamp(-cat.push * 0.02 - cat.spinning * 0.05, -0.6, 0.6), dt)
-      const named = mode === 'dizzy' ? 'dizzy' : clip
-      const showy = busy || particles.length || caught || ['sleep', 'side', 'belly', 'purr', 'fall', 'meow', 'dizzy'].includes(named)
+      const named = mode === 'dizzy' ? 'dizzy' : clip || manner
+      const showy = busy || particles.length || caught || ['sleep', 'side', 'belly', 'purr', 'fall', 'meow', 'dizzy'].includes(named) || OWN.get(named)
       if (!showy && !dirty) return
       const g = fx.getContext('2d')
       g.setTransform(1, 0, 0, 1, 0, 0)
@@ -3523,8 +3612,8 @@
       /** 1 is real time; smaller is slow motion. */
       get pace() { return pace },
       set pace(v) { pace = clamp(v, 0, 2) },
-      /** Ask for a move: groom, stretch, meow, purr or fall. It is played as soon as the cat is free. */
-      play(name) { if (ONCE.includes(name)) wish = name },
+      /** Ask for a move: groom, stretch, meow, purr or fall, or one of the model's own. It is played as soon as the cat is free. */
+      play(name) { if (ONCE.includes(name) || STYLE.moves.includes(name)) wish = name },
       /** Sit with a spinner over the head while the page is working. */
       loading(on = true) { busy = !!on; dirty = true },
       stop() {
@@ -3947,8 +4036,8 @@
       const bad = []
       const known = (o, keys, where) => { for (const k of Object.keys(o)) if (!keys.includes(k)) bad.push(`${where} has no "${k}"; there are ${keys.join(', ')}`) }
       const list = (v, least, most, size, from, to) => Array.isArray(v) && v.length >= least && v.length <= most && v.every((p) => Array.isArray(p) && p.length === size && p.every((c) => c >= from && c <= to))
-      known(recipe, ['name', 'title', 'author', 'license', 'palette', 'shape', 'look', 'style'], 'a recipe')
-      for (const k of ['palette', 'shape', 'look', 'style']) if (k in recipe && !isObject(recipe[k])) return [...bad, `"${k}" must be an object`]
+      known(recipe, ['name', 'title', 'author', 'license', 'palette', 'shape', 'look', 'style', 'effects'], 'a recipe')
+      for (const k of ['palette', 'shape', 'look', 'style', 'effects']) if (k in recipe && !isObject(recipe[k])) return [...bad, `"${k}" must be an object`]
       const { palette = {}, shape = {}, look = {} } = recipe
       known(palette, Object.keys(PALETTE), '"palette"')
       for (const [k, v] of Object.entries(palette)) if (!isColour(v)) bad.push(`"palette.${k}" must be a colour like "#f3a64f"`)
@@ -4016,7 +4105,7 @@
       if (!same(tail.points.slice(0, 7), SHAPE.tail.points.slice(0, 7))) for (let i = 1; i < 7; i++) joints[`tail${i + 1}`] = [0, ...tail.points[i - 1]]
       return {
         format: 'cursor-sprite/1', name: recipe.name, title: recipe.title || recipe.name, author: recipe.author || 'Not stated', license: recipe.license || 'Not stated',
-        ...(Object.keys(joints).length && { joints }), ...(recipe.style && { style: recipe.style }), ink: colours.ink, look, count,
+        ...(Object.keys(joints).length && { joints }), ...(recipe.style && { style: recipe.style }), ...(recipe.effects && { effects: recipe.effects }), ink: colours.ink, look, count,
         pos: shorts(pos, 8192), nor: shorts(normals(pos, tris), 32767), tex: shorts(tex, 32767), paint: shorts(paint, 4096),
         bone: base64(bone), weight: base64(weight), tris: base64(Uint16Array.from(tris)),
       }
@@ -4038,6 +4127,26 @@
   const SKELETON = ['parents', 'rig', 'head', 'lids', 'bind', 'home', 'closed', 'stream', 'clips']
   const MANNERS = ['step', 'beat', 'bounce', 'lean', 'tail', 'ears', 'tempo']
   const FIDGETS = ['groom', 'stretch', 'meow']
+  // What is shown for a move a skeleton of its own has no clip for; the first there is, and `stand` it always has.
+  const STAND_INS = {
+    sit: ['stand'], settle: ['sit'], sleep: ['sit'], side: ['sleep'], belly: ['side'], lie: ['sleep'], toSide: ['side'], toBelly: ['belly'],
+    pawL: ['pawR', 'paws', 'stand'], pawR: ['pawL', 'paws', 'stand'], paws: ['pawL', 'stand'], groom: ['sit'], stretch: ['stand'], meow: ['sit'], purr: ['stand'],
+    fall: ['stand'], curl: ['ball', 'stand'], ball: ['stand'], drag: ['walk', 'stand'],
+  }
+  const NOT_IDLE = ['stand', 'sit', 'settle', 'sleep', 'lie', 'toSide', 'side', 'toBelly', 'belly', 'pawL', 'pawR', 'paws', 'fall', 'curl', 'ball', 'drag', 'hide', 'cry', 'cheer', 'wall', 'roof', 'walk', 'run']
+
+  /** The clips of a file, and stand-ins for those it lacks, timed like Kimera's. */
+  function castOf(clips) {
+    const out = { ...clips }
+    for (const n of ['walk', 'run']) if (out[n]) out[n] = { ...out[n], loop: true }
+    for (const [name, others] of Object.entries(STAND_INS)) {
+      if (out[name]) continue
+      const from = others.find((n) => out[n]), { tracks, count, front, turn } = out[from]
+      const { seconds, loop, stride, round } = { ...(bases.kimera?.clips[name] || out[from]), ...(name === 'drag' && out[from].stride && { stride: out[from].stride }) }
+      out[name] = /^paw/.test(name) && /^paw/.test(from) ? out[from] : { count, tracks, front, turn: /^paw/.test(from) ? turn : undefined, seconds, loop, stride, round }
+    }
+    return out
+  }
 
   /** The joints a file may move, by name. */
   function jointsOf({ rig, parents }) {
@@ -4083,8 +4192,14 @@
       const isRod = (r) => isObject(r) && isBone(r.bone) && isList(r.from, 3) && isList(r.to, 3) && r.radius > 0 && r.radius < 0.5
       const rods = (v, more) => Array.isArray(v) && v.length <= 12 && v.every((r) => isRod(r) && more(r))
       if (solid !== undefined && !(isObject(solid) && rods(solid.arms, (r) => isBone(r.shoulder) && isList(r.way, 3)) && rods(solid.body, () => true))) return ['"rig.solid" must be { arms: [{ bone, shoulder, from, to, radius, way }], body: [{ bone, from, to, radius }] }, at most 12 of each']
-      const missing = Object.keys(bases.kimera?.clips || {}).filter((n) => !['hide', 'cry', 'cheer', 'wall', 'roof'].includes(n) && !file.clips?.[n])
-      if (missing.length) return [`"clips": missing ${missing.join(', ')}`]
+      if (!isObject(file.clips) || !Object.values(file.clips).every(isObject)) return ['"clips" must be an object of clips']
+      if (!file.clips.stand) return ['"clips": missing stand']
+      for (const [n, c] of Object.entries(file.clips)) {
+        const byWay = n === 'drag' ? 'stride' : n === 'ball' ? 'round' : '', gait = n === 'walk' || n === 'run'
+        if (!Number.isInteger(c.count) || c.count < 1) return [`"clips": "count" of ${n} must be a whole number from 1`]
+        if (gait ? !(c.stride > 0 || c.seconds > 0) : !(c[byWay || 'seconds'] > 0)) return [`"clips": ${n} needs ${gait ? '"stride", the floor units it covers in one round, or "seconds"' : `"${byWay || 'seconds'}"`} above 0`]
+      }
+      if (file.clips.run && !file.clips.walk) return ['"clips": run needs a walk as well']
       let held = 0
       try { held = shorts(file.stream).length } catch { return ['"stream" is not base64'] }
       for (const [n, c] of Object.entries(file.clips)) if (!c.tracks?.every?.(([b, start, moves]) => b >= 0 && b < bones && start >= 0 && (start + (moves ? c.count : 1)) * 12 <= held)) return [`"clips": ${n} reaches outside "stream"`]
@@ -4110,7 +4225,7 @@
     const lo = [9, 9, 9], hi = [-9, -9, -9]
     new Int16Array(data.pos.buffer).forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v / 8192); hi[i % 3] = Math.max(hi[i % 3], v / 8192) })
     if (lo[2] < -0.06 || lo[2] > 0.06) say(`the paws must stand on z = 0; the lowest point is at ${lo[2].toFixed(3)}`)
-    if (hi[2] < 0.7 || hi[2] > 1.9) say(`it is ${hi[2].toFixed(2)} tall; 0.7 to 1.9 fits the picture (Kimera: 1.5)`)
+    if (hi[2] < 0.3 || hi[2] > 1.9) say(`it is ${hi[2].toFixed(2)} tall; 0.3 to 1.9 fits the picture (Kimera: 1.5)`)
     if (hi[0] > 0.9 || lo[0] < -0.9 || lo[1] < -0.9 || hi[1] > 1.3) say('it reaches out of the picture: keep x within 0.9 and y within -0.9 to 1.3')
 
     for (const k of ['reach', 'pivot']) if (k in file && !(file[k] > -1 && file[k] < 1.5)) say(`"${k}" must be a number of floor units`)
@@ -4121,13 +4236,39 @@
       else if (!isList(v, 3)) say(`"joints": ${k} must be three numbers`)
     }
     for (const [k, v] of Object.entries(file.style || {})) {
-      if (k === 'moves') { if (!Array.isArray(v) || !v.length || !v.every((m) => FIDGETS.includes(m))) say(`"style.moves" may hold ${FIDGETS.join(', ')}`) }
+      if (k === 'moves') { 
+        const own = Object.entries(body.clips).filter(([n, c]) => c.seconds && !c.loop && !NOT_IDLE.includes(n) && !/(In|Out)$/.test(n)).map(([n]) => n), can = [...new Set([...FIDGETS, ...own])]
+        if (!Array.isArray(v) || !v.every((m) => can.includes(m))) say(`"style.moves" may hold clips that are played once: ${can.join(', ')}`)
+      }
       else if (!MANNERS.includes(k)) say(`"style": no ${k}; there are ${MANNERS.join(', ')}, moves`)
       else if (!(v >= 0.4 && v <= 2)) say(`"style.${k}" must be 0.4 to 2`)
     }
     if ('shade' in file && !(isObject(file.shade) && Object.entries(file.shade).every(([k, v]) => (k === 'tone' ? isList(v, 3) && v.every((x) => x > 0 && x < 1) : k === 'edge' ? v >= -1 && v <= 1 : ['rim', 'soft', 'fur'].includes(k) && v >= 0 && v <= 1)))) say('"shade" may hold tone: three numbers between 0 and 1, edge: -1 to 1, rim, soft and fur: 0 to 1')
     if ('look' in file) look(file.look)
+    if ('effects' in file) effects(file.effects)
     return bad
+
+    // Only shapes, short words and numbers: a model never brings code or addresses.
+    function effects(all) {
+      if (!isObject(all)) return say('"effects" must be an object')
+      const usual = ['sleep', 'purr', 'meow', 'dizzy', 'shock', 'hit', 'dust', 'pat']
+      const names = [...new Set([...usual, ...Object.keys(STAND_INS), ...Object.keys(body.clips)])].filter((n) => !['stand', 'side', 'belly', 'fall'].includes(n))
+      const ranges = { line: [0, 5], count: [1, 8], size: [0.3, 3], pace: [0.2, 4], rise: [-2, 2], drift: [-2, 2], sway: [0, 3] }
+      const word = (v, most) => typeof v === 'string' && v.trim() && [...v].length <= most
+      for (const [name, e] of Object.entries(all)) {
+        const at = `"effects.${name}"`
+        if (!names.includes(name)) { say(`"effects": no ${name}; there are ${names.join(', ')}`); continue }
+        if (e === null) continue
+        if (!isObject(e)) { say(`${at} must be an object, or null for none`); continue }
+        for (const [k, v] of Object.entries(e)) {
+          if (k in ranges) { if (!(typeof v === 'number' && v >= ranges[k][0] && v <= ranges[k][1]) || (k === 'count' && !Number.isInteger(v))) say(`${at}: "${k}" must be ${k === 'count' ? 'a whole number from ' : ''}${ranges[k].join(' to ')}`) }
+          else if (k === 'colour') { if (!(isList(v, 3) && v.every((c) => c >= 0 && c <= 1)) && !(typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v))) say(`${at}: "colour" must be three numbers from 0 to 1, or "#rrggbb"`) }
+          else if (k === 'shape') { if (!['heart', 'star', 'z'].includes(v) && !(Array.isArray(v) && v.length > 1 && v.length <= 64 && v.every((p) => isList(p, 2) && p.every((c) => Math.abs(c) <= 2)))) say(`${at}: "shape" must be "heart", "star", "z", or 2-64 points [x, y] within 2`) }
+          else if (k === 'text' || k === 'say') { if (!word(v, k === 'say' ? 12 : 4)) say(`${at}: "${k}" must be 1 to ${k === 'say' ? 12 : 4} characters`) }
+          else say(`${at} has no "${k}"; there are shape, text, say, colour, ${Object.keys(ranges).join(', ')}`)
+        }
+      }
+    }
 
     // These numbers end up in the shader, so nothing but numbers may pass.
     function look(l) {
@@ -4153,6 +4294,11 @@
   function complete(file, base) {
     const own = 'parents' in file
     const data = { ...(own ? {} : base), style: {}, ...file, defaultCoat: file.name, foreign: true }
+    if (own) {
+      data.rig = { ...data.rig, legs: data.rig.legs || {} }
+      if (!data.style.moves) data.style = { ...data.style, moves: FIDGETS.filter((n) => file.clips[n]) }
+      data.clips = castOf(file.clips)
+    }
     data.ink ??= base.ink
     data.line = file.line || data.ink
     data.lash = file.lash || data.ink

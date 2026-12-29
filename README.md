@@ -29,7 +29,7 @@ Each character is a rigged 3D model drawn with ink outlines in WebGL2. The gait 
 The built-in characters are only a start. There are two ways to make another:
 
 - **An AI chat**: for characters on four legs. One prompt is enough.
-- **An AI that can run programs**, such as Claude Code: for any build, on two legs or none included. It writes a modelling script or drives Blender, and makes the mesh, the bones and the moves. The built-in penguin and slime come from such scripts.
+- **An AI that can run programs**, such as Claude Code: for any build: two legs, six, none, or wings. It writes a modelling script or drives Blender, and makes the mesh, the bones and the moves. Only a standing pose is required; the gait and the idle moves may be the character's own. The built-in penguin and slime come from such scripts.
 
 ### With an AI chat
 

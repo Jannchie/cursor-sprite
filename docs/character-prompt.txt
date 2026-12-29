@@ -23,6 +23,7 @@ FIELDS (leave out what stays as in the base cat; no others exist)
 - look.cap: null and look.folds: null. Always set both, they belong to the base cat
 - look.patches: up to 48 markings, the heart of the design. Each { "colour", "at": [x, y, z], "size": [x, y, z], "turn": [x, y, z], "mirror": true } is an ellipsoid with half axes size, turned by degrees; fur inside it takes its colour. So its centre must lie at or near the surface. Later ones cover earlier ones. It appears on both sides unless "mirror" is false
 - style: step, beat, bounce, lean, tail, ears, tempo, each 0.4-2 with 1 as normal: how it moves. moves: which of "groom", "stretch", "meow" it does when idle
+- effects: optional, only where the usual ones do not suit the character. "sleep" (usually Zs), "purr" (hearts), "groom", "stretch": null for none, or { shape: "heart", "star", "z" or points [[x, y], ...] from -1 to 1 with y downwards; or text: up to 4 characters; colour; count 1-8; size 0.3-3 }. "meow": { say: up to 12 characters } for the words in its speech bubble
 
 WHAT LOOKS GOOD
 - It is seen about 200 pixels tall. Few, large, bold shapes read well; thin or regular stripes do not.

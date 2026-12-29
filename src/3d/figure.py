@@ -62,7 +62,11 @@ class Solid(sculpt.Body):
     def __init__(self, field):
         super().__init__()
         self.field = field
-        self.ear_pts = self.tail_pts = A([0, 0, 0])
+        # Where it is, roughly: the grid is as large as Kimera, and larger where this reaches further.
+        at = np.stack(np.meshgrid(np.arange(-1, 1.01, 0.05), np.arange(-1, 1.41, 0.05), np.arange(0, 2.01, 0.05), indexing="ij"), axis=-1)
+        near = at[np.concatenate([field(s) for s in at]).reshape(at.shape[:3]) < 0.045]
+        room = 0.2 - 0.06  # what the grid leaves around these points, less a margin
+        self.ear_pts = self.tail_pts = A(near.min(axis=0) + room, near.max(axis=0) - room) if len(near) else A([0, 0, 0])
 
     def net(self, voxel):
         """Positions and triangles."""
@@ -92,8 +96,9 @@ class Skeleton:
         """Every bone as its parent sees it."""
         return np.array([(W[n] if p < 0 else np.linalg.inv(W[self.names[p]]) @ W[n])[:3].ravel() for n, p in zip(self.names, self.parents)])
 
-    def record(self, pose, moves, turns, stride, round):
-        """Every clip, sampled. `moves` holds seconds, samples, whether it goes round, and what to pass to pose() at 0..1."""
+    def record(self, pose, moves, turns, stride=None, round=None, strides=None):
+        """Every clip, sampled. `moves` holds seconds, samples, whether it goes round, and what to pass to pose() at 0..1.
+        `strides` holds the way covered in one round of `walk` and `run`, `stride` that of `drag`, and `round` that of `ball`."""
         home = self.local(pose())
         clips, stream, start = {}, [], 0
         for name, (seconds, count, cyclic, move) in moves.items():
@@ -115,8 +120,9 @@ class Skeleton:
                     clips[name]["loop"] = True
             if name in turns:
                 clips[name]["turn"] = [float(f"{turns[name](u):.2f}") for u in at]
-        clips["drag"]["stride"] = stride
-        clips["ball"]["round"] = round
+        for name, key, way in (("drag", "stride", stride), ("ball", "round", round), *((n, "stride", v) for n, v in (strides or {}).items())):
+            if way:
+                clips[name][key] = way
         return home, clips, np.concatenate(stream)
 
 

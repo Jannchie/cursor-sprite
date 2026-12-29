@@ -417,7 +417,7 @@ def influences(weight, least=0):
 
 def model(recipe, voxel=0.019, kind=Body):
     """The model file, ready for json.dump. `kind` is the class of the body, for a cat with parts that a recipe has no words for."""
-    known = {"name", "title", "author", "license", "palette", "shape", "look", "style"}
+    known = {"name", "title", "author", "license", "palette", "shape", "look", "style", "effects"}
     if set(recipe) - known:
         raise SystemExit(f"the recipe has unknown keys: {', '.join(sorted(set(recipe) - known))}")
     for part, given in recipe.get("shape", {}).items():
@@ -469,8 +469,9 @@ def model(recipe, voxel=0.019, kind=Body):
     out = dict(format="cursor-sprite/1", **{k: recipe.get(k, "") for k in ("name", "title", "author", "license")})
     if joints:
         out["joints"] = joints
-    if recipe.get("style"):
-        out["style"] = recipe["style"]
+    for key in ("style", "effects"):
+        if recipe.get(key):
+            out[key] = recipe[key]
     out.update(
         ink=colours["ink"], look=look, count=count,
         pos=pack(pos, 8192), nor=pack(body.normals(pos, tris), 32767), tex=pack(np.stack([area, claw / 4], axis=1), 32767),

@@ -9,6 +9,26 @@
   const SKELETON = ['parents', 'rig', 'head', 'lids', 'bind', 'home', 'closed', 'stream', 'clips']
   const MANNERS = ['step', 'beat', 'bounce', 'lean', 'tail', 'ears', 'tempo']
   const FIDGETS = ['groom', 'stretch', 'meow']
+  // What is shown for a move a skeleton of its own has no clip for; the first there is, and `stand` it always has.
+  const STAND_INS = {
+    sit: ['stand'], settle: ['sit'], sleep: ['sit'], side: ['sleep'], belly: ['side'], lie: ['sleep'], toSide: ['side'], toBelly: ['belly'],
+    pawL: ['pawR', 'paws', 'stand'], pawR: ['pawL', 'paws', 'stand'], paws: ['pawL', 'stand'], groom: ['sit'], stretch: ['stand'], meow: ['sit'], purr: ['stand'],
+    fall: ['stand'], curl: ['ball', 'stand'], ball: ['stand'], drag: ['walk', 'stand'],
+  }
+  const NOT_IDLE = ['stand', 'sit', 'settle', 'sleep', 'lie', 'toSide', 'side', 'toBelly', 'belly', 'pawL', 'pawR', 'paws', 'fall', 'curl', 'ball', 'drag', 'hide', 'cry', 'cheer', 'wall', 'roof', 'walk', 'run']
+
+  /** The clips of a file, and stand-ins for those it lacks, timed like Kimera's. */
+  function castOf(clips) {
+    const out = { ...clips }
+    for (const n of ['walk', 'run']) if (out[n]) out[n] = { ...out[n], loop: true }
+    for (const [name, others] of Object.entries(STAND_INS)) {
+      if (out[name]) continue
+      const from = others.find((n) => out[n]), { tracks, count, front, turn } = out[from]
+      const { seconds, loop, stride, round } = { ...(bases.kimera?.clips[name] || out[from]), ...(name === 'drag' && out[from].stride && { stride: out[from].stride }) }
+      out[name] = /^paw/.test(name) && /^paw/.test(from) ? out[from] : { count, tracks, front, turn: /^paw/.test(from) ? turn : undefined, seconds, loop, stride, round }
+    }
+    return out
+  }
 
   /** The joints a file may move, by name. */
   function jointsOf({ rig, parents }) {
@@ -54,8 +74,14 @@
       const isRod = (r) => isObject(r) && isBone(r.bone) && isList(r.from, 3) && isList(r.to, 3) && r.radius > 0 && r.radius < 0.5
       const rods = (v, more) => Array.isArray(v) && v.length <= 12 && v.every((r) => isRod(r) && more(r))
       if (solid !== undefined && !(isObject(solid) && rods(solid.arms, (r) => isBone(r.shoulder) && isList(r.way, 3)) && rods(solid.body, () => true))) return ['"rig.solid" must be { arms: [{ bone, shoulder, from, to, radius, way }], body: [{ bone, from, to, radius }] }, at most 12 of each']
-      const missing = Object.keys(bases.kimera?.clips || {}).filter((n) => !['hide', 'cry', 'cheer', 'wall', 'roof'].includes(n) && !file.clips?.[n])
-      if (missing.length) return [`"clips": missing ${missing.join(', ')}`]
+      if (!isObject(file.clips) || !Object.values(file.clips).every(isObject)) return ['"clips" must be an object of clips']
+      if (!file.clips.stand) return ['"clips": missing stand']
+      for (const [n, c] of Object.entries(file.clips)) {
+        const byWay = n === 'drag' ? 'stride' : n === 'ball' ? 'round' : '', gait = n === 'walk' || n === 'run'
+        if (!Number.isInteger(c.count) || c.count < 1) return [`"clips": "count" of ${n} must be a whole number from 1`]
+        if (gait ? !(c.stride > 0 || c.seconds > 0) : !(c[byWay || 'seconds'] > 0)) return [`"clips": ${n} needs ${gait ? '"stride", the floor units it covers in one round, or "seconds"' : `"${byWay || 'seconds'}"`} above 0`]
+      }
+      if (file.clips.run && !file.clips.walk) return ['"clips": run needs a walk as well']
       let held = 0
       try { held = shorts(file.stream).length } catch { return ['"stream" is not base64'] }
       for (const [n, c] of Object.entries(file.clips)) if (!c.tracks?.every?.(([b, start, moves]) => b >= 0 && b < bones && start >= 0 && (start + (moves ? c.count : 1)) * 12 <= held)) return [`"clips": ${n} reaches outside "stream"`]
@@ -81,7 +107,7 @@
     const lo = [9, 9, 9], hi = [-9, -9, -9]
     new Int16Array(data.pos.buffer).forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v / 8192); hi[i % 3] = Math.max(hi[i % 3], v / 8192) })
     if (lo[2] < -0.06 || lo[2] > 0.06) say(`the paws must stand on z = 0; the lowest point is at ${lo[2].toFixed(3)}`)
-    if (hi[2] < 0.7 || hi[2] > 1.9) say(`it is ${hi[2].toFixed(2)} tall; 0.7 to 1.9 fits the picture (Kimera: 1.5)`)
+    if (hi[2] < 0.3 || hi[2] > 1.9) say(`it is ${hi[2].toFixed(2)} tall; 0.3 to 1.9 fits the picture (Kimera: 1.5)`)
     if (hi[0] > 0.9 || lo[0] < -0.9 || lo[1] < -0.9 || hi[1] > 1.3) say('it reaches out of the picture: keep x within 0.9 and y within -0.9 to 1.3')
 
     for (const k of ['reach', 'pivot']) if (k in file && !(file[k] > -1 && file[k] < 1.5)) say(`"${k}" must be a number of floor units`)
@@ -92,13 +118,39 @@
       else if (!isList(v, 3)) say(`"joints": ${k} must be three numbers`)
     }
     for (const [k, v] of Object.entries(file.style || {})) {
-      if (k === 'moves') { if (!Array.isArray(v) || !v.length || !v.every((m) => FIDGETS.includes(m))) say(`"style.moves" may hold ${FIDGETS.join(', ')}`) }
+      if (k === 'moves') { 
+        const own = Object.entries(body.clips).filter(([n, c]) => c.seconds && !c.loop && !NOT_IDLE.includes(n) && !/(In|Out)$/.test(n)).map(([n]) => n), can = [...new Set([...FIDGETS, ...own])]
+        if (!Array.isArray(v) || !v.every((m) => can.includes(m))) say(`"style.moves" may hold clips that are played once: ${can.join(', ')}`)
+      }
       else if (!MANNERS.includes(k)) say(`"style": no ${k}; there are ${MANNERS.join(', ')}, moves`)
       else if (!(v >= 0.4 && v <= 2)) say(`"style.${k}" must be 0.4 to 2`)
     }
     if ('shade' in file && !(isObject(file.shade) && Object.entries(file.shade).every(([k, v]) => (k === 'tone' ? isList(v, 3) && v.every((x) => x > 0 && x < 1) : k === 'edge' ? v >= -1 && v <= 1 : ['rim', 'soft', 'fur'].includes(k) && v >= 0 && v <= 1)))) say('"shade" may hold tone: three numbers between 0 and 1, edge: -1 to 1, rim, soft and fur: 0 to 1')
     if ('look' in file) look(file.look)
+    if ('effects' in file) effects(file.effects)
     return bad
+
+    // Only shapes, short words and numbers: a model never brings code or addresses.
+    function effects(all) {
+      if (!isObject(all)) return say('"effects" must be an object')
+      const usual = ['sleep', 'purr', 'meow', 'dizzy', 'shock', 'hit', 'dust', 'pat']
+      const names = [...new Set([...usual, ...Object.keys(STAND_INS), ...Object.keys(body.clips)])].filter((n) => !['stand', 'side', 'belly', 'fall'].includes(n))
+      const ranges = { line: [0, 5], count: [1, 8], size: [0.3, 3], pace: [0.2, 4], rise: [-2, 2], drift: [-2, 2], sway: [0, 3] }
+      const word = (v, most) => typeof v === 'string' && v.trim() && [...v].length <= most
+      for (const [name, e] of Object.entries(all)) {
+        const at = `"effects.${name}"`
+        if (!names.includes(name)) { say(`"effects": no ${name}; there are ${names.join(', ')}`); continue }
+        if (e === null) continue
+        if (!isObject(e)) { say(`${at} must be an object, or null for none`); continue }
+        for (const [k, v] of Object.entries(e)) {
+          if (k in ranges) { if (!(typeof v === 'number' && v >= ranges[k][0] && v <= ranges[k][1]) || (k === 'count' && !Number.isInteger(v))) say(`${at}: "${k}" must be ${k === 'count' ? 'a whole number from ' : ''}${ranges[k].join(' to ')}`) }
+          else if (k === 'colour') { if (!(isList(v, 3) && v.every((c) => c >= 0 && c <= 1)) && !(typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v))) say(`${at}: "colour" must be three numbers from 0 to 1, or "#rrggbb"`) }
+          else if (k === 'shape') { if (!['heart', 'star', 'z'].includes(v) && !(Array.isArray(v) && v.length > 1 && v.length <= 64 && v.every((p) => isList(p, 2) && p.every((c) => Math.abs(c) <= 2)))) say(`${at}: "shape" must be "heart", "star", "z", or 2-64 points [x, y] within 2`) }
+          else if (k === 'text' || k === 'say') { if (!word(v, k === 'say' ? 12 : 4)) say(`${at}: "${k}" must be 1 to ${k === 'say' ? 12 : 4} characters`) }
+          else say(`${at} has no "${k}"; there are shape, text, say, colour, ${Object.keys(ranges).join(', ')}`)
+        }
+      }
+    }
 
     // These numbers end up in the shader, so nothing but numbers may pass.
     function look(l) {
@@ -124,6 +176,11 @@
   function complete(file, base) {
     const own = 'parents' in file
     const data = { ...(own ? {} : base), style: {}, ...file, defaultCoat: file.name, foreign: true }
+    if (own) {
+      data.rig = { ...data.rig, legs: data.rig.legs || {} }
+      if (!data.style.moves) data.style = { ...data.style, moves: FIDGETS.filter((n) => file.clips[n]) }
+      data.clips = castOf(file.clips)
+    }
     data.ink ??= base.ink
     data.line = file.line || data.ink
     data.lash = file.lash || data.ink

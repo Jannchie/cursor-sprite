@@ -283,7 +283,7 @@
       if (name === clip && !reverse) return
       pounce = null
       if (spun) { cat.heading = wrap(cat.heading + spun); spun = 0 }
-      const upright = !clip || /^(stand|sit|settle|hide|cry|paw|drag|groom|stretch|meow|purr)/.test(clip)
+      const upright = !/^(lie|sleep|toSide|side|toBelly|belly|fall|curl|ball)$/.test(clip)
       if (!name && upright) cat.adopt(cat.x, cat.z, cat.heading, blend.shown)
       else if (!name) cat.place(cat.x, cat.z, cat.heading)
       else { cat.speed = cat.push = cat.spinning = 0; cat.air = cat.whip = cat.grip = null }
@@ -636,7 +636,7 @@
       }
       if (bed) { drift = 0; return play('lie', 0.5) }
       if (clip !== 'sit') return play('settle')
-      if (!busy && fidgets && still > fidget) {
+      if (!busy && fidgets && STYLE.moves.length && still > fidget) {
         fidget = still + 4 + Math.random() * 4
         return play(STYLE.moves[Math.floor(Math.random() * STYLE.moves.length)])
       }
@@ -946,9 +946,10 @@
       } else {
         stood += dt / CLIPS.stand.seconds
         if (closing && (closing.time += dt * (1 + 0.15 * Math.abs(cat.speed))) >= CLIPS[closing.name].seconds) { closing = null; stood = 0 }
+        manner ||= cat.stride
         if (manner !== dressed) { dressed = manner; blend.cut(0.3) }
         if (closing) sample(pose, closing.name, closing.time / CLIPS[closing.name].seconds)
-        else if (manner) sample(pose, manner, manner === 'cheer' ? cat.phase : (scratch / CLIPS[manner].seconds) % 1)
+        else if (manner) sample(pose, manner, manner === 'cheer' || manner === cat.stride ? cat.phase : (scratch / CLIPS[manner].seconds) % 1)
         else sample(pose, 'stand', stood)
         cat.pose(pose, dt, blend)
       }
@@ -994,8 +995,8 @@
       fade(dt)
       particles = particles.filter((p) => (p.age += dt) < p.life)
       const hang = dangle.to(clamp(-cat.push * 0.02 - cat.spinning * 0.05, -0.6, 0.6), dt)
-      const named = mode === 'dizzy' ? 'dizzy' : clip
-      const showy = busy || particles.length || caught || ['sleep', 'side', 'belly', 'purr', 'fall', 'meow', 'dizzy'].includes(named)
+      const named = mode === 'dizzy' ? 'dizzy' : clip || manner
+      const showy = busy || particles.length || caught || ['sleep', 'side', 'belly', 'purr', 'fall', 'meow', 'dizzy'].includes(named) || OWN.get(named)
       if (!showy && !dirty) return
       const g = fx.getContext('2d')
       g.setTransform(1, 0, 0, 1, 0, 0)
@@ -1048,8 +1049,8 @@
       /** 1 is real time; smaller is slow motion. */
       get pace() { return pace },
       set pace(v) { pace = clamp(v, 0, 2) },
-      /** Ask for a move: groom, stretch, meow, purr or fall. It is played as soon as the cat is free. */
-      play(name) { if (ONCE.includes(name)) wish = name },
+      /** Ask for a move: groom, stretch, meow, purr or fall, or one of the model's own. It is played as soon as the cat is free. */
+      play(name) { if (ONCE.includes(name) || STYLE.moves.includes(name)) wish = name },
       /** Sit with a spinner over the head while the page is working. */
       loading(on = true) { busy = !!on; dirty = true },
       stop() {

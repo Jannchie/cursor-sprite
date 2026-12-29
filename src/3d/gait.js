@@ -11,7 +11,9 @@
   const FLIGHT = 30 // the longest leaps are faster still
   const JERK = 900 // how fast the push itself can change
   const HEFT = 0.42 * STYLE.lean // how much of all that shows in the body: it leans, it does not topple
-  const LEGS = ['HL', 'HR', 'FL', 'FR'].filter((n) => RIG.legs?.[n])
+  // A model with a clip for walking brings its own gait, and whatever limbs it has are moved by that alone.
+  const PLAYS = !!CLIPS.walk
+  const LEGS = PLAYS ? [] : ['HL', 'HR', 'FL', 'FR'].filter((n) => RIG.legs?.[n])
   // On two legs it waddles, one foot after the other, and once that is too slow it goes down on its belly and slides.
   const BIPED = LEGS.length === 2
   // Some just run instead, and some go down on their hands for it.
@@ -20,8 +22,8 @@
   const HANDS = FOURS ? Object.fromEntries(['L', 'R'].flatMap((s) => bonesOf(RIG.arms[s][0]).map((_, k) => [`A${s}${k}`, RIG.arms[s].map((joint) => bonesOf(joint)[k])]))) : {}
   const FEET = [...LEGS, ...Object.keys(HANDS)]
   // Without any it hops: the whole body is one foot, which stays where it came down until it is thrown again.
-  const HOPS = !LEGS.length
-  const CARRY = BIPED ? 'upright' : HOPS ? 'wobble' : 'prowl' // which of the Walker's methods moves the body
+  const HOPS = !LEGS.length && !PLAYS
+  const CARRY = PLAYS ? 'played' : BIPED ? 'upright' : HOPS ? 'wobble' : 'prowl' // which of the Walker's methods moves the body
 
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
   const lerp = (a, b, t) => a + (b - a) * t
@@ -357,8 +359,9 @@
           this.first = Math.abs(w) > 0.5 ? (w > 0 ? 'HL' : 'HR') : this.first === 'HL' ? 'HR' : 'HL'
           this.phase = duty + late[this.first] + 0.01
         }
-        this.phase = (this.phase + beat * dt) % 1
+        this.phase = (this.phase + (PLAYS ? this.rounds(effort) * way : beat) * dt + 1) % 1
       } else if (effort < 0.2) this.moving = false
+      if (PLAYS) this.dash = !!CLIPS.run && this.moving && s > (this.dash ? 3.4 : 4.6)
 
       const lifted = LEGS.filter((n) => this.paws[n].swing >= 0).length
       let worst = null, gap = 0.035
@@ -447,6 +450,14 @@
         }
       }
       this.soften(dt, s, w)
+    }
+
+    /** Which clip of its own it goes by, or none while it stands. */
+    get stride() { return !PLAYS || !this.moving ? '' : this.dash ? 'run' : 'walk' }
+    /** How many times a second that goes round: by the way it covers, or by the clock. */
+    rounds(effort) {
+      const c = CLIPS[this.dash ? 'run' : 'walk']
+      return c.stride ? Math.min(effort / c.stride, 6) : 1 / c.seconds
     }
 
     /** One hop after another: it gathers itself, flies to where it will be by the middle of its next rest, and lands. */
@@ -746,6 +757,25 @@
         aside: dx * s - dz * c,
         ahead: dx * c + dz * s + 0.12 * m.rear,
         high: o.h + (this.air?.z || 0),
+      }
+    }
+
+    /** The same for a body with a gait of its own: it leans and looks about, and the rest is up to the clip. */
+    played(m, { shake, rump, reel, chew, wring, after }) {
+      const pitch = 0.5 * this.pitch.x - 0.3 * this.arc.x + 0.10 * m.crouch + 0.24 * m.lean - 0.35 * m.rear
+      const extra = {}
+      const add = (b, nod, roll, yaw) => { const e = (extra[b] ??= [0, 0, 0, 0]); e[0] += nod; e[1] += roll; e[2] += yaw } // a simple rig may name one bone twice
+      add(RIG.hips, -0.15 * m.arch, 0.12 * rump + 0.2 * after, 0.2 * rump)
+      add(RIG.chest, 0.3 * m.arch, -0.12 * after, -0.5 * this.bend.x - 0.1 * rump)
+      add(RIG.head, -0.7 * pitch + this.nod.x - 0.2 * m.chin - 0.15 * m.arch + 0.13 * chew, 0.25 * reel + 0.3 * wring, -0.5 * this.bend.x + 0.02 * shake)
+      if (RIG.jaw !== RIG.head) add(RIG.jaw, 1.1 * (m.jaw + 0.4 * m.chew + 0.4 * chew), 0, 0)
+      RIG.tail.forEach((joint, i) => { for (const b of bonesOf(joint)) add(b, 0.6 * this.tail[i].lift.x + (i ? 0 : 0.3 * m.tailUp), 0, 0.6 * this.tail[i].yaw.x) })
+      return {
+        extra,
+        tips: [[HIPS[2], pitch, -0.7 * this.roll.x - 0.15 * reel]],
+        aside: 0.03 * rump - this.aside.x,
+        ahead: this.ahead.x + 0.1 * m.lean,
+        high: -0.06 * m.crouch * Math.min(1, HIPS[2] * 3) + 0.05 * m.rear + 0.005 * shake + (this.air?.z || 0),
       }
     }
 
