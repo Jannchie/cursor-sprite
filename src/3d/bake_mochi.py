@@ -86,8 +86,8 @@ stand(STAND)
 def sit_pose(breath=0.0):
     """Rump on the floor, chest up, front paws straight down, hind paws forward."""
     apply(STAND)
-    stance(back=0.07, down=0.165, pitch=-30 - 0.8 * breath, chest=-14, nod=27 + 1.2 * breath,
-           feet={"FL": (-0.01, 0.075, 0), "FR": (-0.01, 0.075, 0), "HL": (0.20, 0.075, 0), "HR": (0.20, 0.075, 0)})
+    stance(back=-0.015, down=0.150, pitch=-36 - 0.8 * breath, chest=-14, nod=42 + 1.2 * breath,
+           feet={"FL": (-0.02, 0.075, 0), "FR": (-0.02, 0.075, 0), "HL": (0.17, 0.075, 0), "HR": (0.17, 0.075, 0)})
     wag(up=34 + 2 * breath, side=0)
     return now()
 

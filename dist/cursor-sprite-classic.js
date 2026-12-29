@@ -801,7 +801,7 @@
   // On two legs it waddles, one foot after the other, and once that is too slow it goes down on its belly and slides.
   const BIPED = LEGS.length === 2
   // Some just run instead, and some go down on their hands for it.
-  const SLIDES = BIPED && (RIG.dash ?? 'slide') === 'slide', FOURS = BIPED && RIG.dash === 'fours'
+  const SLIDES = BIPED && (RIG.dash ?? 'slide') === 'slide', FOURS = BIPED && RIG.dash === 'fours', SWEEP = +(BIPED && RIG.dash === 'run' && RIG.arms.L.length < 3) // arms without hands trail behind when it runs
   // Then its hands step on the floor like feet: one for each arm, left and right, and more if it has several pairs.
   const HANDS = FOURS ? Object.fromEntries(['L', 'R'].flatMap((s) => bonesOf(RIG.arms[s][0]).map((_, k) => [`A${s}${k}`, RIG.arms[s].map((joint) => bonesOf(joint)[k])]))) : {}
   const FEET = [...LEGS, ...Object.keys(HANDS)]
@@ -1479,12 +1479,12 @@
       const swing = walk * 0.13 * Math.cos(a) // the side of the leading foot goes first
       const bank = this.roll.x, flap = Math.sin(t * 34), loft = this.air && !this.air.far ? 1 : 0
       const bow = 0.55 * m.lean + 0.10 * m.crouch + 0.15 * m.rear - 0.12 * m.arch + 0.06 * m.sway * Math.sin(t * 3.1)
-      const pitch = up * (this.pitch.x * 0.8 + 0.10 * trot * walk + 0.22 * dash + bow) - 0.3 * this.arc.x
+      const pitch = up * (this.pitch.x * 0.8 + 0.10 * trot * walk + (0.22 + 0.30 * SWEEP) * dash + bow) - 0.3 * this.arc.x
       const head = up * (-pitch * 0.55 + this.nod.x + 0.5 * m.lean - 0.25 * m.arch - 0.3 * m.chin - 0.2 * m.crouch) - 1.45 * down - STOOP.tip * 0.92 * low - 0.22 * gather - 0.75 * dive + 0.3 * chew
       // Arms: how far they are out to the side, and how far forward. They balance it, and trail when it slides.
       const out = up * (0.30 * walk + 0.55 * trot * walk + 1.15 * m.arch + 0.45 * m.plane * (1 - trot) + 0.3 * m.crouch + 0.6 * m.sway + 0.5 * m.lean + 0.1 * m.rear + 0.4 * m.tailUp) +
-        down * (0.55 + 0.10 * Math.sin(t * 9)) + loft * (1.15 + 0.55 * flap) + 0.25 * Math.abs(wring) + 0.05 * shake
-      const forth = up * (1.75 * m.rear - 0.55 * m.lean + 0.35 * m.chew)
+        down * (0.55 + 0.10 * Math.sin(t * 9)) + loft * (1.15 + 0.55 * flap) + 0.25 * Math.abs(wring) + 0.05 * shake + 0.25 * SWEEP * dash
+      const forth = up * (1.75 * m.rear - 0.55 * m.lean + 0.35 * m.chew) - 1.15 * SWEEP * dash
       this.tipped = pitch + PRONE.tip * down
       const extra = {
         [RIG.hips]: [-0.36 * gather, 0.10 * rump + 0.12 * after, up * swing + 0.16 * rump, 0],
@@ -1498,7 +1498,7 @@
       ;['L', 'R'].forEach((n, i) => (RIG.arms?.[n] || []).slice(0, 2).forEach((joint, j) => {
         const s = i ? -1 : 1, part = j ? 0.3 : 1
         bonesOf(joint).forEach((b, k) => {
-          const stride = FOURS ? (k ? -3 : 4.5) * (1 + trot) : 0.6 + 3 * dash // several pairs go by turns
+          const stride = FOURS ? (k ? -3 : 4.5) * (1 + trot) : 0.6 + 3 * dash * (1 - 0.7 * SWEEP) // several pairs go by turns
           extra[b] = [-low * (j ? 0 : STOOP.tip) - high * part * (forth + stride * s * swing + 0.35 * m.rear * Math.max(0, s * Math.sin(t * 4.2))), -part * s * high * Math.max(-0.1, out * (FOURS ? 0.55 : 1) + 0.2 * s * rock), 0, 0]
         })
       }))
@@ -1699,15 +1699,15 @@
   }
   const HELD = new Float32Array(LENGTH), ROUND = RIG.solid ? 0.78 : 0.92 // how nearly straight an arm may be; it has to go round a stout body
 
-  /** Where it holds on to a thing in the pose a clip starts with: how far before it, how high, and how far its palms are apart. `asIs`: where the clip has its hands. */
-  function holdIn(clip, tight, asIs) {
+  /** Where it holds on to a thing in the pose a clip starts with: how far before it, how high, and how far its palms are apart. */
+  function holdIn(clip, tight) {
     const pose = new Float32Array(LENGTH)
     sample(pose, clip, 0)
     const W = compose(HELD, pose), mouth = through(W, RIG.head * 12, MOUTH), lip = DATA.pivot - mouth[1]
     const mean = (points) => [0, 1, 2].map((i) => points.reduce((sum, p) => sum + p[i], 0) / points.length)
     if (!CLASPS.length) return { far: lip, high: mouth[2], gap: 0 }
     const palms = CLASPS.map((c) => through(W, c.last * 12, c.palm))
-    if (!RIG.arms || asIs) { const [, y, z] = mean(palms); return tight ? { far: lip - 0.09, high: mouth[2] - 0.03, gap: 0 } : { far: DATA.pivot - y, high: z, gap: Math.abs(palms[0][0] - palms[1][0]) / 2 } }
+    if (!RIG.arms) { const [, y, z] = mean(palms); return tight ? { far: lip - 0.09, high: mouth[2] - 0.03, gap: 0 } : { far: DATA.pivot - y, high: z, gap: Math.abs(palms[0][0] - palms[1][0]) / 2 } }
     const [, y, z] = mean(CLASPS.map((c) => spot(W, c.up)))
     const long = mean(CLASPS.map((c, i) => [apart(spot(W, c.up), spot(W, c.low)) + apart(spot(W, c.low), palms[i]), 0, 0]))[0]
     const wide = Math.abs(spot(W, CLASPS[0].up)[0]), least = 0.055, high = Math.max(0.1, Math.min(z, mouth[2]) - (tight ? 0.14 : 0.06))
@@ -1953,21 +1953,6 @@
       this.shown.set(pose)
       this.dt = dt || this.dt
       this.fresh = false
-    }
-  }
-
-  /** Move `pose` a share `k` of the way to `other`, bone by bone. */
-  function toward(pose, other, k) {
-    for (let b = 0; b < BONES; b++) {
-      const o = b * 12
-      read(A, pose, o)
-      read(B, other, o)
-      between(T, A, B)
-      const angle = Math.hypot(T[0], T[1], T[2]), s = angle < 1e-6 ? k / 2 : Math.sin((angle * k) / 2) / angle
-      times(Q, T[0] * s, T[1] * s, T[2] * s, Math.cos((angle * k) / 2), A)
-      for (let i = 0; i < 4; i++) A[i] = Q[i]
-      for (let i = 0; i < 6; i++) A[4 + i] += T[3 + i] * k
-      write(pose, o, A)
     }
   }
 
@@ -2500,8 +2485,7 @@
 
   const FOURFOOTED = 'FL' in RIG.legs
   const HIDE = CLIPS.hide ? 'hide' : 'sit' // how it looks away; a model need not have a move for it
-  const HANGS = !!CLIPS.hang // dangles from the pointer when that keeps still
-  const PULLED = holdIn('drag', false, HANGS), HUNG = HANGS && holdIn('hang', false, true), CARRIED = holdIn('stand', true) // where it has hold of what it is dragged by, and of a file
+  const PULLED = holdIn('drag'), CARRIED = holdIn('stand', true) // where it has hold of what it is dragged by, and of a file
   const secrets = new WeakSet()
   /** The field the focus is in, if what is typed there is a secret. It stays one when the page shows its text. Nothing is read from it. */
   function secretField() {
@@ -2700,8 +2684,6 @@
     const blows = [] // that are to follow the strike
     let pounce = null, loft = 0 // on the way to one, and how high it is
     let chasing = false, hunt = false, leaping = false, gather = 0, ram = false, recoil = 0, rested = 0, fidget = 4, charge = 0, caught = 0
-    const slack = new Spring(8, 1), swayed = { nod: new Spring(8.5, 0.16), roll: new Spring(8.5, 0.16) } // how far it dangles, and how it swings there
-    let lagX = 0, lagZ = 0
     let held = null, clung = 0 // what it has hold of the pointer with, and how firmly, up to 1
     let edge = null, scratch = 0, kick = 0
     let shy = !!modest, told = false, away = 0, peep = 0, side = 1, cover = null // told: the page says so itself; cover: what not to stand on
@@ -3284,31 +3266,11 @@
 
     /** Hang on to the pointer and be pulled along behind it, like a trailer. */
     function pull(dt) {
-      if (clip !== 'drag') { play('drag', 0.24); strike = ''; clung = slack.x = slack.v = 0; lagX = vx; lagZ = vz }
+      if (clip !== 'drag') { play('drag', 0.24); strike = ''; clung = 0 }
       enter('free')
-      if (HANGS) return dangling(dt)
       const [x, z] = beneath(PULLED), dx = x - cat.x, dz = z - cat.z
       if (Math.hypot(dx, dz) > 0.05) cat.heading = wrap(cat.heading + wrap(Math.atan2(dz, dx) - cat.heading) * (1 - Math.exp(-26 * dt)))
       phase = (phase + clamp(cling(dt, PULLED) / CLIPS.drag.stride, -6 * dt, 6 * dt) + 1) % 1
-    }
-
-    /** Pulled fast it streams out behind the pointer; as that slows down it comes to dangle from it, and swings. */
-    function dangling(dt) {
-      const pace = Math.hypot(vx, vz), k = clamp(slack.to(1 - smooth(0.7, 3.2, pace), dt), 0, 1), how = {}
-      for (const n in PULLED) how[n] = lerp(PULLED[n], HUNG[n], k)
-      if (pace > 0.7) cat.heading = wrap(cat.heading + wrap(Math.atan2(vz, vx) - cat.heading) * (1 - Math.exp(-15 * smooth(0.7, 3.2, pace) * dt)))
-      else { // it comes round to face the viewer
-        const front = Math.cos(cat.heading) < 0 ? Math.PI - FRONT : FRONT
-        cat.heading = wrap(cat.heading + clamp(wrap(front - cat.heading) * 5, -3.5, 3.5) * k * dt)
-      }
-      // The body is late whenever the pointer changes its pace.
-      const late = 1 - Math.exp(-7 * dt), c = Math.cos(cat.heading), s = Math.sin(cat.heading)
-      lagX += (vx - lagX) * late
-      lagZ += (vz - lagZ) * late
-      const ax = vx - lagX, az = vz - lagZ
-      swayed.nod.to(clamp((ax * c + az * s) * 0.11, -0.7, 0.7), dt)
-      swayed.roll.to(clamp((ax * s - az * c) * 0.11, -0.7, 0.7), dt)
-      phase = (phase + clamp(cling(dt, how) / CLIPS.drag.stride, 1.1 * dt, 4 * dt)) % 1
     }
 
     // The early cat was baked to roll over its side and this one to roll over its head. Read it off the clip.
@@ -3410,7 +3372,7 @@
 
     // ------------------------------------------------------------ on screen
     let blink = 2, last = 0, raf = 0, dirty = false, stood = 0
-    const pose = new Float32Array(LENGTH), other = new Float32Array(LENGTH)
+    const pose = new Float32Array(LENGTH)
 
     function lookAt(dt) {
       const [tx, tz] = held ? beneath(held) : [hx / unit, hy / SIN / unit], dx = tx - cat.x, dz = tz - cat.z
@@ -3451,12 +3413,6 @@
         spun = (opening ? sample(pose, opening.name, opening.time / CLIPS[opening.name].seconds) : sample(pose, clip, u)) * lean
         facing = opening ? 0 : fronting(clip, u)
         spun += wrap(Math.PI / 2 - cat.heading) * facing
-        if (clip === 'drag' && HANGS && held) {
-          const k = clamp(slack.x, 0, 1), swing = 0.35 + 0.65 * k
-          sample(other, 'hang', (time / CLIPS.hang.seconds) % 1)
-          toward(pose, other, k)
-          cat.tip(pose, DATA.rig.root * 12, held.high, swayed.nod.x * swing, swayed.roll.x * swing, DATA.pivot - held.far)
-        }
         if (mirrored) mirror(pose)
         pose[DATA.rig.root * 12 + 11] += loft
         cat.soften(dt, 0, 0) // its springs go on settling meanwhile
@@ -4127,7 +4083,7 @@
       const isRod = (r) => isObject(r) && isBone(r.bone) && isList(r.from, 3) && isList(r.to, 3) && r.radius > 0 && r.radius < 0.5
       const rods = (v, more) => Array.isArray(v) && v.length <= 12 && v.every((r) => isRod(r) && more(r))
       if (solid !== undefined && !(isObject(solid) && rods(solid.arms, (r) => isBone(r.shoulder) && isList(r.way, 3)) && rods(solid.body, () => true))) return ['"rig.solid" must be { arms: [{ bone, shoulder, from, to, radius, way }], body: [{ bone, from, to, radius }] }, at most 12 of each']
-      const missing = Object.keys(bases.kimera?.clips || {}).filter((n) => !['hide', 'hang', 'cry', 'cheer', 'wall', 'roof'].includes(n) && !file.clips?.[n])
+      const missing = Object.keys(bases.kimera?.clips || {}).filter((n) => !['hide', 'cry', 'cheer', 'wall', 'roof'].includes(n) && !file.clips?.[n])
       if (missing.length) return [`"clips": missing ${missing.join(', ')}`]
       let held = 0
       try { held = shorts(file.stream).length } catch { return ['"stream" is not base64'] }

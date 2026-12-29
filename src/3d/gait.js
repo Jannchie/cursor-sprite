@@ -15,7 +15,7 @@
   // On two legs it waddles, one foot after the other, and once that is too slow it goes down on its belly and slides.
   const BIPED = LEGS.length === 2
   // Some just run instead, and some go down on their hands for it.
-  const SLIDES = BIPED && (RIG.dash ?? 'slide') === 'slide', FOURS = BIPED && RIG.dash === 'fours'
+  const SLIDES = BIPED && (RIG.dash ?? 'slide') === 'slide', FOURS = BIPED && RIG.dash === 'fours', SWEEP = +(BIPED && RIG.dash === 'run' && RIG.arms.L.length < 3) // arms without hands trail behind when it runs
   // Then its hands step on the floor like feet: one for each arm, left and right, and more if it has several pairs.
   const HANDS = FOURS ? Object.fromEntries(['L', 'R'].flatMap((s) => bonesOf(RIG.arms[s][0]).map((_, k) => [`A${s}${k}`, RIG.arms[s].map((joint) => bonesOf(joint)[k])]))) : {}
   const FEET = [...LEGS, ...Object.keys(HANDS)]
@@ -693,12 +693,12 @@
       const swing = walk * 0.13 * Math.cos(a) // the side of the leading foot goes first
       const bank = this.roll.x, flap = Math.sin(t * 34), loft = this.air && !this.air.far ? 1 : 0
       const bow = 0.55 * m.lean + 0.10 * m.crouch + 0.15 * m.rear - 0.12 * m.arch + 0.06 * m.sway * Math.sin(t * 3.1)
-      const pitch = up * (this.pitch.x * 0.8 + 0.10 * trot * walk + 0.22 * dash + bow) - 0.3 * this.arc.x
+      const pitch = up * (this.pitch.x * 0.8 + 0.10 * trot * walk + (0.22 + 0.30 * SWEEP) * dash + bow) - 0.3 * this.arc.x
       const head = up * (-pitch * 0.55 + this.nod.x + 0.5 * m.lean - 0.25 * m.arch - 0.3 * m.chin - 0.2 * m.crouch) - 1.45 * down - STOOP.tip * 0.92 * low - 0.22 * gather - 0.75 * dive + 0.3 * chew
       // Arms: how far they are out to the side, and how far forward. They balance it, and trail when it slides.
       const out = up * (0.30 * walk + 0.55 * trot * walk + 1.15 * m.arch + 0.45 * m.plane * (1 - trot) + 0.3 * m.crouch + 0.6 * m.sway + 0.5 * m.lean + 0.1 * m.rear + 0.4 * m.tailUp) +
-        down * (0.55 + 0.10 * Math.sin(t * 9)) + loft * (1.15 + 0.55 * flap) + 0.25 * Math.abs(wring) + 0.05 * shake
-      const forth = up * (1.75 * m.rear - 0.55 * m.lean + 0.35 * m.chew)
+        down * (0.55 + 0.10 * Math.sin(t * 9)) + loft * (1.15 + 0.55 * flap) + 0.25 * Math.abs(wring) + 0.05 * shake + 0.25 * SWEEP * dash
+      const forth = up * (1.75 * m.rear - 0.55 * m.lean + 0.35 * m.chew) - 1.15 * SWEEP * dash
       this.tipped = pitch + PRONE.tip * down
       const extra = {
         [RIG.hips]: [-0.36 * gather, 0.10 * rump + 0.12 * after, up * swing + 0.16 * rump, 0],
@@ -712,7 +712,7 @@
       ;['L', 'R'].forEach((n, i) => (RIG.arms?.[n] || []).slice(0, 2).forEach((joint, j) => {
         const s = i ? -1 : 1, part = j ? 0.3 : 1
         bonesOf(joint).forEach((b, k) => {
-          const stride = FOURS ? (k ? -3 : 4.5) * (1 + trot) : 0.6 + 3 * dash // several pairs go by turns
+          const stride = FOURS ? (k ? -3 : 4.5) * (1 + trot) : 0.6 + 3 * dash * (1 - 0.7 * SWEEP) // several pairs go by turns
           extra[b] = [-low * (j ? 0 : STOOP.tip) - high * part * (forth + stride * s * swing + 0.35 * m.rear * Math.max(0, s * Math.sin(t * 4.2))), -part * s * high * Math.max(-0.1, out * (FOURS ? 0.55 : 1) + 0.2 * s * rock), 0, 0]
         })
       }))
@@ -913,15 +913,15 @@
   }
   const HELD = new Float32Array(LENGTH), ROUND = RIG.solid ? 0.78 : 0.92 // how nearly straight an arm may be; it has to go round a stout body
 
-  /** Where it holds on to a thing in the pose a clip starts with: how far before it, how high, and how far its palms are apart. `asIs`: where the clip has its hands. */
-  function holdIn(clip, tight, asIs) {
+  /** Where it holds on to a thing in the pose a clip starts with: how far before it, how high, and how far its palms are apart. */
+  function holdIn(clip, tight) {
     const pose = new Float32Array(LENGTH)
     sample(pose, clip, 0)
     const W = compose(HELD, pose), mouth = through(W, RIG.head * 12, MOUTH), lip = DATA.pivot - mouth[1]
     const mean = (points) => [0, 1, 2].map((i) => points.reduce((sum, p) => sum + p[i], 0) / points.length)
     if (!CLASPS.length) return { far: lip, high: mouth[2], gap: 0 }
     const palms = CLASPS.map((c) => through(W, c.last * 12, c.palm))
-    if (!RIG.arms || asIs) { const [, y, z] = mean(palms); return tight ? { far: lip - 0.09, high: mouth[2] - 0.03, gap: 0 } : { far: DATA.pivot - y, high: z, gap: Math.abs(palms[0][0] - palms[1][0]) / 2 } }
+    if (!RIG.arms) { const [, y, z] = mean(palms); return tight ? { far: lip - 0.09, high: mouth[2] - 0.03, gap: 0 } : { far: DATA.pivot - y, high: z, gap: Math.abs(palms[0][0] - palms[1][0]) / 2 } }
     const [, y, z] = mean(CLASPS.map((c) => spot(W, c.up)))
     const long = mean(CLASPS.map((c, i) => [apart(spot(W, c.up), spot(W, c.low)) + apart(spot(W, c.low), palms[i]), 0, 0]))[0]
     const wide = Math.abs(spot(W, CLASPS[0].up)[0]), least = 0.055, high = Math.max(0.1, Math.min(z, mouth[2]) - (tight ? 0.14 : 0.06))
