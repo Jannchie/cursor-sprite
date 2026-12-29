@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the Mochi blend (if missing), bake it into build/mochi, then pack it into dist/kitty.js.
+# Build the Mochi blend (if missing), bake it into build/mochi, then pack it into dist/cursor-sprite.js.
 B="${BLENDER:-/c/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe}"
 if [ "$1" = "--model" ] || [ ! -f assets/mochi/mochi.blend ]; then
   "$B" -b -P src/3d/mochi_build.py -- --out assets/mochi/mochi.blend | grep -E '^DONE|Error|Traceback'

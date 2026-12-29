@@ -2,7 +2,7 @@
 
 uv run models/penguin.py
 
-Needs numpy only. src/3d/pack.mjs puts the result into dist/kitty.js. The body is melted together from distance functions like the cats of sculpt.py. As the
+Needs numpy only. src/3d/pack.mjs puts the result into dist/cursor-sprite.js. The body is melted together from distance functions like the cats of sculpt.py. As the
 moves of a four-legged animal are of no use to it, it brings bones and moves of its own: a clip is a
 function from 0..1 to a pose, written in terms of a body, a head, two flippers and two feet. Walking and
 sliding on its belly are not here; those the engine works out live.

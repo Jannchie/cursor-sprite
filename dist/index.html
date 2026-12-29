@@ -15,13 +15,13 @@
 <a href="walk.html">走路测试</a>
 <a href="sheet.html">动作表</a>
 <input aria-label="输入框" placeholder="输入框">
-<script src="kitty.js"></script>
+<script src="cursor-sprite.js"></script>
 <script>
   const button = document.getElementById('toggle')
-  let cat = StickerCat.start()
+  let cat = CursorSprite.start()
   button.hidden = !cat.active
   button.onclick = () => {
-    if (cat) { cat.stop(); cat = null } else cat = StickerCat.start()
+    if (cat) { cat.stop(); cat = null } else cat = CursorSprite.start()
     button.textContent = cat ? '关闭猫' : '打开猫'
   }
 </script>

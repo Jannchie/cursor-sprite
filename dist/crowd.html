@@ -35,8 +35,8 @@
   <label class="row">转几圈会晕 <input id="dizzy" type="range" min="0" max="8" step="0.5"><output id="dizzyOut"></output></label>
   <p id="wrong" role="alert"></p>
 </form>
-<script src="kitty.js"></script>
-<script src="kitty-classic.js"></script>
+<script src="cursor-sprite.js"></script>
+<script src="cursor-sprite-classic.js"></script>
 <script>
   const $ = (id) => document.getElementById(id)
   const KINDS = {
@@ -56,9 +56,9 @@
   addEventListener('pointermove', (e) => { x = e.clientX; y = e.clientY })
   async function start() {
     const [, coats] = KINDS[now.kind] || KINDS.all
-    await StickerCat.ready
+    await CursorSprite.ready
     cats?.stop()
-    cats = StickerCat.start({ count: now.count, size: now.size, coats, dizzyAfter: now.dizzy, force: true })
+    cats = CursorSprite.start({ count: now.count, size: now.size, coats, dizzyAfter: now.dizzy, force: true })
     dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse' }))
   }
   function show() {
@@ -83,8 +83,8 @@
     $('wrong').textContent = ''
     for (const file of files) {
       try {
-        const name = await StickerCat.load(file), known = name in KINDS
-        KINDS[name] = [StickerCat.clan[name].title, [name]]
+        const name = await CursorSprite.load(file), known = name in KINDS
+        KINDS[name] = [CursorSprite.clan[name].title, [name]]
         if (!known) { offer(name); KINDS.all[1].push(name) }
         now.kind = name
       } catch (e) { $('wrong').textContent += `${file.name}：${e.message}\n` }

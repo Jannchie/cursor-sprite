@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { COLORS, MOST, normalize } from '../shared/cat.js'
+import { COLORS, MOST, normalize } from '../shared/characters.js'
 import { writeWhole } from './write-whole.js'
 
 const MIXED = ['shorthair', 'kimera', 'black', 'white', 'tuxedo']

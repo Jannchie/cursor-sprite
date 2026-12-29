@@ -1,6 +1,6 @@
 """Check a model file and draw the cat from six sides.
 
-uv run .claude/skills/make-cat-model/preview.py models/my-cat.json --out preview.png
+uv run .claude/skills/make-character-model/preview.py models/my-cat.json --out preview.png
 """
 # /// script
 # requires-python = ">=3.10"
@@ -15,9 +15,9 @@ from playwright.sync_api import sync_playwright
 
 DRAW = """async (file) => {
   try {
-    const name = StickerCat.bases[file.name] || StickerCat.clan[file.name] ? file.name + '-preview' : file.name
-    const kind = StickerCat.clan[await StickerCat.load({ ...file, name })]
-    const view = kind.createView(200, 1.5, name), pose = new Float32Array(StickerCat.size)
+    const name = CursorSprite.bases[file.name] || CursorSprite.clan[file.name] ? file.name + '-preview' : file.name
+    const kind = CursorSprite.clan[await CursorSprite.load({ ...file, name })]
+    const view = kind.createView(200, 1.5, name), pose = new Float32Array(CursorSprite.size)
     for (const [clip, heading] of [['stand', 0.7], ['stand', 1.57], ['stand', -2.2], ['sit', 2.3], ['sleep', 0.7], ['stand', 0]]) {
       kind.sample(pose, clip, 0.5)
       view.draw(pose, heading, {}, { shut: kind.shutness(pose) })
@@ -35,7 +35,7 @@ args = argparse.ArgumentParser(description=__doc__)
 args.add_argument("model", type=pathlib.Path)
 args.add_argument("--out", type=pathlib.Path, default=pathlib.Path("preview.png"))
 args = args.parse_args()
-kitty = pathlib.Path(__file__).resolve().parents[3] / "dist" / "kitty.js"
+kitty = pathlib.Path(__file__).resolve().parents[3] / "dist" / "cursor-sprite.js"
 
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome")

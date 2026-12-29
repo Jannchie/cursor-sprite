@@ -11,13 +11,13 @@ pnpm run check  # 检查设置界面是否符合 Roku UI
 pnpm run build  # 安装包在 release/
 ```
 
-角色本身不在这里维护，每次运行和构建都从 `../dist/` 复制 `kitty.js` 和 `kitty-classic.js`。
+角色本身不在这里维护，每次运行和构建都从 `../dist/` 复制 `cursor-sprite.js` 和 `cursor-sprite-classic.js`。
 
 - `main/overlay.js`：角色所在的透明窗口，不接收点击，也不抢焦点。只有一个角色时窗口跟着它走，多个时铺满桌面
 - `main/win32.js`：读取光标、按键和滚轮，识别全屏程序
 - `ui/`：把系统光标转成网页的 pointer 事件，并控制帧率
 - `settings/`：设置窗口（Vue、Roku UI）
-- `shared/cat.js`：可以设置的项目和取值范围
+- `shared/characters.js`：可以设置的项目和取值范围
 - `main/update.js`：从 GitHub Release 更新
 
 ## 发版
@@ -26,4 +26,4 @@ pnpm run build  # 安装包在 release/
 
 ## 图标
 
-`icon.png` 由 `dist/kitty-classic.js` 的白猫渲染，模型为 Diskette96 的 [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。署名文件随应用安装在 `resources/CREDITS.md`。
+`icon.png` 由 `dist/cursor-sprite-classic.js` 的白猫渲染，模型为 Diskette96 的 [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。署名文件随应用安装在 `resources/CREDITS.md`。

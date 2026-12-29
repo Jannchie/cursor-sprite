@@ -2,7 +2,7 @@
 
 uv run models/slime.py
 
-Needs numpy only. src/3d/pack.mjs puts the result into dist/kitty.js. It is one body on a short chain of
+Needs numpy only. src/3d/pack.mjs puts the result into dist/cursor-sprite.js. It is one body on a short chain of
 bones, so it can bend, and its root is stretched and squashed: wider when it is flat, as its volume stays
 the same. How it hops along is not here; that the engine works out live.
 """

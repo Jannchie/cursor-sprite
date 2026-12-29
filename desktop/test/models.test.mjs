@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createModels } from '../main/models.js'
-import { DEFAULTS, isModelName, LARGEST, normalize } from '../shared/cat.js'
+import { DEFAULTS, isModelName, LARGEST, normalize } from '../shared/characters.js'
 
 const home = mkdtempSync(join(tmpdir(), 'cursor-sprite-'))
 const fresh = () => join(mkdtempSync(join(home, 'm-')), 'models')

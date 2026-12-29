@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { readSettings, writeSettings } from '../main/settings.js'
-import { breedOf, coatOf, colorOf, DEFAULTS, filesOf, normalize } from '../shared/cat.js'
+import { breedOf, coatOf, colorOf, DEFAULTS, filesOf, normalize } from '../shared/characters.js'
 
 const file = join(mkdtempSync(join(tmpdir(), 'cursor-sprite-')), 'deep', 'settings.json')
 
@@ -28,9 +28,9 @@ test('broken files and values fall back one by one', () => {
 })
 
 test('only the files the cats are in are loaded', () => {
-  assert.deepEqual(filesOf(['kimera#f0563a', 'own:ginger', 'slime']), ['kitty.js'])
-  assert.deepEqual(filesOf(['tuxedo']), ['kitty-classic.js'])
-  assert.deepEqual(filesOf(['shorthair', 'black', 'white']), ['kitty.js', 'kitty-classic.js'])
+  assert.deepEqual(filesOf(['kimera#f0563a', 'own:ginger', 'slime']), ['cursor-sprite.js'])
+  assert.deepEqual(filesOf(['tuxedo']), ['cursor-sprite-classic.js'])
+  assert.deepEqual(filesOf(['shorthair', 'black', 'white']), ['cursor-sprite.js', 'cursor-sprite-classic.js'])
 })
 
 test('the parts of a look', () => {

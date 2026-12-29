@@ -8,8 +8,8 @@ const out = new URL('../build/site/', import.meta.url)
 const cats = {
   name: 'cats',
   closeBundle() {
-    for (const f of ['kitty.js', 'kitty-classic.js']) copyFileSync(new URL(`../dist/${f}`, import.meta.url), new URL(f, out))
-    copyFileSync(new URL('../docs/cat-prompt.txt', import.meta.url), new URL('cat-prompt.txt', out))
+    for (const f of ['cursor-sprite.js', 'cursor-sprite-classic.js']) copyFileSync(new URL(`../dist/${f}`, import.meta.url), new URL(f, out))
+    copyFileSync(new URL('../docs/character-prompt.txt', import.meta.url), new URL('character-prompt.txt', out))
   },
 }
 export default defineConfig({ plugins: [vue(), cats], server: { fs: { allow: ['..'] } }, build: { outDir: fileURLToPath(out), emptyOutDir: true } })

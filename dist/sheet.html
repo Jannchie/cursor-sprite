@@ -60,10 +60,10 @@
     </div>
   </div>
 </main>
-<script src="kitty.js"></script>
-<script src="kitty-classic.js"></script>
+<script src="cursor-sprite.js"></script>
+<script src="cursor-sprite-classic.js"></script>
 <script>
-  const { effects, ground, ready, VIEW, SIN, FINE } = StickerCat
+  const { effects, ground, ready, VIEW, SIN, FINE } = CursorSprite
   const $ = (id) => document.getElementById(id)
   const NAMES = {
     stand: '站', sit: '坐', pawL: '左爪', pawR: '右爪', paws: '双爪', groom: '舔爪', stretch: '伸懒腰', meow: '叫', purr: '转圈', fall: '晕倒',
@@ -107,7 +107,7 @@
 
   function wear(next) {
     name = next
-    K = StickerCat.clan[name]
+    K = CursorSprite.clan[name]
     view?.canvas.remove()
     view?.dispose()
     view = K.createView(UNIT, ratio, name)
@@ -139,12 +139,12 @@
     sync()
   }
   function list() {
-    $('model').replaceChildren(...Object.keys(StickerCat.clan).map((n) => new Option(TITLES[n] || StickerCat.clan[n].title || n, n, false, n === name)))
+    $('model').replaceChildren(...Object.keys(CursorSprite.clan).map((n) => new Option(TITLES[n] || CursorSprite.clan[n].title || n, n, false, n === name)))
   }
   async function take(files) {
     $('wrong').textContent = ''
     for (const file of files) {
-      try { wear(await StickerCat.load(file)) } catch (e) { $('wrong').textContent += `${file.name}：${e.message}\n` }
+      try { wear(await CursorSprite.load(file)) } catch (e) { $('wrong').textContent += `${file.name}：${e.message}\n` }
     }
     list()
   }

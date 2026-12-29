@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import { FILES, isModelName, LARGEST } from '../../shared/cat.js'
+import { FILES, isModelName, LARGEST } from '../../shared/characters.js'
 import { load as loadEngine } from '../../shared/load.js'
 import { type Breed, desktop, type Model } from './desktop'
 
@@ -19,7 +19,7 @@ interface Painter {
   license?: string
 }
 
-/** kitty.js 里画一只猫要用到的几样；clan 按品种分，各用各的骨骼 */
+/** cursor-sprite.js 里画一只猫要用到的几样；clan 按品种分，各用各的骨骼 */
 interface Kitty {
   ready: Promise<void>
   size: number

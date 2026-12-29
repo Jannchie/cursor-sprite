@@ -30,12 +30,12 @@
 
 ## ウェブ版
 
-[`dist/kitty.js`](dist/kitty.js) をサイトに配置して起動する。
+[`dist/cursor-sprite.js`](dist/cursor-sprite.js) をサイトに配置して起動する。
 
 ```html
-<script src="kitty.js"></script>
+<script src="cursor-sprite.js"></script>
 <script>
-  const cat = StickerCat.start({ size: 200 })
+  const cat = CursorSprite.start({ size: 200 })
   // cat.stop() でキャラクターとイベントリスナーを取り除く
 </script>
 ```
@@ -56,7 +56,7 @@
 | `contextMenu` | `false` | ページの右クリックメニューを残す。無効時、右ボタンはもう一方の前足の操作に使う。入力欄のメニューは維持され、Shift + 右クリックでは常にメニューが開く |
 | `force` | `false` | タッチ端末や視差効果を減らす設定でも起動する |
 
-[`dist/kitty-classic.js`](dist/kitty-classic.js) は初期版の猫 `black`、`white`、`tuxedo` を収め、API は共通である。両方のファイルを読み込むと、すべての外見を一つの群れに混在させられる。
+[`dist/cursor-sprite-classic.js`](dist/cursor-sprite-classic.js) は初期版の猫 `black`、`white`、`tuxedo` を収め、API は共通である。両方のファイルを読み込むと、すべての外見を一つの群れに混在させられる。
 
 `cat.play(name)` で動作を指定する：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` は頭上に読み込み表示を出す。ほかに見せたくない場面では `cat.lookAway(true)` で背を向けさせ、`cat.lookAway(false)` で戻す。
 
@@ -65,17 +65,17 @@
 3D ソフトは不要で、AI チャットに四足のキャラクターを設計させることができる。それ以外の体型には、完全なモデルファイルが必要である。次のプロンプトの末尾に作りたいキャラクターを書く。写真を添えてもよい。
 
 ```text
-https://cursor.jannchie.com/cat-prompt.txt を読み、その指示に従ってください。作りたいキャラクター：太った茶トラで、耳が折れている
+https://cursor.jannchie.com/character-prompt.txt を読み、その指示に従ってください。作りたいキャラクター：太った茶トラで、耳が折れている
 ```
 
-ウェブを閲覧できない AI には、[プロンプトの全文](docs/cat-prompt.txt)をコピーして渡す。AI が作った `.json` ファイルは、Windows 版（0.1.3 以降）の設定画面または[デモページ](https://cursor.jannchie.com)で読み込む。コードからも読み込める。
+ウェブを閲覧できない AI には、[プロンプトの全文](docs/character-prompt.txt)をコピーして渡す。AI が作った `.json` ファイルは、Windows 版（0.1.3 以降）の設定画面または[デモページ](https://cursor.jannchie.com)で読み込む。コードからも読み込める。
 
 ```js
-const name = await StickerCat.load('my-cat.json') // アドレス、File、またはテキスト
-StickerCat.start({ coat: name })
+const name = await CursorSprite.load('my-cat.json') // アドレス、File、またはテキスト
+CursorSprite.start({ coat: name })
 ```
 
-[モデル形式](docs/model-format.md)（英語）に、このレシピと、3D ソフトから書き出せる完全なモデルファイルの仕様を記載している。[make-cat-model](.claude/skills/make-cat-model/SKILL.md) スキルを使うと、Claude Code がモデルを作成し、あらゆる角度から確認できる。
+[モデル形式](docs/model-format.md)（英語）に、このレシピと、3D ソフトから書き出せる完全なモデルファイルの仕様を記載している。[make-character-model](.claude/skills/make-character-model/SKILL.md) スキルを使うと、Claude Code がモデルを作成し、あらゆる角度から確認できる。
 
 ## 外部リソース
 
@@ -83,16 +83,16 @@ StickerCat.start({ coat: name })
 
 | リソース | 用途 | ライセンス |
 |---|---|---|
-| Diskette96 氏の [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) | 初期版の猫：`dist/kitty-classic.js`、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json`。現在の猫は独自に制作したメッシュを使用し、このモデルのボーン名のみを引き継ぐ。[変更点](assets/cute-little-kitty/CREDITS.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Diskette96 氏の [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) | 初期版の猫：`dist/cursor-sprite-classic.js`、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json`。現在の猫は独自に制作したメッシュを使用し、このモデルのボーン名のみを引き継ぐ。[変更点](assets/cute-little-kitty/CREDITS.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Electron](https://www.electronjs.org)、[electron-updater](https://www.electron.build)、[Koffi](https://koffi.dev)、[Vue](https://vuejs.org)、[Roku UI](https://www.npmjs.com/package/@roku-ui/vue) | デスクトップ版 | MIT（Roku UI は ISC） |
 | [Blender](https://www.blender.org) | モデルの生成と姿勢の収録。配布物には含まれない | GPL |
 | [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) | 初期 2D 版のフレーム描画。配布物には含まれない | MIT |
 
-`dist/kitty.js` は実行時に外部のライブラリ、フォント、画像を読み込まない。
+`dist/cursor-sprite.js` は実行時に外部のライブラリ、フォント、画像を読み込まない。
 
 ## ライセンス
 
 コードは [MIT ライセンス](LICENSE)で公開する。ただし、次の 2 点を除く。
 
-- **キャラクター**：キャラクターデザイン、`assets/mochi/`、`models/`、`docs/demo.gif`、および `dist/kitty.js` に埋め込まれたモデルデータは MIT ライセンスの対象外であり、利用は許諾されない。
-- **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/kitty-classic.js` 内のモデル、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` は、Diskette96 氏の [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) またはその派生物であり、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) に従う。詳細は [CREDITS](assets/cute-little-kitty/CREDITS.md) を参照。
+- **キャラクター**：キャラクターデザイン、`assets/mochi/`、`models/`、`docs/demo.gif`、および `dist/cursor-sprite.js` に埋め込まれたモデルデータは MIT ライセンスの対象外であり、利用は許諾されない。
+- **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/cursor-sprite-classic.js` 内のモデル、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` は、Diskette96 氏の [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) またはその派生物であり、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) に従う。詳細は [CREDITS](assets/cute-little-kitty/CREDITS.md) を参照。

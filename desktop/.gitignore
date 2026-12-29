@@ -1,4 +1,4 @@
 node_modules/
-ui/kitty*.js
+ui/cursor-sprite*.js
 settings-dist/
 release/

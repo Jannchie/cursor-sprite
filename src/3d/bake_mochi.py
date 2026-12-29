@@ -7,7 +7,7 @@ poses every clip on its rig and writes mesh, bones and clips as local bone matri
 mochi.json. The page draws it flat, turns it to any heading and blends between clips.
 
 The model faces -Y, the floor is z = 0. Same bone names as the old kitty, so gait.js,
-blend.js and cat.js drive it unchanged (walking and running are not baked at all).
+blend.js and sprite.js drive it unchanged (walking and running are not baked at all).
 """
 import argparse
 import math

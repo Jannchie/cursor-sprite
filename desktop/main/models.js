@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { isModelName, keep, LARGEST, ownName } from '../shared/cat.js'
+import { isModelName, keep, LARGEST, ownName } from '../shared/characters.js'
 import { writeWhole } from './write-whole.js'
 
 /** The cats people brought along, each the text of its file as it came: `<name>.json` in `dir`. */

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RButton, RDialog, RDropzone } from '@roku-ui/vue'
 import { ref, watch } from 'vue'
-import prompt from '../../../docs/cat-prompt.txt?raw'
+import prompt from '../../../docs/character-prompt.txt?raw'
 import { importModel } from './preview'
 
 const open = defineModel<boolean>('open', { required: true })

@@ -30,12 +30,12 @@ The characters walk over all windows without taking clicks or focus. Click the t
 
 ## Web page
 
-Copy [`dist/kitty.js`](dist/kitty.js) into the site and start it:
+Copy [`dist/cursor-sprite.js`](dist/cursor-sprite.js) into the site and start it:
 
 ```html
-<script src="kitty.js"></script>
+<script src="cursor-sprite.js"></script>
 <script>
-  const cat = StickerCat.start({ size: 200 })
+  const cat = CursorSprite.start({ size: 200 })
   // cat.stop() removes the character and its listeners
 </script>
 ```
@@ -56,7 +56,7 @@ Copy [`dist/kitty.js`](dist/kitty.js) into the site and start it:
 | `contextMenu` | `false` | Keep the page's right-click menu. When off, the right button is the other paw; text fields keep their menu, and Shift + right-click always opens it |
 | `force` | `false` | Start even on touch devices or with reduced motion |
 
-[`dist/kitty-classic.js`](dist/kitty-classic.js) holds the earlier cats, `black`, `white` and `tuxedo`, with the same API. When both files are loaded, all coats can share a flock.
+[`dist/cursor-sprite-classic.js`](dist/cursor-sprite-classic.js) holds the earlier cats, `black`, `white` and `tuxedo`, with the same API. When both files are loaded, all coats can share a flock.
 
 `cat.play(name)` requests a move: `groom`, `stretch`, `meow`, `purr` or `fall`. `cat.loading(true)` shows a spinner above the character. `cat.lookAway(true)` turns it away for anything else that is private, until `cat.lookAway(false)`.
 
@@ -65,17 +65,17 @@ Copy [`dist/kitty.js`](dist/kitty.js) into the site and start it:
 Any AI chat can design a character on four legs; no 3D software is involved. Any other build needs a complete model file. Describe the character at the end of this prompt, or add a photo of one:
 
 ```text
-Read https://cursor.jannchie.com/cat-prompt.txt and follow it. The character I want: a chubby orange cat with folded ears
+Read https://cursor.jannchie.com/character-prompt.txt and follow it. The character I want: a chubby orange cat with folded ears
 ```
 
-For an AI without web access, copy the [whole prompt](docs/cat-prompt.txt) instead. The AI answers with a `.json` file. Import it in the settings of the Windows app (0.1.3 or later) or on [the demo page](https://cursor.jannchie.com), or load it in code:
+For an AI without web access, copy the [whole prompt](docs/character-prompt.txt) instead. The AI answers with a `.json` file. Import it in the settings of the Windows app (0.1.3 or later) or on [the demo page](https://cursor.jannchie.com), or load it in code:
 
 ```js
-const name = await StickerCat.load('my-cat.json') // an address, a File or the text itself
-StickerCat.start({ coat: name })
+const name = await CursorSprite.load('my-cat.json') // an address, a File or the text itself
+CursorSprite.start({ coat: name })
 ```
 
-[Model format](docs/model-format.md) describes these recipes and the complete model files that 3D software can export. The [make-cat-model](.claude/skills/make-cat-model/SKILL.md) skill lets Claude Code build a cat and check it from every side.
+[Model format](docs/model-format.md) describes these recipes and the complete model files that 3D software can export. The [make-character-model](.claude/skills/make-character-model/SKILL.md) skill lets Claude Code build a cat and check it from every side.
 
 ## External resources
 
@@ -83,16 +83,16 @@ The interactions and their implementation draw heavily on [Cat cursor](https://w
 
 | Resource | Used for | License |
 |---|---|---|
-| [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) by Diskette96 | The earlier cat: `dist/kitty-classic.js`, `dist/sticker-cat.*`, `orig_texture.png`, `uv.json`. The current cat has its own mesh and keeps this model's bone names. [Changes](assets/cute-little-kitty/CREDITS.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) by Diskette96 | The earlier cat: `dist/cursor-sprite-classic.js`, `dist/sticker-cat.*`, `orig_texture.png`, `uv.json`. The current cat has its own mesh and keeps this model's bone names. [Changes](assets/cute-little-kitty/CREDITS.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Electron](https://www.electronjs.org), [electron-updater](https://www.electron.build), [Koffi](https://koffi.dev), [Vue](https://vuejs.org), [Roku UI](https://www.npmjs.com/package/@roku-ui/vue) | The desktop app | MIT; Roku UI: ISC |
 | [Blender](https://www.blender.org) | Building the model and recording its poses; not shipped | GPL |
 | [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) | Drawing the frames of the earlier 2D cat; not shipped | MIT |
 
-`dist/kitty.js` loads no external library, font or image at run time.
+`dist/cursor-sprite.js` loads no external library, font or image at run time.
 
 ## License
 
 The code is released under the [MIT License](LICENSE), with two exceptions:
 
-- **The characters' likeness**: the character designs, `assets/mochi/`, `models/`, `docs/demo.gif` and the model data embedded in `dist/kitty.js` are not covered by the MIT License, and no permission to reuse them is granted.
-- **Cute Little Kitty**: `assets/cute-little-kitty/`, the model in `dist/kitty-classic.js`, `dist/sticker-cat.*`, `orig_texture.png`, `uv.json` are, or derive from, [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) by Diskette96, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [CREDITS](assets/cute-little-kitty/CREDITS.md).
+- **The characters' likeness**: the character designs, `assets/mochi/`, `models/`, `docs/demo.gif` and the model data embedded in `dist/cursor-sprite.js` are not covered by the MIT License, and no permission to reuse them is granted.
+- **Cute Little Kitty**: `assets/cute-little-kitty/`, the model in `dist/cursor-sprite-classic.js`, `dist/sticker-cat.*`, `orig_texture.png`, `uv.json` are, or derive from, [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) by Diskette96, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [CREDITS](assets/cute-little-kitty/CREDITS.md).

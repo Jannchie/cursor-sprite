@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, Menu, nativeImage, Tray } from 'electron'
-import { keep, MOST, normalize, ownName } from '../shared/cat.js'
+import { keep, MOST, normalize, ownName } from '../shared/characters.js'
 import { createModels } from './models.js'
 import { createOverlay } from './overlay.js'
 import { readSettings, writeSettings } from './settings.js'

@@ -1,6 +1,6 @@
-// Drives an unmodified kitty.js: gives it the desktop for a window, the system pointer for pointer
+// Drives an unmodified cursor-sprite.js: gives it the desktop for a window, the system pointer for pointer
 // events, and frames only as often as it needs them.
-import { breedOf, coatOf, filesOf, keep, ownName } from '../shared/cat.js'
+import { breedOf, coatOf, filesOf, keep, ownName } from '../shared/characters.js'
 import { load } from '../shared/load.js'
 import { createStage, monitorAt, restFor, windowOver, windowRound } from './stage.js'
 
@@ -13,7 +13,7 @@ const nextFrame = (f) => raf((t) => { if (t - drawn < SOONEST) nextFrame(f); els
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms))
 
 let stage, scene = null, running = false
-let tick = null // kitty.js asks for one frame at a time
+let tick = null // cursor-sprite.js asks for one frame at a time
 let api = null, cat = null, worn = null, reach = 0 // `worn` is what it was started with
 let pointer = null, movedAt = 0
 

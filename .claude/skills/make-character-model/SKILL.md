@@ -1,11 +1,11 @@
 ---
-name: make-cat-model
-description: Makes or changes a cat model for Cursor Sprite from a description, a photo or a breed name, and checks that it loads. Use when the user wants a new cat, their own cat, another coat, breed or marking, or a model file to import, or says "做一只猫", "自制模型", "新毛色", "导入模型".
+name: make-character-model
+description: Makes or changes a character model on four legs for Cursor Sprite from a description, a photo or a breed name, and checks that it loads. Use when the user wants a new character, their own pet, another coat, breed or marking, or a model file to import, or says "做一个角色", "做一只猫", "自制模型", "新毛色", "导入模型".
 ---
 
-# Make a cat model
+# Make a character model
 
-A cat is built from a recipe: a JSON file with how it differs from the base cat. `docs/model-format.md` lists every field; read it before writing one.
+A character on four legs is built from a recipe: a JSON file with how it differs from the base cat. `docs/model-format.md` lists every field; read it before writing one.
 
 ## Steps
 
@@ -16,12 +16,12 @@ A cat is built from a recipe: a JSON file with how it differs from the base cat.
 
    ```sh
    uv run src/3d/sculpt.py models/<name>.recipe.json --out models/<name>.json
-   uv run .claude/skills/make-cat-model/preview.py models/<name>.json --out <somewhere temporary>/preview.png
+   uv run .claude/skills/make-character-model/preview.py models/<name>.json --out <somewhere temporary>/preview.png
    ```
 
    The preview prints what is wrong with the file, if anything, and draws the cat from six sides. Open the picture. Chrome has to be installed.
 5. Compare it with the notes from step 1 and repeat step 4 until it holds up from every side.
-6. Tell the user how to use it: drop the file on `dist/crowd.html`, or `StickerCat.load(...)` as in `docs/model-format.md`.
+6. Tell the user how to use it: drop the file on `dist/crowd.html`, or `CursorSprite.load(...)` as in `docs/model-format.md`.
 
 ## What works
 
@@ -34,4 +34,4 @@ A cat is built from a recipe: a JSON file with how it differs from the base cat.
 - White paws need a ground colour that is distinctly darker than white.
 - After changing `shape.ears`, move `look.inner` along.
 
-Do not edit `dist/kitty.js` or the engine for a new cat. A built-in cat is a separate change: `STANDARD` in `src/3d/pack.mjs`.
+Do not edit `dist/cursor-sprite.js` or the engine for a new character. A built-in one is a separate change: `STANDARD` in `src/3d/pack.mjs`.

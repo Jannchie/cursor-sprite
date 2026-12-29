@@ -9,7 +9,7 @@
   "main": "main/main.js",
   "packageManager": "pnpm@10.30.1",
   "scripts": {
-    "copy": "node scripts/copy-cat.mjs",
+    "copy": "node scripts/copy-engine.mjs",
     "settings": "vue-tsc && vite build",
     "check": "roku check settings/src",
     "start": "pnpm run copy && pnpm run settings && electron .",

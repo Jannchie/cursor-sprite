@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RButton, RColorField, RConfirmHost, RSelect, RSlider, RSwitch, useConfirm, useScheme } from '@roku-ui/vue'
 import { computed, onMounted, ref, watch } from 'vue'
-import { another, breedOf, colorOf, COLORS, DEFAULTS, keysOf, kimera, LIMITS, MOST, ORIGINAL, ownName } from '../../shared/cat.js'
+import { another, breedOf, colorOf, COLORS, DEFAULTS, keysOf, kimera, LIMITS, MOST, ORIGINAL, ownName } from '../../shared/characters.js'
 import icon from '../../icon.png'
 import { type Cat, desktop, type Look, type Model, type State } from './desktop'
 import ImportModel from './ImportModel.vue'

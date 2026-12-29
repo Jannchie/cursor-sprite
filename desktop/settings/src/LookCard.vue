@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { vTooltip } from '@roku-ui/vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { breedOf } from '../../shared/cat.js'
+import { breedOf } from '../../shared/characters.js'
 import type { Breed, Look, Model } from './desktop'
 import { portrait, preview, unusable } from './preview'
 

@@ -1,10 +1,10 @@
 /** A picture of each cat, cut to its outline. `names` are coats, a colour after # included. */
 export function portraits(names) {
-  const { clan, size } = window.StickerCat, out = {}
+  const { clan, size } = window.CursorSprite, out = {}
   const views = new Map(), pose = new Float32Array(size)
   for (const name of names) {
     const kind = clan[name.split('#')[0]]
-    if (!views.has(kind)) views.set(kind, kind.createView(66, 2, name))
+    if (!views.has(kind)) views.set(kind, kind.createView(120, 2, name))
     const view = views.get(kind)
     if (!view) continue
     view.wear(name)

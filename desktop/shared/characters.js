@@ -2,8 +2,8 @@
 
 /** The file each breed is in. */
 export const FILES = {
-  shorthair: 'kitty.js', kimera: 'kitty.js', penguin: 'kitty.js', slime: 'kitty.js',
-  white: 'kitty-classic.js', black: 'kitty-classic.js', tuxedo: 'kitty-classic.js',
+  shorthair: 'cursor-sprite.js', kimera: 'cursor-sprite.js', penguin: 'cursor-sprite.js', slime: 'cursor-sprite.js',
+  white: 'cursor-sprite-classic.js', black: 'cursor-sprite-classic.js', tuxedo: 'cursor-sprite-classic.js',
 }
 
 /** Colours Kimera is offered in, besides any other; '' is the one it was drawn in, which is ORIGINAL. */
@@ -14,7 +14,7 @@ export const kimera = (color) => (!color || color === ORIGINAL ? 'kimera' : `kim
 
 const TAKEN = [...Object.keys(FILES), 'mochi']
 const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)$/ // no names for a file on Windows
-/** Names a cat from a model file may have, as kitty.js has it. */
+/** Names a cat from a model file may have, as cursor-sprite.js has it. */
 export const isModelName = (name) => typeof name === 'string' && /^[a-z0-9][a-z0-9-]{0,31}$/.test(name) && !TAKEN.includes(name) && !DEVICE.test(name)
 
 export const LARGEST = 8 * 1024 * 1024 // bytes in a model file
@@ -32,7 +32,7 @@ export const coatOf = (look) => ownName(look) || look
 const isLook = (look) => typeof look === 'string' && (Object.hasOwn(FILES, look) || /^kimera#[0-9a-f]{6}$/.test(look) || !!ownName(look))
 
 /** The files these cats need. Once loaded, any of them can start the breeds of all. */
-export const filesOf = (looks) => [...new Set(looks.map((look) => FILES[breedOf(look)] ?? 'kitty.js'))]
+export const filesOf = (looks) => [...new Set(looks.map((look) => FILES[breedOf(look)] ?? 'cursor-sprite.js'))]
 
 /** `sleepAfter` is in seconds, `dizzyAfter` in circles round the cat; 0 for never; `shy` has it look away from password fields. */
 export const DEFAULTS = { cats: ['shorthair'], size: 200, sleepAfter: 20, dizzyAfter: 2, footprints: false, shy: false }

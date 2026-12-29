@@ -30,12 +30,12 @@
 
 ## 网页版
 
-将 [`dist/kitty.js`](dist/kitty.js) 复制到站点并启动：
+将 [`dist/cursor-sprite.js`](dist/cursor-sprite.js) 复制到站点并启动：
 
 ```html
-<script src="kitty.js"></script>
+<script src="cursor-sprite.js"></script>
 <script>
-  const cat = StickerCat.start({ size: 200 })
+  const cat = CursorSprite.start({ size: 200 })
   // cat.stop() 移除角色及其事件监听
 </script>
 ```
@@ -56,7 +56,7 @@
 | `contextMenu` | `false` | 保留页面的右键菜单。关闭时右键用于控制另一只前爪；输入框的菜单不受影响，Shift + 右键始终可打开菜单 |
 | `force` | `false` | 在触屏设备上或要求减少动态效果时仍然启动 |
 
-[`dist/kitty-classic.js`](dist/kitty-classic.js) 包含早期版本的猫 `black`、`white`、`tuxedo`，接口相同。同时加载两个文件后，所有外形均可混合成群。
+[`dist/cursor-sprite-classic.js`](dist/cursor-sprite-classic.js) 包含早期版本的猫 `black`、`white`、`tuxedo`，接口相同。同时加载两个文件后，所有外形均可混合成群。
 
 `cat.play(name)` 播放指定动作：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` 在角色头顶显示加载指示。其他需要保密的场合可调用 `cat.lookAway(true)` 使角色背过身，`cat.lookAway(false)` 恢复。
 
@@ -65,17 +65,17 @@
 无需三维软件，任何 AI 对话工具都可以设计四足体型的角色；其他体型需要完整的模型文件。在以下 prompt 末尾描述想要的角色，也可附上照片：
 
 ```text
-阅读 https://cursor.jannchie.com/cat-prompt.txt 并按其要求回答。我想要的角色：一只胖橘猫，折耳
+阅读 https://cursor.jannchie.com/character-prompt.txt 并按其要求回答。我想要的角色：一只胖橘猫，折耳
 ```
 
-如果 AI 无法访问网页，可改为复制[完整 prompt](docs/cat-prompt.txt)。AI 会给出一个 `.json` 文件，可在 Windows 版（0.1.3 起）的设置窗口或[演示页面](https://cursor.jannchie.com)导入，也可在代码中载入：
+如果 AI 无法访问网页，可改为复制[完整 prompt](docs/character-prompt.txt)。AI 会给出一个 `.json` 文件，可在 Windows 版（0.1.3 起）的设置窗口或[演示页面](https://cursor.jannchie.com)导入，也可在代码中载入：
 
 ```js
-const name = await StickerCat.load('my-cat.json') // 地址、File 对象或文本
-StickerCat.start({ coat: name })
+const name = await CursorSprite.load('my-cat.json') // 地址、File 对象或文本
+CursorSprite.start({ coat: name })
 ```
 
-[模型格式](docs/model-format.md)说明这种配方，以及可由三维软件导出的完整模型文件。[make-cat-model](.claude/skills/make-cat-model/SKILL.md) skill 可让 Claude Code 制作模型并从各个角度检查。
+[模型格式](docs/model-format.md)说明这种配方，以及可由三维软件导出的完整模型文件。[make-character-model](.claude/skills/make-character-model/SKILL.md) skill 可让 Claude Code 制作模型并从各个角度检查。
 
 ## 外部资源
 
@@ -83,16 +83,16 @@ StickerCat.start({ coat: name })
 
 | 资源 | 用途 | 许可 |
 |---|---|---|
-| Diskette96 的 [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) | 早期版本的猫：`dist/kitty-classic.js`、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json`。当前的猫使用独立制作的网格，仅沿用该模型的骨骼命名。[修改说明](assets/cute-little-kitty/CREDITS.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Diskette96 的 [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) | 早期版本的猫：`dist/cursor-sprite-classic.js`、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json`。当前的猫使用独立制作的网格，仅沿用该模型的骨骼命名。[修改说明](assets/cute-little-kitty/CREDITS.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Electron](https://www.electronjs.org)、[electron-updater](https://www.electron.build)、[Koffi](https://koffi.dev)、[Vue](https://vuejs.org)、[Roku UI](https://www.npmjs.com/package/@roku-ui/vue) | 桌面版 | MIT，Roku UI 为 ISC |
 | [Blender](https://www.blender.org) | 生成模型与录制姿态，不随成品分发 | GPL |
 | [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) | 绘制早期 2D 版本的帧，不随成品分发 | MIT |
 
-`dist/kitty.js` 运行时不加载任何外部库、字体或图片。
+`dist/cursor-sprite.js` 运行时不加载任何外部库、字体或图片。
 
 ## 许可证
 
 代码采用 [MIT 许可证](LICENSE)，以下两项除外：
 
-- **角色形象**：角色设计、`assets/mochi/`、`models/`、`docs/demo.gif` 以及 `dist/kitty.js` 中内嵌的模型数据不在 MIT 许可范围内，未授予使用许可。
-- **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/kitty-classic.js` 中的模型、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` 为 Diskette96 的 [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) 或其衍生内容，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，详见 [CREDITS](assets/cute-little-kitty/CREDITS.md)。
+- **角色形象**：角色设计、`assets/mochi/`、`models/`、`docs/demo.gif` 以及 `dist/cursor-sprite.js` 中内嵌的模型数据不在 MIT 许可范围内，未授予使用许可。
+- **Cute Little Kitty**：`assets/cute-little-kitty/`、`dist/cursor-sprite-classic.js` 中的模型、`dist/sticker-cat.*`、`orig_texture.png`、`uv.json` 为 Diskette96 的 [Cute Little Kitty](https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667) 或其衍生内容，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，详见 [CREDITS](assets/cute-little-kitty/CREDITS.md)。

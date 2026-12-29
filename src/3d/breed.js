@@ -35,7 +35,7 @@
 
     const own = SKELETON.filter((k) => k in file)
     if (own.length && own.length < SKELETON.length) say(`a skeleton of its own needs all of ${SKELETON.join(', ')}; missing ${SKELETON.filter((k) => !(k in file)).join(', ')}`)
-    else if (!own.length && !base) say(file.base ? `"base" must be ${LENDERS.join(' or ')}` : 'it borrows the bones and moves of Kimera: load dist/kitty.js first')
+    else if (!own.length && !base) say(file.base ? `"base" must be ${LENDERS.join(' or ')}` : 'it borrows the bones and moves of Kimera: load dist/cursor-sprite.js first')
     if (bad.length) return bad
     const body = own.length ? file : base, bones = Array.isArray(body.parents) ? body.parents.length : 0
     if (own.length) {

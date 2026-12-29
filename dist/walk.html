@@ -19,13 +19,13 @@
 <body>
 <canvas id="floor"></canvas>
 <nav id="bar"><output id="info"></output></nav>
-<script src="kitty.js"></script>
+<script src="cursor-sprite.js"></script>
 <script>
   const floor = document.getElementById('floor'), g = floor.getContext('2d'), info = document.getElementById('info')
-  const { SIN } = StickerCat
+  const { SIN } = CursorSprite
   const prints = []
   let show = true
-  const cat = StickerCat.start({ force: true, sleepAfter: 1e9, onStep: (x, y, paw, yaw) => { prints.push({ x, y, yaw, hind: paw[0] === 'H', t: performance.now() }); if (prints.length > 400) prints.shift() } })
+  const cat = CursorSprite.start({ force: true, sleepAfter: 1e9, onStep: (x, y, paw, yaw) => { prints.push({ x, y, yaw, hind: paw[0] === 'H', t: performance.now() }); if (prints.length > 400) prints.shift() } })
   const button = (text, act) => { const b = document.createElement('button'); b.textContent = text; b.onclick = act; info.before(b); return b }
   const paces = [1, 0.5, 0.25, 0.1].map((p) => [p, button(`${p}x`, () => { cat.pace = p; sync() })])
   const toggle = button('脚印', () => { show = !show; sync() })
