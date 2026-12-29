@@ -10,7 +10,8 @@
 
   const FOURFOOTED = 'FL' in RIG.legs
   const HIDE = CLIPS.hide ? 'hide' : 'sit' // how it looks away; a model need not have a move for it
-  const PULLED = holdIn('drag'), CARRIED = holdIn('stand', true) // where it has hold of what it is dragged by, and of a file
+  const HANGS = !!CLIPS.hang // dangles from the pointer when that keeps still
+  const PULLED = holdIn('drag', false, HANGS), HUNG = HANGS && holdIn('hang', false, true), CARRIED = holdIn('stand', true) // where it has hold of what it is dragged by, and of a file
   const secrets = new WeakSet()
   /** The field the focus is in, if what is typed there is a secret. It stays one when the page shows its text. Nothing is read from it. */
   function secretField() {
@@ -209,6 +210,8 @@
     const blows = [] // that are to follow the strike
     let pounce = null, loft = 0 // on the way to one, and how high it is
     let chasing = false, hunt = false, leaping = false, gather = 0, ram = false, recoil = 0, rested = 0, fidget = 4, charge = 0, caught = 0
+    const slack = new Spring(8, 1), swayed = { nod: new Spring(8.5, 0.16), roll: new Spring(8.5, 0.16) } // how far it dangles, and how it swings there
+    let lagX = 0, lagZ = 0
     let held = null, clung = 0 // what it has hold of the pointer with, and how firmly, up to 1
     let edge = null, scratch = 0, kick = 0
     let shy = !!modest, told = false, away = 0, peep = 0, side = 1, cover = null // told: the page says so itself; cover: what not to stand on
@@ -791,11 +794,31 @@
 
     /** Hang on to the pointer and be pulled along behind it, like a trailer. */
     function pull(dt) {
-      if (clip !== 'drag') { play('drag', 0.24); strike = ''; clung = 0 }
+      if (clip !== 'drag') { play('drag', 0.24); strike = ''; clung = slack.x = slack.v = 0; lagX = vx; lagZ = vz }
       enter('free')
+      if (HANGS) return dangling(dt)
       const [x, z] = beneath(PULLED), dx = x - cat.x, dz = z - cat.z
       if (Math.hypot(dx, dz) > 0.05) cat.heading = wrap(cat.heading + wrap(Math.atan2(dz, dx) - cat.heading) * (1 - Math.exp(-26 * dt)))
       phase = (phase + clamp(cling(dt, PULLED) / CLIPS.drag.stride, -6 * dt, 6 * dt) + 1) % 1
+    }
+
+    /** Pulled fast it streams out behind the pointer; as that slows down it comes to dangle from it, and swings. */
+    function dangling(dt) {
+      const pace = Math.hypot(vx, vz), k = clamp(slack.to(1 - smooth(0.7, 3.2, pace), dt), 0, 1), how = {}
+      for (const n in PULLED) how[n] = lerp(PULLED[n], HUNG[n], k)
+      if (pace > 0.7) cat.heading = wrap(cat.heading + wrap(Math.atan2(vz, vx) - cat.heading) * (1 - Math.exp(-15 * smooth(0.7, 3.2, pace) * dt)))
+      else { // it comes round to face the viewer
+        const front = Math.cos(cat.heading) < 0 ? Math.PI - FRONT : FRONT
+        cat.heading = wrap(cat.heading + clamp(wrap(front - cat.heading) * 5, -3.5, 3.5) * k * dt)
+      }
+      // The body is late whenever the pointer changes its pace.
+      const late = 1 - Math.exp(-7 * dt), c = Math.cos(cat.heading), s = Math.sin(cat.heading)
+      lagX += (vx - lagX) * late
+      lagZ += (vz - lagZ) * late
+      const ax = vx - lagX, az = vz - lagZ
+      swayed.nod.to(clamp((ax * c + az * s) * 0.11, -0.7, 0.7), dt)
+      swayed.roll.to(clamp((ax * s - az * c) * 0.11, -0.7, 0.7), dt)
+      phase = (phase + clamp(cling(dt, how) / CLIPS.drag.stride, 1.1 * dt, 4 * dt)) % 1
     }
 
     // The early cat was baked to roll over its side and this one to roll over its head. Read it off the clip.
@@ -897,7 +920,7 @@
 
     // ------------------------------------------------------------ on screen
     let blink = 2, last = 0, raf = 0, dirty = false, stood = 0
-    const pose = new Float32Array(LENGTH)
+    const pose = new Float32Array(LENGTH), other = new Float32Array(LENGTH)
 
     function lookAt(dt) {
       const [tx, tz] = held ? beneath(held) : [hx / unit, hy / SIN / unit], dx = tx - cat.x, dz = tz - cat.z
@@ -938,6 +961,12 @@
         spun = (opening ? sample(pose, opening.name, opening.time / CLIPS[opening.name].seconds) : sample(pose, clip, u)) * lean
         facing = opening ? 0 : fronting(clip, u)
         spun += wrap(Math.PI / 2 - cat.heading) * facing
+        if (clip === 'drag' && HANGS && held) {
+          const k = clamp(slack.x, 0, 1), swing = 0.35 + 0.65 * k
+          sample(other, 'hang', (time / CLIPS.hang.seconds) % 1)
+          toward(pose, other, k)
+          cat.tip(pose, DATA.rig.root * 12, held.high, swayed.nod.x * swing, swayed.roll.x * swing, DATA.pivot - held.far)
+        }
         if (mirrored) mirror(pose)
         pose[DATA.rig.root * 12 + 11] += loft
         cat.soften(dt, 0, 0) // its springs go on settling meanwhile

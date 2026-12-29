@@ -58,7 +58,7 @@ A field that is left out is borrowed from Kimera, so `dist/cursor-sprite.js` has
 | `ink`, `line`, `lash` | Colours of the outline, inner lines and lashes, as three numbers from 0 to 1 |
 | `reach`, `pivot`, `top`, `mouthpos` | How far a paw reaches, the turning point, the top of the head and the mouth |
 
-A skeleton of its own needs all of `parents`, `rig`, `head`, `lids`, `bind`, `home`, `closed`, `stream` and `clips`, with every clip that Kimera has, except that `hide` may be left out. `cry`, `cheer`, `wall` and `roof` may be added.
+A skeleton of its own needs all of `parents`, `rig`, `head`, `lids`, `bind`, `home`, `closed`, `stream` and `clips`, with every clip that Kimera has, except that `hide` may be left out. `hang`, `cry`, `cheer`, `wall` and `roof` may be added.
 
 ### Two legs
 
@@ -87,6 +87,7 @@ All three are optional.
 - A model with a skeleton of its own may have clips named after another one with `In` or `Out` at the end. `dragIn` is played once before `drag`, and `sitOut` after `sit` while the legs are already walking off.
 - `hide` is a loop for while a password is typed: the model has its back to the field, often facing the viewer, covers its eyes and keeps still. Without it, `sit` is shown.
 - `cry` is played once when the model is woken. Without it, the model jumps up with its fur on end.
+- `hang` is a loop for a model that dangles from the pointer whenever the pointer that drags it slows down; `drag` then has it streaming out behind. Both must have the hands together where they hold on, and the engine blends the two by speed and lets the body swing.
 - `cheer` is a loop shown now and then in place of `stand` while the model runs; it goes round once with every two steps.
 - `wall` and `roof` are loops for while the pointer is at a side or at the top of the window: leaning on a wall 0.42 before it, and reaching up to what is above it.
 - A clip may have `front`, a number from 0 to 1 for each of its samples: how far the model has turned to the viewer by then, whichever way it stood. At 1 it also takes its eyes off the pointer and looks at the viewer.
