@@ -54,7 +54,7 @@ A field that is left out is borrowed from Hachiware Kimera, so `dist/cursor-spri
 | `base` | Whose bones and moves to borrow: `hachiware-kimera` (default), `penguin` for a [biped](#two-legs), or `slime` for a [body without legs](#no-legs) |
 | `joints` | `{ name: [x, y, z] }`: joints that sit elsewhere than in Hachiware Kimera. The borrowed moves are adapted. Names: `hips`, `chest`, `head`, `jaw`, `tail1`–`tail7`, `earL`, `earL2`, `earR`, `earR2`, and `HL`, `HR`, `FL`, `FR`, each also with `knee` and `foot` |
 | `style` | How it moves, see below |
-| `habit` | One of `style.moves` that it makes by itself now and then while the pointer rests, even without the `fidgets` option |
+| `habit` | One of `style.moves` that it makes while the pointer rests even with the `fidgets` option off. Those that come along as `friends` only make it together with the one they follow |
 | `friends` | `{ model, count }`: a whole model file and how many of them, 1 to 4, come along when the `friends` option is on. They follow it, never play with the pointer themselves, and join in when it makes a move of `style.moves` that they have a clip for |
 | `effects` | What appears around it, such as the Zs when it sleeps, see [below](#effects) |
 | `look` | The face and markings, see below. Without it the cat has no drawn face |
@@ -143,7 +143,7 @@ A skeleton of its own hops if `rig.legs` is `{}`; `rig.ears` may then be empty.
 
 ### `style`
 
-Factors from 0.4 to 2, where 1 is Hachiware Kimera: `step` (length of a step), `beat` (rate of steps), `bounce`, `lean`, `tail`, `ears`, `tempo` (speed of moves). `moves` lists what it does when idle: `groom`, `stretch`, `meow`, or [clips of its own](#clips). An empty list keeps it sitting. `puff: false` keeps its outline smooth when it is startled, for a character without fur.
+Factors from 0.4 to 2, where 1 is Hachiware Kimera: `step` (length of a step), `beat` (rate of steps), `bounce`, `lean`, `tail`, `ears`, `tempo` (speed of moves). `moves` lists what it does when idle: `groom`, `stretch`, `meow`, or [clips of its own](#clips). It picks one at random, never the same twice running; one listed twice comes up twice as often. An empty list keeps it sitting. `puff: false` keeps its outline smooth when it is startled, for a character without fur.
 
 ### `effects`
 

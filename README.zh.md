@@ -99,6 +99,7 @@ CursorSprite.start({ coat: name })
 | `coat` | `shorthair` | 角色外形：`shorthair`（美国短毛猫）、`hachiware-kimera`、`penguin`（企鹅，双足行走，高速时以腹部滑行）或 `slime`（史莱姆，无足，弹跳移动）。Hachiware Kimera 可指定任意颜色：`hachiware-kimera#f0563a` |
 | `count` | 无 | 角色的数量，最多 30 个。各自保持间距，移动时相互避让；运行中可通过 `cat.count` 增减 |
 | `coats` | 无 | 混合群体的外形列表，依次分配，例如 `['shorthair', 'hachiware-kimera']`；运行中可通过 `cat.cast` 逐个指定成员 |
+| `fidgets` | `true` | 指针静止时不时随机做一个自己的动作 |
 | `sleepAfter` | `20000` | 指针静止多少毫秒后入睡 |
 | `dizzyAfter` | `2` | 指针绕角色转多少圈后角色会眩晕；`0` 表示不会眩晕 |
 | `footprints` | `false` | 走过时留下脚印，数秒后淡出 |

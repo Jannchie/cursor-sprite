@@ -99,6 +99,7 @@ CursorSprite.start({ coat: name })
 | `coat` | `shorthair` | キャラクターの外見：`shorthair`（アメリカンショートヘア）、`hachiware-kimera`、`penguin`（二足で歩き、速いときは腹ばいで滑るペンギン）、または `slime`（足がなく、跳ねて移動するスライム）。Hachiware Kimera は任意の色を指定できる：`hachiware-kimera#f0563a` |
 | `count` | なし | キャラクターの数（最大 30 体）。互いに間隔を保ち、移動中は避け合う。実行中も `cat.count` で変更できる |
 | `coats` | なし | 混成の群れに順に割り当てる外見。例：`['shorthair', 'hachiware-kimera']`。実行中は `cat.cast` で 1 体ずつ指定できる |
+| `fidgets` | `true` | ポインターが止まっている間、ときどき自分の動作をランダムに行う |
 | `sleepAfter` | `20000` | 静止してから眠るまでのミリ秒数 |
 | `dizzyAfter` | `2` | ポインターがキャラクターの周りを何周すると目を回すか。`0` では目を回さない |
 | `footprints` | `false` | 歩いた跡に足跡を残す。数秒で消える |

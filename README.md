@@ -99,6 +99,7 @@ Copy [`dist/cursor-sprite.js`](dist/cursor-sprite.js) into the site and start it
 | `coat` | `shorthair` | The character: `shorthair` (American Shorthair), `hachiware-kimera`, `penguin`, which goes on two legs and slides on its belly when in a hurry, or `slime`, which has no legs and hops. Hachiware Kimera comes in any colour: `hachiware-kimera#f0563a` |
 | `count` | none | Number of characters, up to 30. They keep their distance and avoid one another on the way; `cat.count` can be changed at any time |
 | `coats` | none | Characters for a mixed flock, dealt in turn, such as `['shorthair', 'hachiware-kimera']`. Set `cat.cast` to a list to say one by one who is there |
+| `fidgets` | `true` | Let it make a move of its own now and then while the pointer rests |
 | `sleepAfter` | `20000` | Milliseconds of rest before it falls asleep |
 | `dizzyAfter` | `2` | Turns of the pointer around the character that make it dizzy; `0` never does |
 | `footprints` | `false` | Leave footprints that fade after a few seconds |

@@ -2646,7 +2646,7 @@
 
   /** `stage` is what a cat in a crowd shares with the others. */
   function single(options, stage = null) {
-    const { size = 200, coat = PLAIN, sleepAfter = 20000, dizzyAfter = 2, fidgets = false, footprints = false, shy: modest = true, drift: skid = false, hideCursor = false, contextMenu = false, force = false } = options
+    const { size = 200, coat = PLAIN, sleepAfter = 20000, dizzyAfter = 2, fidgets = true, footprints = false, shy: modest = true, drift: skid = false, hideCursor = false, contextMenu = false, force = false } = options
     const none = { active: false, moves: [], play() {}, loading() {}, lookAway() {}, stop() {} }
     const fits = matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!force && !fits) return none
@@ -2823,7 +2823,7 @@
     let flair = {}
     const lately = {} // the way and the clip that came last for each blow
     let pounce = null, loft = 0 // on the way to one, and how high it is
-    let chasing = false, hunt = false, leaping = false, gather = 0, ram = false, recoil = 0, rested = 0, again = 0, pause = 4, charge = 0, caught = 0
+    let chasing = false, hunt = false, leaping = false, gather = 0, ram = false, recoil = 0, rested = 0, again = 0, pause = 4, whim = '', charge = 0, caught = 0
     let towed = 0, beat = 0 // dragged: how fast it turns, and rounds of the clip a second
     let held = null, clung = 0 // what it has hold of the pointer with, and how firmly, up to 1
     let edge = null, scratch = 0, kick = 0
@@ -3265,10 +3265,11 @@
       const cue = stage?.cue()
       if (cue) return play(cue.name, 0.4)
       if (clip !== 'sit') return play('settle')
-      const moves = fidgets ? STYLE.moves : HABIT && !stage?.led ? [HABIT] : []
+      const all = (fidgets ? STYLE.moves : [HABIT]).filter((n) => n && !(stage?.led && n === HABIT)) // that one it does along with the one it follows
+      const fresh = all.filter((n) => n !== whim), moves = fresh.length ? fresh : all // not the same twice running
       if (!busy && moves.length && still > Math.max(4, again)) {
         pause = 4 + Math.random() * 4
-        return play(moves[Math.floor(Math.random() * moves.length)])
+        return play(whim = moves[Math.floor(Math.random() * moves.length)])
       }
     }
 
