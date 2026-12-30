@@ -293,6 +293,6 @@ if __name__ == "__main__":
         name="mermaid", title="Mermaid", author="Cursor Sprite", license="Unofficial fan model for personal use; the character belongs to its creator", head=n("head"),
         rig=dict(root=n("root"), hips=n("hips"), chest=n("chest"), head=n("head"), jaw=n("jaw"), muzzle=n("jaw"), eyes=[n("eyeL"), n("eyeR")], ears=[], tail=[n(b) for b in TAIL], legs={}, arms={s: [n("arm" + s), n("hand" + s)] for s in "LR"}),
         pivot=0.02 * SIZE, reach=0.42 * SIZE, top=[0, -0.02 * SIZE, 0.62 * SIZE], mouthpos=[0, -0.24 * SIZE, 0.33 * SIZE], ink=sculpt.rgb(INK), line=sculpt.rgb(INK), lash=sculpt.rgb(INK),
-        style=dict(tempo=1.0, moves=["dance", "purr"]), habit="dance", effects=dict(dance=dict(text="♪", colour="#e07a9a", count=2)),
+        style=dict(tempo=1.0, puff=False, moves=["dance", "purr"]), habit="dance", effects=dict(dance=dict(text="♪", colour="#e07a9a", count=2)),
         look=dict(face=False, axis=0, capMiddle=0.6, mark=sculpt.rgb(BLACK), fur=sculpt.rgb(WHITE)),
     )

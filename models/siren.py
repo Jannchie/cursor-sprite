@@ -644,6 +644,6 @@ if __name__ == "__main__":
                  tail=[n(b) for b in TAIL[::2]], legs={}, arms={s: [n("arm" + s), n("hand" + s)] for s in "LR"}),
         pivot=0.05, reach=0.05 - SPOT[1], top=[0, -0.05, 0.50], mouthpos=[0, -0.46, 0.68],
         ink=sculpt.rgb(INK), line=sculpt.rgb(INK), lash=sculpt.rgb(INK),
-        style=dict(tempo=0.95, moves=["dance", "meow", "groom", "stretch", "flap"]), effects=dict(meow=dict(text="♪", colour=INNER, count=3), dance=dict(text="♪", colour="#e07a9a", count=4)), habit="dance",
+        style=dict(tempo=0.95, puff=False, moves=["dance", "meow", "groom", "stretch", "flap"]), effects=dict(meow=dict(text="♪", colour=INNER, count=3), dance=dict(text="♪", colour="#e07a9a", count=4)), habit="dance",
         **friends(), look=dict(face=False, axis=-0.1, capMiddle=0.9, mark=sculpt.rgb(BLACK), fur=sculpt.rgb(WHITE)),
     )

@@ -709,7 +709,7 @@
       w.tailUp = fright
       w.plane = 0.75 * fright
       w.tense = 0.5 * fright
-      feel.puff = t < 0.8 ? 1 : 0
+      feel.puff = t < 0.8 && STYLE.puff !== false ? 1 : 0
       feel.pupil = t < 1.1 ? 10 : 20
       hold(dt)
       drift = 0

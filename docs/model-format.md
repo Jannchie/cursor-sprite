@@ -142,7 +142,7 @@ A skeleton of its own hops if `rig.legs` is `{}`; `rig.ears` may then be empty.
 
 ### `style`
 
-Factors from 0.4 to 2, where 1 is Hachiware Kimera: `step` (length of a step), `beat` (rate of steps), `bounce`, `lean`, `tail`, `ears`, `tempo` (speed of moves). `moves` lists what it does when idle: `groom`, `stretch`, `meow`, or [clips of its own](#clips). An empty list keeps it sitting.
+Factors from 0.4 to 2, where 1 is Hachiware Kimera: `step` (length of a step), `beat` (rate of steps), `bounce`, `lean`, `tail`, `ears`, `tempo` (speed of moves). `moves` lists what it does when idle: `groom`, `stretch`, `meow`, or [clips of its own](#clips). An empty list keeps it sitting. `puff: false` keeps its outline smooth when it is startled, for a character without fur.
 
 ### `effects`
 

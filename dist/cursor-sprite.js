@@ -3288,7 +3288,7 @@
       w.tailUp = fright
       w.plane = 0.75 * fright
       w.tense = 0.5 * fright
-      feel.puff = t < 0.8 ? 1 : 0
+      feel.puff = t < 0.8 && STYLE.puff !== false ? 1 : 0
       feel.pupil = t < 1.1 ? 10 : 20
       hold(dt)
       drift = 0
@@ -4358,7 +4358,8 @@
         const own = Object.entries(body.clips).filter(([n, c]) => c.seconds && !c.loop && !NOT_IDLE.includes(n) && !/(In|Out)$|^paw/.test(n)).map(([n]) => n), can = [...new Set([...FIDGETS, ...own])]
         if (!Array.isArray(v) || !v.every((m) => can.includes(m))) say(`"style.moves" may hold clips that are played once: ${can.join(', ')}`)
       }
-      else if (!MANNERS.includes(k)) say(`"style": no ${k}; there are ${MANNERS.join(', ')}, moves`)
+      else if (k === 'puff') { if (typeof v !== 'boolean') say('"style.puff" must be true or false') }
+      else if (!MANNERS.includes(k)) say(`"style": no ${k}; there are ${MANNERS.join(', ')}, puff, moves`)
       else if (!(v >= 0.4 && v <= 2)) say(`"style.${k}" must be 0.4 to 2`)
     }
     if ('shade' in file && !(isObject(file.shade) && Object.entries(file.shade).every(([k, v]) => (k === 'tone' ? isList(v, 3) && v.every((x) => x > 0 && x < 1) : k === 'edge' ? v >= -1 && v <= 1 : ['rim', 'soft', 'fur'].includes(k) && v >= 0 && v <= 1)))) say('"shade" may hold tone: three numbers between 0 and 1, edge: -1 to 1, rim, soft and fur: 0 to 1')
