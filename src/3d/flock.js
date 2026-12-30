@@ -22,18 +22,25 @@
       this.count = 0 // cats so far, so that each one differs
     }
 
-    /** `reach`: from its middle to the spot its paw pats, which differs between models. */
-    add(cat, reach = this.reach) {
-      const k = this.count++, luck = (n) => { const v = Math.sin((k + 1) * n) * 43758.5; return v - Math.floor(v) }
-      const a = k * 2.399963 // the golden angle spreads any number of them
-      const m = { cat, reach, late: k ? 0.04 + 0.2 * luck(12.9) : 0, room: ROOM * (0.92 + 0.22 * luck(78.2)), ox: Math.cos(a) * 1.5, oz: Math.sin(a) * 1.5, bend: 0, there: false, aim: null, locked: false }
+    /** `reach`: from its middle to the spot its paw pats, which differs between models; `boss`: the one it comes along with, as number k. Such a one never leads. */
+    add(cat, reach = this.reach, boss = null, k = 0) {
+      const n = this.count++, minor = !!boss, luck = (s) => { const v = Math.sin((n + 1) * s) * 43758.5; return v - Math.floor(v) }
+      const a = n * 2.399963 // the golden angle spreads any number of them
+      const m = { cat, reach, boss, minor, late: n ? 0.04 + 0.2 * luck(12.9) : 0, room: ROOM * (minor ? 0.8 : 1) * (0.92 + 0.22 * luck(78.2)), ox: Math.cos(a) * 1.5, oz: Math.sin(a) * 1.5, bend: 0, there: false, aim: null, locked: false }
+      if (boss) m.beside = [(k % 2 ? 1 : -1) * (1 + 0.5 * (k >> 1)), -0.45 * (1 + (k >> 1))] // to either side of it and a little behind, as the viewer sees it
       this.members.push(m)
-      this.leader ??= m
+      if (!this.leader || (this.leader.minor && !minor)) this.leader = m
       return m
     }
     remove(m) {
       this.members = this.members.filter((o) => o !== m)
-      if (this.leader === m) this.leader = this.members[0] || null
+      if (this.leader === m) this.leader = this.majors()[0] || null
+    }
+
+    /** Those that may lead: the small ones only when they are by themselves. */
+    majors() {
+      const some = this.members.filter((m) => !m.minor)
+      return some.length ? some : this.members
     }
 
     /** Where the pointer was some time ago. */
@@ -94,7 +101,7 @@
     lead(x, z) {
       const far = (m) => Math.hypot(m.cat.x - x, m.cat.z - z)
       if (!this.leader || this.leader.locked) return
-      const best = this.members.reduce((a, b) => (far(b) < far(a) ? b : a))
+      const best = this.majors().reduce((a, b) => (far(b) < far(a) ? b : a))
       if (far(best) < far(this.leader) - 0.9) this.leader = best
     }
 
@@ -105,11 +112,18 @@
       L.ox = ((L.cat.x - x) / ld) * near
       L.oz = ((L.cat.z - z) / ld) * near
       // With the pointer at rest, whoever has arrived has found its place: no shuffling about after that.
-      const kept = new Set(this.quiet > 0.3 ? others.filter((m) => m.there && !m.cat.air) : [])
+      const strayed = ({ boss, beside, cat }) => !!boss && Math.hypot(x + boss.ox + beside[0] - cat.x, z + boss.oz + beside[1] - cat.z) > 0.6
+      const kept = new Set(this.quiet > 0.3 ? others.filter((m) => m.there && !m.cat.air && !strayed(m)) : [])
       for (const m of kept) { m.ox = m.cat.x - x; m.oz = m.cat.z - z }
       const inner = this.reach + 0.45 // nobody but the leader sits right at the pointer
       for (const m of others) {
         if (kept.has(m)) continue
+        if (m.boss) { // its place goes by that of its boss
+          const ease = 1 - Math.exp(-8 * dt)
+          m.ox += (m.boss.ox + m.beside[0] - m.ox) * ease
+          m.oz += (m.boss.oz + m.beside[1] - m.oz) * ease
+          continue
+        }
         const d = Math.max(Math.hypot(m.ox, m.oz), 0.01)
         // Whoever has a long way to go takes a spot on the side it comes from, so that paths do not cross.
         const cx = m.cat.x - x, cz = m.cat.z - z, c = Math.max(Math.hypot(cx, cz), 0.01)
@@ -129,8 +143,8 @@
           }
           if (fixed) continue
           this.part(a, L, 0)
-          const d = Math.hypot(a.ox, a.oz)
-          if (d < inner) { const k = d > 0.01 ? inner / d : 0; if (k) { a.ox *= k; a.oz *= k } else a.ox = inner }
+          const d = Math.hypot(a.ox, a.oz), least = a.boss ? 0.55 : inner
+          if (d < least) { const k = d > 0.01 ? least / d : 0; if (k) { a.ox *= k; a.oz *= k } else a.ox = least }
           a.ox = clamp(a.ox, Math.min(0.6, w / 2) - x, Math.max(w - 0.6, w / 2) - x) // inside the window
           a.oz = clamp(a.oz, Math.min(1.5, h / 2) - z, Math.max(h - 0.2, h / 2) - z)
           if (a.oz > -0.2 && a.oz < LOW && Math.abs(a.ox) < CLEAR) { // not in front of the pointer: beside it, or all of it below
@@ -142,7 +156,7 @@
     }
     /** Push two spots apart if they are too near; `share` is how much of it b takes. */
     part(a, b, share) {
-      const room = (a.room + b.room) / 2
+      const room = a.boss === b || b.boss === a ? 0.85 : (a.room + b.room) / 2
       let dx = a.ox - b.ox, dz = (a.oz - b.oz) * DEEP, d = Math.hypot(dx, dz)
       if (d >= room) return
       if (d < 0.01) { dx = 0.01 * (a.room - b.room || 1); dz = 0.01; d = Math.hypot(dx, dz) }

@@ -66,7 +66,7 @@
   const { effects, ground, ready, VIEW, SIN, FINE } = CursorSprite
   const $ = (id) => document.getElementById(id)
   const NAMES = {
-    stand: '站', sit: '坐', pawL: '左爪', pawR: '右爪', paws: '双爪', groom: '舔爪', stretch: '伸懒腰', meow: '叫', purr: '转圈', fall: '晕倒',
+    stand: '站', sit: '坐', pawL: '左爪', pawR: '右爪', paws: '双爪', pawSpin: '右键拍击', groom: '舔爪', stretch: '伸懒腰', meow: '叫', purr: '转圈', fall: '晕倒',
     drag: '拖动', ball: '翻滚', sleep: '睡觉', side: '侧躺', belly: '翻肚皮', settle: '坐下', curl: '缩成球', lie: '趴下', toSide: '翻到侧面', toBelly: '翻到肚皮', dragIn: '扑住', dragOut: '松开', sitOut: '起身',
   }
   // A move with its way in and its way out: [clip, seconds, backwards]
@@ -76,7 +76,7 @@
     翻滚: [['curl'], ['ball', 1.8], ['curl', 0, true]],
     睡觉: [['lie'], ['sleep', 3], ['toSide'], ['side', 3], ['toBelly'], ['belly', 3]],
   }
-  const GROUPS = [['动作', ['stand', 'sit', 'pawL', 'pawR', 'paws', 'groom', 'stretch', 'meow', 'purr', 'fall', 'drag', 'ball', 'sleep', 'side', 'belly']], ['开始与结束', ['settle', 'sitOut', 'dragIn', 'dragOut', 'curl', 'lie', 'toSide', 'toBelly']]]
+  const GROUPS = [['动作', ['stand', 'sit', 'pawL', 'pawR', 'paws', 'pawSpin', 'groom', 'stretch', 'meow', 'purr', 'fall', 'drag', 'ball', 'sleep', 'side', 'belly']], ['开始与结束', ['settle', 'sitOut', 'dragIn', 'dragOut', 'curl', 'lie', 'toSide', 'toBelly']]]
   const CYCLE = { drag: 0.4, ball: 0.9 } // seconds per cycle shown here
   const TITLES = { shorthair: '美短', 'hachiware-kimera': 'Hachiware Kimera', penguin: '企鹅', slime: '史莱姆', black: '黑猫', white: '白猫', tuxedo: '黑白猫' }
   const PLAIN = { tone: [0.80, 0.76, 0.86], edge: 0.12, rim: 0.35, soft: 0, fur: 0 } // for models that have no shading of their own

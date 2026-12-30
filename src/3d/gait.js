@@ -898,6 +898,11 @@
   })
   const less = (a, b) => a.map((v, i) => v - b[i]), dots = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  /** Turns a point by an angle about an axis of length 1. */
+  const about = (n, angle) => {
+    const c = Math.cos(angle), s = Math.sin(angle)
+    return (p) => { const x = cross(n, p), m = dots(n, p) * (1 - c); return p.map((q, i) => q * c + x[i] * s + n[i] * m) }
+  }
 
   /** Put both palms `gap` to either side of the spot `at`, seen from the body, or `k` of the way there from where the pose has them. `face` is how it will look. */
   function clasp(pose, at, gap, k, face) {
@@ -914,8 +919,7 @@
       const bent = Math.atan2(Math.hypot(...axis), dots(u, v))
       if (Math.sin(bent) < 0.03) axis = cross(to, [0, 0, -1]) // held straight: the elbow goes down
       const size = Math.hypot(...axis) || 1, n = axis.map((x) => x / size)
-      const turn = Math.acos(clamp((d * d - a * a - b * b) / (2 * a * b), -1, 1)) - bent, c = Math.cos(turn), s = Math.sin(turn)
-      const fold = (p) => { const x = cross(n, p), m = dots(n, p) * (1 - c); return p.map((q, i) => q * c + x[i] * s + n[i] * m) }
+      const turn = Math.acos(clamp((d * d - a * a - b * b) / (2 * a * b), -1, 1)) - bent, fold = about(n, turn)
       const hand = u.map((x, i) => x + fold(v)[i]), reach = Math.hypot(...hand), from = hand.map((x) => x / reach)
       // The elbow goes outwards and down, clear of the body.
       const flat = (p) => { const m = dots(p, to); return p.map((x, i) => x - m * to[i]) }

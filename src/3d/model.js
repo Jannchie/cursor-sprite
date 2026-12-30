@@ -22,6 +22,8 @@
   // leans into things, swings its tail and ears, how briskly it does its moves, and which it does when bored.
   const STYLE = { step: 1, beat: 1, bounce: 1, lean: 1, tail: 1, ears: 1, tempo: 1, moves: ['groom', 'stretch', 'meow'], ...(DATA.style || (DATA.paint ? null : CALM)) }
   const CLIPS = Object.fromEntries(Object.entries(DATA.clips).map(([n, c]) => [n, c.seconds ? { ...c, seconds: c.seconds / STYLE.tempo } : c]))
+  // The blow of the right button, for models without one of their own: once round, and the paw comes down out of the turn.
+  CLIPS.pawSpin ??= { ...CLIPS.pawR, loop: false, turn: Array.from({ length: CLIPS.pawR.count }, (_, i) => 360 * (1 - (1 - Math.min(1, i / (CLIPS.pawR.count - 1 || 1) / 0.42)) ** 1.4)) }
   const ON_HEAD = DATA.parents.map((p, i) => { while (i >= 0 && i !== DATA.head) i = DATA.parents[i]; return i === DATA.head })
 
   /** out = a * b for 3x4 matrices stored by rows. */
@@ -80,6 +82,23 @@
     if (!front) return 0
     const [i, j, f] = framesAt(CLIPS[name], u)
     return front[i] + (front[j] - front[i]) * f
+  }
+
+  /** Lay the head over to one side, by degrees. */
+  function cockHead(pose, by) {
+    const o = RIG.head * 12, turned = about([1, 5, 9].map((i) => BIND[o + i]), -by * Math.PI / 180) // about the way it faces, as the bone sees it
+    for (let i = o; i < o + 12; i += 4) turned([pose[i], pose[i + 1], pose[i + 2]]).forEach((v, j) => { pose[i + j] = v })
+  }
+
+  /** Swing a foreleg or an arm off its way: so many degrees up, and out to its own side. */
+  function swing(pose, side, up, out) {
+    const b = RIG.legs[`F${side}`]?.[0] ?? bonesOf(RIG.arms?.[side]?.[0])[0]
+    if (b === undefined) return
+    const o = b * 12, p = DATA.parents[b] * 12
+    for (const [axis, by] of [[0, -up], [2, side === 'L' ? out : -out]]) {
+      const turned = about([0, 4, 8].map((r) => BIND[p + r + axis]), by * Math.PI / 180) // the axis, as the parent sees it
+      for (let j = o; j < o + 3; j++) turned([pose[j], pose[j + 4], pose[j + 8]]).forEach((v, i) => { pose[j + i * 4] = v })
+    }
   }
 
   /** Left and right swapped: each bone does what its twin across the body did, in a mirror. */

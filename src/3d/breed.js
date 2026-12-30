@@ -15,7 +15,7 @@
     pawL: ['pawR', 'paws', 'stand'], pawR: ['pawL', 'paws', 'stand'], paws: ['pawL', 'stand'], groom: ['sit'], stretch: ['stand'], meow: ['sit'], purr: ['stand'],
     fall: ['stand'], curl: ['ball', 'stand'], ball: ['stand'], drag: ['walk', 'stand'],
   }
-  const NOT_IDLE = ['stand', 'sit', 'settle', 'sleep', 'lie', 'toSide', 'side', 'toBelly', 'belly', 'pawL', 'pawR', 'paws', 'fall', 'curl', 'ball', 'drag', 'hide', 'cry', 'cheer', 'wall', 'roof', 'walk', 'run']
+  const NOT_IDLE = ['stand', 'sit', 'settle', 'sleep', 'lie', 'toSide', 'side', 'toBelly', 'belly', 'fall', 'curl', 'ball', 'drag', 'hide', 'cry', 'cheer', 'wall', 'roof', 'walk', 'run']
 
   /** The clips of a file, and stand-ins for those it lacks, timed like Kimera's. */
   function castOf(clips) {
@@ -123,13 +123,20 @@
     }
     for (const [k, v] of Object.entries(file.style || {})) {
       if (k === 'moves') { 
-        const own = Object.entries(body.clips).filter(([n, c]) => c.seconds && !c.loop && !NOT_IDLE.includes(n) && !/(In|Out)$/.test(n)).map(([n]) => n), can = [...new Set([...FIDGETS, ...own])]
+        const own = Object.entries(body.clips).filter(([n, c]) => c.seconds && !c.loop && !NOT_IDLE.includes(n) && !/(In|Out)$|^paw/.test(n)).map(([n]) => n), can = [...new Set([...FIDGETS, ...own])]
         if (!Array.isArray(v) || !v.every((m) => can.includes(m))) say(`"style.moves" may hold clips that are played once: ${can.join(', ')}`)
       }
       else if (!MANNERS.includes(k)) say(`"style": no ${k}; there are ${MANNERS.join(', ')}, moves`)
       else if (!(v >= 0.4 && v <= 2)) say(`"style.${k}" must be 0.4 to 2`)
     }
     if ('shade' in file && !(isObject(file.shade) && Object.entries(file.shade).every(([k, v]) => (k === 'tone' ? isList(v, 3) && v.every((x) => x > 0 && x < 1) : k === 'edge' ? v >= -1 && v <= 1 : ['rim', 'soft', 'fur'].includes(k) && v >= 0 && v <= 1)))) say('"shade" may hold tone: three numbers between 0 and 1, edge: -1 to 1, rim, soft and fur: 0 to 1')
+    if ('habit' in file && !(Object.hasOwn(body.clips, file.habit) && !body.clips[file.habit].loop && file.style?.moves?.includes(file.habit))) say('"habit" must be one of "style.moves" that the model has a clip for')
+    if ('friends' in file) {
+      const { model, count } = isObject(file.friends) ? file.friends : {}
+      if (!isObject(model) || 'friends' in model) say('"friends" must be { model, count }, the model a whole one without friends of its own')
+      else for (const t of check(model)) say(`"friends.model": ${t}`)
+      if (!(Number.isInteger(count) && count >= 1 && count <= 4)) say('"friends.count" must be 1 to 4')
+    }
     if ('look' in file) look(file.look)
     if ('effects' in file) effects(file.effects)
     return bad
@@ -137,7 +144,7 @@
     // Only shapes, short words and numbers: a model never brings code or addresses.
     function effects(all) {
       if (!isObject(all)) return say('"effects" must be an object')
-      const usual = ['sleep', 'purr', 'dizzy', 'shock', 'hit', 'dust', 'pat']
+      const usual = ['sleep', 'purr', 'dizzy', 'shock', 'hit', 'dust', 'pat', 'pawSpin']
       const names = [...new Set([...usual, ...Object.keys(STAND_INS), ...Object.keys(body.clips)])].filter((n) => !['stand', 'side', 'belly', 'fall'].includes(n))
       const ranges = { line: [0, 5], count: [1, 8], size: [0.3, 3], pace: [0.2, 4], rise: [-2, 2], drift: [-2, 2], sway: [0, 3] }
       for (const [name, e] of Object.entries(all)) {
@@ -214,13 +221,20 @@
   }
 
   /** Give a sound file a place among the cats, and an engine, which takes a while to build: the first time it is wanted. */
-  function adopt(file) {
+  function adopt({ friends, ...file }) {
     const base = baseOf(file), { title, author, license } = file
     let made
     const kind = () => (made ??= breed(complete(file, base), null).kind)
     const place = { title, author, license, reach: file.reach ?? base.reach }
     for (const k of ['single', 'createView', 'sample', 'shutness', 'clips', 'size', 'Walker', 'Blend', 'Soft', 'Apart']) Object.defineProperty(place, k, { get: () => kind()[k], enumerable: true })
     CLAN[file.name] = place
+    const along = `${file.name}+friend` // no file can have that name, so it is in nobody's way
+    delete CLAN[along]
+    if (friends) {
+      adopt({ ...friends.model, name: along })
+      Object.defineProperty(CLAN, along, { value: CLAN[along], configurable: true, enumerable: false }) // it does not come alone, so it is not listed
+      place.friends = Array(friends.count).fill(along)
+    }
     return { name: file.name, build: kind }
   }
 

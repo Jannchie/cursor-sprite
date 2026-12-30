@@ -54,6 +54,8 @@ A field that is left out is borrowed from Hachiware Kimera, so `dist/cursor-spri
 | `base` | Whose bones and moves to borrow: `hachiware-kimera` (default), `penguin` for a [biped](#two-legs), or `slime` for a [body without legs](#no-legs) |
 | `joints` | `{ name: [x, y, z] }`: joints that sit elsewhere than in Hachiware Kimera. The borrowed moves are adapted. Names: `hips`, `chest`, `head`, `jaw`, `tail1`–`tail7`, `earL`, `earL2`, `earR`, `earR2`, and `HL`, `HR`, `FL`, `FR`, each also with `knee` and `foot` |
 | `style` | How it moves, see below |
+| `habit` | One of `style.moves` that it makes by itself now and then while the pointer rests, even without the `fidgets` option |
+| `friends` | `{ model, count }`: a whole model file and how many of them, 1 to 4, come along when the `friends` option is on. They follow it, never play with the pointer themselves, and join in when it makes a move of `style.moves` that they have a clip for |
 | `effects` | What appears around it, such as the Zs when it sleeps, see [below](#effects) |
 | `look` | The face and markings, see below. Without it the cat has no drawn face |
 | `ink`, `line`, `lash` | Colours of the outline, inner lines and lashes, as three numbers from 0 to 1 |
@@ -70,7 +72,9 @@ A model with a skeleton of its own needs `stand`; everything else is optional. F
 |---|---|---|
 | `stand`, `sit` | as a loop | `sit`: `stand` |
 | `walk`, `run` | as a loop, in place of the gait the engine works out | the engine moves the legs, or the body hops |
-| `pawL`, `pawR`, `paws` | once, on a click and a double click | one of the others, then `stand` |
+| `pawL`, `pawR` | once, in turn, on a click of the left button | the other one, `paws`, then `stand` |
+| `paws` | once, on a click of the middle button | `pawL`, then `stand` |
+| `pawSpin` | once, on a click of the right button | `pawR` with a full turn |
 | `drag` | by the way it is dragged | `walk`, then `stand` |
 | `curl`, `ball` | once, then by the way it rolls | `stand` |
 | `settle`, `lie`, `toSide`, `toBelly` | once, on the way to `sit`, `sleep`, `side` and `belly` | the clip they lead to |
@@ -83,6 +87,8 @@ A model with a skeleton of its own needs `stand`; everything else is optional. F
 Each clip has `count`, the number of samples, and `tracks`. It also has `seconds`, and `"loop": true` if it is a loop; `drag` has `stride` instead, and `ball` has `round`, the floor units covered in one round.
 
 **A gait of its own.** With a `walk` clip the engine leaves the limbs alone: it moves the model over the floor, leans it into turns and plays the clip. That allows any number of legs, crawling, rolling or flying. `rig.legs` may then be left out. `walk` and `run` have either `stride`, the floor units covered in one round, which keeps the feet from slipping, or `seconds`, which suits wings. `run` takes over at speed and needs a `walk` as well. A model that flies stands on the floor in its mesh and is lifted by its clips. There are no footprints. In a script based on `src/3d/figure.py`, pass the strides to `Skeleton.record` as `strides={"walk": 0.4}`.
+
+**Blows.** The blow falls at 0.42 of a clip whose name begins with `paw`, and at 0.52 of `paws`; what strikes has to be `reach` ahead of `pivot` then. No two clicks in a row look the same: the engine changes the path of the foreleg or arm on its way there. For ways of its own, such as those of a tail, a model may bring `pawL2` to `pawL4`, and the same for the others; one is picked for each click.
 
 **Idle moves.** `style.moves` may list any clip that is played once, under any name and as many as wanted. `cat.play(name)` plays them as well.
 

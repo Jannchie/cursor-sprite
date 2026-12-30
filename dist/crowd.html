@@ -15,7 +15,8 @@
   button:hover{border-color:var(--ink)}
   button[aria-pressed=true]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
   :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-  input{width:200px;accent-color:var(--ink)}
+  input[type=range]{width:200px}
+  input{accent-color:var(--ink)}
   .row{flex-wrap:wrap}
   .file{border:1px dashed var(--line);border-radius:6px;min-height:40px;padding:0 14px;cursor:pointer}
   .file:hover{border-color:var(--ink)}
@@ -33,6 +34,8 @@
   <label class="row">数量 <input id="count" type="range" min="1" max="30"><output id="countOut"></output></label>
   <label class="row">大小 <input id="size" type="range" min="80" max="240" step="10"><output id="sizeOut"></output></label>
   <label class="row">转几圈会晕 <input id="dizzy" type="range" min="0" max="8" step="0.5"><output id="dizzyOut"></output></label>
+  <label class="row"><input id="friends" type="checkbox">带上跟班</label>
+  <div class="row" id="moves" role="group" aria-label="动作"></div>
   <p id="wrong" role="alert"></p>
 </form>
 <script src="cursor-sprite.js"></script>
@@ -58,8 +61,18 @@
     const [, coats] = KINDS[now.kind] || KINDS.all
     await CursorSprite.ready
     cats?.stop()
-    cats = CursorSprite.start({ count: now.count, size: now.size, coats, dizzyAfter: now.dizzy, force: true })
+    cats = CursorSprite.start({ count: now.count, size: now.size, coats, dizzyAfter: now.dizzy, friends: now.friends, force: true })
+    moves()
     dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse' }))
+  }
+  const MOVES = { left: '左键', middle: '中键', right: '右键', roll: '滚轮', dizzy: '头晕', sleep: '睡觉', purr: '转圈撒娇', fall: '晕倒', groom: '梳理', stretch: '伸懒腰', meow: '叫一声', dance: '跳舞', flap: '拍尾巴', showOff: '炫耀' }
+  /** A button for each move of the one at the pointer. */
+  function moves() {
+    $('moves').replaceChildren(...cats.moves.map((m) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: MOVES[m] || m })
+      b.onclick = () => cats.play(m)
+      return b
+    }))
   }
   function show() {
     for (const b of $('kinds').children) b.setAttribute('aria-pressed', b.value === now.kind)
@@ -99,6 +112,8 @@
   $('size').oninput = (e) => { now.size = +e.target.value; show() }
   $('size').onchange = start
   $('dizzy').oninput = (e) => { now.dizzy = +e.target.value; show(); if (cats) cats.dizzyAfter = now.dizzy }
+  $('friends').checked = !!now.friends
+  $('friends').onchange = (e) => { now.friends = e.target.checked; show(); if (cats) cats.friends = now.friends }
   show()
   start()
 </script>
