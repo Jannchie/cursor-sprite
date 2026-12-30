@@ -68,6 +68,8 @@ section.wide { grid-template-columns: minmax(0, 1fr) }
 .moves { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px }
 .settings { margin-top: 24px }
 .settings > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; min-height: 60px; padding: 10px 0; border-top: 1px solid var(--line) }
+.what { display: flex; align-items: center; gap: 12px }
+.what svg { flex: none; color: var(--text-2) }
 .colours { display: flex; flex-wrap: wrap; align-items: center; gap: 10px }
 .colour { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; cursor: pointer }
 .colour[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--text) }

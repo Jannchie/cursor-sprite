@@ -1,9 +1,14 @@
 <script setup>
+import {
+  IconBook, IconCopy, IconCursorResizeDiagonal, IconDownload, IconEyeOff, IconFileText, IconFootprint, IconGithub, IconJson, IconMoon, IconPalette, IconPlus, IconSun, IconUpload, IconUsers, IconWand, IconX,
+} from '@jannchie/icons/static'
+import { JIcon } from '@jannchie/icons-vue/static'
 import { RButton, RColorField, RDropzone, RSlider, RSwitch, useScheme } from '@roku-ui/vue'
-import { computed, onMounted, reactive, ref, shallowReactive, watch } from 'vue'
+import { computed, h, onMounted, reactive, ref, shallowReactive, watch } from 'vue'
 import { another, breedOf, colorOf, COLORS, keysOf, kimera, MOST, ORIGINAL } from '../../desktop/shared/characters.js'
 import PROMPT from '../../docs/character-prompt.txt?raw'
 import { EXAMPLES } from './examples.js'
+import { iconOfMove } from './icons.js'
 import { PATHS } from './meta.js'
 import { portraits } from './portrait.js'
 import { lang, LANGS, speak, T } from './words.js'
@@ -12,6 +17,8 @@ const { mode, scheme } = useScheme()
 const REPO = 'https://github.com/Jannchie/cursor-sprite'
 const readme = computed(() => (['en', 'ko'].includes(lang.value) ? `${REPO}#web-page` : `${REPO}/blob/main/README.${lang.value}.md`))
 const CODE = '<script src="cursor-sprite.js"><\/script>\n<script>\n  CursorSprite.start({ size: 200 })\n<\/script>'
+
+const copyIcon = () => h(JIcon, { icon: IconCopy, size: 16 })
 
 const touch = !import.meta.env.SSR && matchMedia('(hover: none)').matches
 const cats = reactive(Object.keys(T.value.names).map((id) => ({ id })))
@@ -161,14 +168,15 @@ onMounted(async () => {
           <a v-for="(name, l) in LANGS" :key="l" :href="PATHS[l]" :lang="l" :hreflang="l" :aria-current="lang === l ? 'page' : null" @click.exact.prevent="speak(l)">{{ name }}</a>
         </nav>
         <button class="scheme" type="button" :aria-label="T.dark" :aria-pressed="scheme === 'dark'" @click="mode = scheme === 'dark' ? 'light' : 'dark'">
-          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor" /></svg>
+          <JIcon :icon="scheme === 'dark' ? IconSun : IconMoon" :size="20" />
         </button>
+        <a class="scheme" :href="REPO" aria-label="GitHub" title="GitHub"><JIcon :icon="IconGithub" :size="20" /></a>
       </div>
       <h1><span>Cursor Sprite</span><svg aria-hidden="true"><text y=".8em">Cursor Sprite</text></svg></h1>
       <p class="lead">{{ T.lead }}</p>
       <div class="links">
-        <a class="btn btn--primary" :href="`${REPO}/releases/latest`">{{ T.get }}</a>
-        <a class="btn" :href="REPO">GitHub</a>
+        <a class="btn btn--primary" :href="`${REPO}/releases/latest`"><JIcon :icon="IconDownload" :size="20" />{{ T.get }}</a>
+        <a class="btn" :href="REPO"><JIcon :icon="IconGithub" :size="20" />GitHub</a>
       </div>
       <p v-if="touch" class="play">{{ T.tap }}</p>
     </header>
@@ -183,7 +191,7 @@ onMounted(async () => {
           </button>
           <a v-if="c.by" class="by" :href="c.from">{{ c.by }}</a>
           <button class="plus" type="button" :title="T.add" :aria-label="`${T.add} ${nameOf(c)}`" :disabled="blocked(c) || cast.length >= MOST" @click="pick(c, true)">
-            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+            <JIcon :icon="IconPlus" :size="18" />
           </button>
         </li>
       </ul>
@@ -192,23 +200,23 @@ onMounted(async () => {
         <div v-for="(c, i) in members" :key="c.key" class="member" :class="{ picked: i === picked }">
           <button class="cat" type="button" :aria-label="nameOf(c)" :aria-pressed="i === picked" @click="picked = i"><canvas v-draw="pictures[c.coat]" aria-hidden="true" /></button>
           <button class="leave" type="button" :aria-label="T.remove(nameOf(c))" @click="leave(i)">
-            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
+            <JIcon :icon="IconX" :size="18" />
           </button>
         </div>
       </div>
       <div v-if="moves.length" class="moves" role="group" :aria-label="T.actions">
-        <button v-for="m in moves" :key="m" class="btn btn--sm" type="button" @click="flock?.play(m)">{{ nameOfMove(m) }}</button>
+        <button v-for="m in moves" :key="m" class="btn btn--sm" type="button" @click="flock?.play(m)"><JIcon :icon="iconOfMove(m)" :size="16" />{{ nameOfMove(m) }}</button>
       </div>
       <div class="settings">
-        <div v-if="members[picked].id === 'hachiware-kimera'"><span>{{ T.colour }}</span><span class="colours" role="group" :aria-label="T.colour">
+        <div v-if="members[picked].id === 'hachiware-kimera'"><span class="what"><JIcon :icon="IconPalette" :size="20" />{{ T.colour }}</span><span class="colours" role="group" :aria-label="T.colour">
           <button v-for="c in COLOURS" :key="c" class="colour" type="button" :aria-label="c" :aria-pressed="colour === c" :style="{ background: c }" @click="colour = c" />
           <RColorField v-model="colour" :label="T.colour" class="own-colour" />
         </span></div>
-        <div v-if="source"><span>{{ T.file }}</span><a class="btn btn--sm" :href="source.file" download>{{ T.download }} {{ source.id }}.json</a></div>
-        <div v-if="members.some((m) => m.friends)"><span>{{ T.friends }}</span><RSwitch v-model="friends" :label="T.friends" /></div>
-        <div><span>{{ T.size }}</span><span class="size"><RSlider v-model="size" :label="T.size" :min="80" :max="360" :step="10" /><span class="num">{{ size }}</span></span></div>
-        <div><span>{{ T.footprints }}</span><RSwitch v-model="footprints" :label="T.footprints" /></div>
-        <div><span>{{ T.shy }}</span><span class="shy"><input type="password" autocomplete="off" :placeholder="T.tryShy" :aria-label="T.tryShy"><RSwitch v-model="shy" :label="T.shy" /></span></div>
+        <div v-if="source"><span class="what"><JIcon :icon="IconJson" :size="20" />{{ T.file }}</span><a class="btn btn--sm" :href="source.file" download><JIcon :icon="IconDownload" :size="16" />{{ T.download }} {{ source.id }}.json</a></div>
+        <div v-if="members.some((m) => m.friends)"><span class="what"><JIcon :icon="IconUsers" :size="20" />{{ T.friends }}</span><RSwitch v-model="friends" :label="T.friends" /></div>
+        <div><span class="what"><JIcon :icon="IconCursorResizeDiagonal" :size="20" />{{ T.size }}</span><span class="size"><RSlider v-model="size" :label="T.size" :min="80" :max="360" :step="10" /><span class="num">{{ size }}</span></span></div>
+        <div><span class="what"><JIcon :icon="IconFootprint" :size="20" />{{ T.footprints }}</span><RSwitch v-model="footprints" :label="T.footprints" /></div>
+        <div><span class="what"><JIcon :icon="IconEyeOff" :size="20" />{{ T.shy }}</span><span class="shy"><input type="password" autocomplete="off" :placeholder="T.tryShy" :aria-label="T.tryShy"><RSwitch v-model="shy" :label="T.shy" /></span></div>
       </div>
     </section>
 
@@ -216,21 +224,21 @@ onMounted(async () => {
       <h2>{{ T.own }}</h2>
       <div>
         <ol class="steps">
-          <li><RButton :copy="PROMPT" :copied-label="T.copied">{{ T.prompt }}</RButton></li>
+          <li><RButton :icon="copyIcon" :copy="PROMPT" :copied-label="T.copied">{{ T.prompt }}</RButton></li>
           <li><p>{{ T.step }}</p></li>
-          <li><RDropzone :label="T.load" accept=".json,.txt" multiple :disabled="busy" @files="(files) => take(files)">{{ busy ? T.busy : T.load }}</RDropzone></li>
+          <li><RDropzone :label="T.load" accept=".json,.txt" multiple :disabled="busy" @files="(files) => take(files)"><JIcon :icon="IconUpload" :size="20" />{{ busy ? T.busy : T.load }}</RDropzone></li>
         </ol>
         <p v-if="wrong" class="wrong" role="alert">{{ wrong }}</p>
         <p class="note">{{ T.other }}</p>
-        <p class="more"><a class="btn" :href="`${REPO}/blob/main/.claude/skills/make-character-model/SKILL.md`">make-character-model</a><a class="btn" :href="`${REPO}/blob/main/docs/model-format.md`">{{ T.format }}</a></p>
+        <p class="more"><a class="btn" :href="`${REPO}/blob/main/.claude/skills/make-character-model/SKILL.md`"><JIcon :icon="IconWand" :size="18" />make-character-model</a><a class="btn" :href="`${REPO}/blob/main/docs/model-format.md`"><JIcon :icon="IconFileText" :size="18" />{{ T.format }}</a></p>
       </div>
     </section>
 
     <section>
       <h2>{{ T.web }}</h2>
       <div>
-        <pre class="code"><code>{{ CODE }}</code><RButton :copy="CODE" :label="T.copy" :copied-label="T.copied" size="sm" /></pre>
-        <p class="more"><a class="btn" href="/cursor-sprite.js" download>{{ T.download }} cursor-sprite.js</a><a class="btn" :href="readme">{{ T.docs }}</a></p>
+        <pre class="code"><code>{{ CODE }}</code><RButton :icon="copyIcon" :copy="CODE" :label="T.copy" :copied-label="T.copied" size="sm" /></pre>
+        <p class="more"><a class="btn" href="/cursor-sprite.js" download><JIcon :icon="IconDownload" :size="18" />{{ T.download }} cursor-sprite.js</a><a class="btn" :href="readme"><JIcon :icon="IconBook" :size="18" />{{ T.docs }}</a></p>
       </div>
     </section>
   </main>
