@@ -175,7 +175,7 @@ onMounted(async () => {
       <h1><span>Cursor Sprite</span><svg aria-hidden="true"><text y=".8em">Cursor Sprite</text></svg></h1>
       <p class="lead">{{ T.lead }}</p>
       <div class="links">
-        <a class="btn btn--primary" :href="`${REPO}/releases/latest`"><JIcon :icon="IconDownload" :size="20" />{{ T.get }}</a>
+        <a class="btn btn--primary" href="/download"><JIcon :icon="IconDownload" :size="20" />{{ T.get }}</a>
         <a class="btn" :href="REPO"><JIcon :icon="IconGithub" :size="20" />GitHub</a>
       </div>
       <p v-if="touch" class="play">{{ T.tap }}</p>

@@ -27,7 +27,7 @@ for (const l of langs) {
   const about = {
     '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Cursor Sprite', description, url, image, inLanguage: tagOf(l),
     applicationCategory: 'DesktopEnhancementApplication', operatingSystem: 'Windows', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    downloadUrl: 'https://github.com/Jannchie/cursor-sprite/releases/latest', sameAs: 'https://github.com/Jannchie/cursor-sprite', author: { '@type': 'Person', name: 'Jannchie', url: 'https://github.com/Jannchie' },
+    downloadUrl: `${SITE}/download`, sameAs: 'https://github.com/Jannchie/cursor-sprite', author: { '@type': 'Person', name: 'Jannchie', url: 'https://github.com/Jannchie' },
   }
   const meta = (key, name, content) => `<meta ${key}="${name}" content="${escape(content)}">`
   const head = [

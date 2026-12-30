@@ -1,8 +1,10 @@
-// The demo at https://cursor.jannchie.com: files only, on Cloudflare Workers. `pnpm run deploy` in this folder.
+// The demo at https://cursor.jannchie.com: files on Cloudflare Workers, and /download, see worker.js. `pnpm run deploy` in this folder.
 {
   "name": "cursor-sprite",
   "compatibility_date": "2026-12-14",
-  "assets": { "directory": "../build/site", "not_found_handling": "404-page" },
+  "main": "worker.js",
+  "no_bundle": true,
+  "assets": { "directory": "../build/site", "not_found_handling": "404-page", "run_worker_first": ["/download"] },
   // Cloudflare looks after the DNS record and the certificate of the domain.
   "routes": [{ "pattern": "cursor.jannchie.com", "custom_domain": true }],
   "workers_dev": false,
