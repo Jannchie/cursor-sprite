@@ -103,6 +103,7 @@
     if (bad.length) return bad
     if (!data.tris.length || data.tris.length % 6) return ['"tris" must be three uint16 to a triangle']
     if (new Uint16Array(data.tris.buffer).some((v) => v >= n)) say('"tris" points at a vertex that does not exist')
+    if ('mask' in file && !(isList(file.mask, 2) && file.mask.every((v) => Number.isInteger(v) && v > 0) && (file.mask[0] + file.mask[1]) * 6 <= data.tris.length)) say('"mask" must be two numbers of triangles, at the end of "tris"')
     for (let v = 0; v < n && bad.length < 20; v++) {
       const s = data.weight[v * 4] + data.weight[v * 4 + 1] + data.weight[v * 4 + 2] + data.weight[v * 4 + 3]
       if (s !== 255) { say(`"weight" of vertex ${v} adds up to ${s}, not 255`); break }
@@ -187,7 +188,7 @@
   /** The file with what it borrows filled in, ready for the engine. */
   function complete(file, base) {
     const own = 'parents' in file
-    const data = { ...(own ? {} : base), style: {}, ...file, defaultCoat: file.name, foreign: true }
+    const data = { ...(own ? {} : base), style: {}, mask: null, ...file, defaultCoat: file.name, foreign: true }
     if (own) {
       data.rig = { ...data.rig, legs: data.rig.legs || {} }
       if (!data.style.moves) data.style = { ...data.style, moves: FIDGETS.filter((n) => file.clips[n]) }

@@ -43,7 +43,7 @@ The mesh is little-endian binary in base64:
 | `bone` | 4 × uint8 | bone numbers |
 | `weight` | 4 × uint8 | must add up to 255 |
 
-`tris` holds three uint16 to a triangle.
+`tris` holds three uint16 to a triangle. With `"mask": [n, m]`, the last `m` triangles are drawn only where the `n` before them can be seen, in their order and whatever their depth: a pattern that moves inside an eye without leaving it.
 
 ## Optional fields
 

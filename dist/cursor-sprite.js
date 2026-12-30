@@ -670,8 +670,8 @@
       if (depth) {
         const r = gl.createRenderbuffer()
         gl.bindRenderbuffer(gl.RENDERBUFFER, r)
-        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H)
-        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r)
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, W, H)
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, r)
       }
       return { f, list }
     }
@@ -749,7 +749,7 @@
       gl.bindFramebuffer(gl.FRAMEBUFFER, shot.f)
       gl.enable(gl.DEPTH_TEST)
       gl.clearColor(0, 0, 0, 0)
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT)
       surface.use()
       gl.bindVertexArray(mesh)
       gl.uniform4fv(surface.at('B'), skinning)
@@ -765,7 +765,20 @@
       gl.uniform2f(surface.at('gaze'), GLANCE * Math.tanh(0.5 - (face.eyeYaw || 0) * 16), -(face.eyeNod || 0) * 0.16)
       gl.uniform3f(surface.at('iris'), mood.pupil || 23, mood.swirl || 0, mood.coil || 0)
       bind(surface, 'skin', 0, skin)
-      gl.drawElements(gl.TRIANGLES, tris.length, gl.UNSIGNED_SHORT, 0)
+      const [open, inside] = (DATA.mask || [0, 0]).map((v) => v * 3), rest = tris.length - open - inside
+      const some = (from, count) => gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, from * 2)
+      some(0, rest)
+      if (inside) { // the last triangles only show where those before them can be seen, one over the other in their order
+        gl.enable(gl.STENCIL_TEST)
+        gl.stencilFunc(gl.ALWAYS, 1, 255)
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE)
+        some(rest, open)
+        gl.disable(gl.DEPTH_TEST)
+        gl.stencilFunc(gl.EQUAL, 1, 255)
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP)
+        some(rest + open, inside)
+        gl.disable(gl.STENCIL_TEST)
+      }
 
       gl.disable(gl.DEPTH_TEST)
       gl.bindVertexArray(empty)
@@ -4367,6 +4380,7 @@
     if (bad.length) return bad
     if (!data.tris.length || data.tris.length % 6) return ['"tris" must be three uint16 to a triangle']
     if (new Uint16Array(data.tris.buffer).some((v) => v >= n)) say('"tris" points at a vertex that does not exist')
+    if ('mask' in file && !(isList(file.mask, 2) && file.mask.every((v) => Number.isInteger(v) && v > 0) && (file.mask[0] + file.mask[1]) * 6 <= data.tris.length)) say('"mask" must be two numbers of triangles, at the end of "tris"')
     for (let v = 0; v < n && bad.length < 20; v++) {
       const s = data.weight[v * 4] + data.weight[v * 4 + 1] + data.weight[v * 4 + 2] + data.weight[v * 4 + 3]
       if (s !== 255) { say(`"weight" of vertex ${v} adds up to ${s}, not 255`); break }
@@ -4451,7 +4465,7 @@
   /** The file with what it borrows filled in, ready for the engine. */
   function complete(file, base) {
     const own = 'parents' in file
-    const data = { ...(own ? {} : base), style: {}, ...file, defaultCoat: file.name, foreign: true }
+    const data = { ...(own ? {} : base), style: {}, mask: null, ...file, defaultCoat: file.name, foreign: true }
     if (own) {
       data.rig = { ...data.rig, legs: data.rig.legs || {} }
       if (!data.style.moves) data.style = { ...data.style, moves: FIDGETS.filter((n) => file.clips[n]) }

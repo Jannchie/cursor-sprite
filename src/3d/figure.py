@@ -148,12 +148,13 @@ class Parts(list):
     def __init__(self, ink, pen):
         super().__init__()
         self.ink, self.pen = ink, pen
+        self.masks = {}  # by the number of a part: 1 for one that others are seen through, 2 for those others
 
     def solid(self, field, voxel, colour, weights, area=0):
         pos, tris = Solid(field).net(voxel)
         self.append((pos, tris, weights(pos), colour, area))
 
-    def sheet(self, grid, colour, weights, area=0, ahead=-SIGHT):
+    def sheet(self, grid, colour, weights, area=0, ahead=-SIGHT, mask=0):
         """A surface from rows of points, turned to face `ahead`, which may be a direction for each of them."""
         r, c, _ = grid.shape
         i = np.arange(r * c).reshape(r, c)
@@ -162,6 +163,7 @@ class Parts(list):
         if (face * (ahead[:-1, :-1] if np.ndim(ahead) == 3 else ahead)).sum() < 0:
             quads = quads[:, ::-1]
         pos = grid.reshape(-1, 3)
+        self.masks[len(self)] = mask
         self.append((pos, np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]]), weights(pos), colour, area))
 
     def stroke(self, line, field, weights, width=None, lift=0.0032, area=0, ends=0.5):
@@ -276,6 +278,7 @@ class Skeleton:
 def write(path, skeleton, parts, clips, lids, closed, **more):
     """The model file. A part is (positions, triangles, weights by bone, colour or one for each vertex, number of its area[, how furry each vertex is])."""
     names, home, start = skeleton.names, skeleton.home, 0
+    masks = [getattr(parts, "masks", {}).get(i, 0) for i in range(len(parts))]
     pos, tris, paint, area, weight, fur = [], [], [], [], [], []
     for p, t, w, colour, number, *furry in parts:
         full = np.zeros((len(p), len(names)))
@@ -284,6 +287,9 @@ def write(path, skeleton, parts, clips, lids, closed, **more):
         pos.append(p); tris.append(t + start); weight.append(full)
         paint.append(colour if isinstance(colour, np.ndarray) else np.tile(rgb(colour), (len(p), 1))); area.append(np.full(len(p), number / 4)); fur.append(furry[0] if furry else np.zeros(len(p)))
         start += len(p)
+    tris = [t for k in range(3) for t, m in zip(tris, masks) if m == k]  # what is masked goes last, and its mask before it
+    if any(masks):
+        more["mask"] = [sum(len(p[1]) for p, m in zip(parts, masks) if m == k) for k in (1, 2)]
     pos, tris, paint, area, weight, fur = (np.concatenate(v) for v in (pos, tris, paint, area, weight, fur))
     bone, w = sculpt.influences(weight)
     raw = lambda a, kind: base64.b64encode(np.asarray(a).astype(kind).tobytes()).decode()
