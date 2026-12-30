@@ -39,6 +39,8 @@
           for (let i = 0; i < 9; i++) {
             gap[g + i] = T[i]
             rate[g + i] = clamp(U[i] * k, -14, 14) * 0.8
+            // An arm on its way back would go on into the body, and one held out long would go on shrinking: arms and sizes never overshoot.
+            if (i > 5 || ARM[b]) rate[g + i] = clamp(rate[g + i], -pace * Math.abs(T[i]), pace * Math.abs(T[i]))
           }
         }
         let live = false

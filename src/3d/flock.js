@@ -27,7 +27,7 @@
       const n = this.count++, minor = !!boss, luck = (s) => { const v = Math.sin((n + 1) * s) * 43758.5; return v - Math.floor(v) }
       const a = n * 2.399963 // the golden angle spreads any number of them
       const m = { cat, reach, boss, minor, late: n ? 0.04 + 0.2 * luck(12.9) : 0, room: ROOM * (minor ? 0.8 : 1) * (0.92 + 0.22 * luck(78.2)), ox: Math.cos(a) * 1.5, oz: Math.sin(a) * 1.5, bend: 0, there: false, aim: null, locked: false }
-      if (boss) m.beside = [(k % 2 ? 1 : -1) * (1 + 0.5 * (k >> 1)), -0.45 * (1 + (k >> 1))] // to either side of it and a little behind, as the viewer sees it
+      if (boss) m.beside = [(k % 2 ? 1 : -1) * (0.88 + 0.45 * (k >> 1)), -0.45 * (1 + (k >> 1))] // to either side of it and a little behind, as the viewer sees it
       this.members.push(m)
       if (!this.leader || (this.leader.minor && !minor)) this.leader = m
       return m
