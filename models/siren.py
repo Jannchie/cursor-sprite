@@ -232,7 +232,7 @@ SAD_STROKES = {
 SAD_CAP = [(0, 449), (24, 447), (46, 439), (62, 425), (72, 404), (74, 380), (73, 352), (74, 330)]
 SAD_IRIS, SAD_PUPIL = (143, 427, 52, 95), (140, 427, 16.5, 26)
 TEAR = [(158, 480), (157, 492), (154, 500), (146, 504), (138, 501), (134, 493), (132, 481)]
-COIL = (180, 405, 50)  # the eye when it is dizzy: a disc on its outer side, with a spiral that turns
+COIL = (180, 406, 55)  # the eye when it is dizzy: a disc on its outer side, with a spiral that turns
 WAVY = (84, 200, 416, 4.5, 3)  # an eye asleep: from where to where, how low, and how high and how many its waves are
 LIP = [(-12, 517), (0, 519), (12, 517)]
 
@@ -243,9 +243,9 @@ def face(parts):
     for side, s in (("L", 1), ("R", -1)):
         follows = lambda bone: lambda p: {bone + side: np.full(len(p), 0.25), "head": np.full(len(p), 0.75)}  # a quarter of its way
 
-        def disc(m, n, r, lift, colour, weights, area, rings=4):
+        def disc(m, n, r, lift, colour, weights, area, rings=4, mask=0):
             t = np.linspace(0, 1, rings)[:, None]
-            parts.sheet(seen(s * (m + t * r * np.cos(way)), n + t * r * np.sin(way), lift(t) if callable(lift) else lift), colour, weights, area)
+            parts.sheet(seen(s * (m + t * r * np.cos(way)), n + t * r * np.sin(way), lift(t) if callable(lift) else lift), colour, weights, area, mask=mask)
 
         oval = lambda rx, ry: 1 / np.hypot(np.cos(way) / rx, np.sin(way) / ry)
         ring = np.minimum(oval(*RING[2:]), radius(EDGE, RING[:2], way) - 2)
@@ -267,10 +267,10 @@ def face(parts):
         disc(*PUPIL[:2], oval(18, 30), 0.0105 - LID, BLACK, glare, 1)
         disc(*PUPIL[:2], oval(12, 24), 0.0125 - LID, "#ffffff", glare, 1)
 
-        def ribbon(m, n, wide, lift, weights):
+        def ribbon(m, n, wide, lift, weights, area=0, mask=0):
             at = np.stack([m, n], axis=1).astype(float)
             d = unit(np.gradient(at, axis=0))
-            parts.sheet(np.stack([seen(s * (m - k * wide * d[:, 1]), n + k * wide * d[:, 0], lift - LID) for k in (-1, 0, 1)]), INK, weights)
+            parts.sheet(np.stack([seen(s * (m - k * wide * d[:, 1]), n + k * wide * d[:, 0], lift - LID) for k in (-1, 0, 1)]), INK, weights, area, mask=mask)
 
         def stroke(line, lift, weights):
             """A line of the pen, round at both ends."""
@@ -298,13 +298,16 @@ def face(parts):
         parts.sheet(seen(s * m * t, n, 0.010 - LID), BLACK, half)
         # Dizzy.
         swirl = with_bone("swirl" + side)
-        disc(*MIDST, radius(EDGE, MIDST, way) - 2, 0.009 - LID, "#ffffff", swirl, 1)
-        rim = np.minimum(oval(COIL[2] + 9, COIL[2] + 9), radius(EDGE, COIL[:2], way) - 2)
-        disc(*COIL[:2], rim, 0.011 - LID, INK, swirl, 1)
-        disc(*COIL[:2], rim - 6, 0.0135 - LID, "#ffffff", swirl, 1)
-        a = np.linspace(0.4, 1.8 * math.tau, 90)
-        far_out = a / a[-1] * (COIL[2] - 9)
-        ribbon(COIL[0] + far_out * np.cos(a), COIL[1] + far_out * np.sin(a), 2.4, 0.016, with_bone("spin" + side))
+        disc(*MIDST, radius(EDGE, MIDST, way) - 2, 0.009 - LID, "#ffffff", swirl, 1, mask=1)
+        # The rest only shows inside of that: a spiral, the same way round in both eyes, which ends in the line round the
+        # iris wherever it has turned to, and over its end the white beside the iris.
+        wide = PEN / PIXEL * 0.75
+        a = np.linspace(0.7, 2 * math.tau + 0.5, 120)
+        far_out = (0.72 * a / (2 * math.tau) + 0.28 * np.maximum(0, (a - 2 * math.tau + 1.5) / 1.5) ** 2) * COIL[2]
+        ribbon(COIL[0] + s * far_out * np.cos(a), COIL[1] + far_out * np.sin(a), wide, 0.009, with_bone("spin" + side), 1, mask=2)
+        for near, far, colour in ((0, 40, "#ffffff"), (-wide, wide, INK)):
+            r = COIL[2] + np.linspace(near, far, 3)[:, None] + 0 * way
+            parts.sheet(seen(s * (COIL[0] + r * np.cos(way)), COIL[1] + r * np.sin(way), 0.009 - LID), colour, swirl, 1, mask=2)
         # A drop that hangs from the eye, open where it does.
         a = np.linspace(-0.15, math.pi + 0.15, 17)
         x, y, wide, deep = 205, 462, 13, 25
@@ -500,7 +503,7 @@ def pose(tip=0.0, lean=0.0, twist=0.0, about=0.42, lift=0.0, back=0.0, aside=0.0
         for lid, k in (("lid", shut - 0.15 * doze), ("doze", doze), ("half", half), ("whisk", -half), ("swirl", swirl), ("spin", swirl), ("red", 4 * red)):  # the plain line stays behind the wavy one
             W[lid + side] = W[lid + side] @ frame(np.eye(3), -k * LID * SIGHT)
         c, out = CENTRE[side]  # the spiral turns about the middle of the disc, square to the face there
-        r = about_axis(out, s * spin)
+        r = about_axis(out, spin)
         W["spin" + side] = W["spin" + side] @ frame(r, c - r @ c)
     W["drop"] = W["drop"] @ frame(np.eye(3), -drop * LID * SIGHT)
     if GROUND:
@@ -798,7 +801,8 @@ if __name__ == "__main__":
         ROOT / "models" / "siren.json", SKELETON, parts, clips, ["lidL", "lidR"], pose(shut=1),
         name="siren", title="Siren", author="Cursor Sprite", license="Unofficial fan model for personal use; the character belongs to its creator", head=n("head"),
         rig=dict(root=n("root"), hips=n("hips"), chest=n("chest"), head=n("head"), jaw=n("jaw"), muzzle=n("jaw"), eyes=[n("eyeL"), n("eyeR")], ears=[n("earL"), n("earR")],
-                 tail=[n(b) for b in TAIL[::2]], legs={}, arms={s: [n("arm" + s), n("hand" + s)] for s in "LR"}),
+                 tail=[n(b) for b in TAIL[::2]], legs={}, arms={s: [n("arm" + s), n("hand" + s)] for s in "LR"},
+                 snap=[n("drop"), *(n(b + s) for b in ("lid", "doze", "half", "whisk", "swirl", "spin", "red") for s in "LR")]),
         pivot=0.05, reach=0.05 - SPOT[1], top=[0, -0.05, 0.50], mouthpos=[0, -0.46, 0.68],
         ink=sculpt.rgb(INK), line=sculpt.rgb(INK), lash=sculpt.rgb(INK),
         style=dict(tempo=0.95, puff=False, moves=["dance", "meow", "sad", "groom", "crave", "stretch", "flap"]), effects=dict(meow=dict(text="♪", colour=INNER, count=3), dance=dict(text="♪", colour="#e07a9a", count=4)), habit="dance",
