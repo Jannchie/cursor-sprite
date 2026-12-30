@@ -605,8 +605,8 @@ MOVES = {  # seconds, samples, whether it goes round, and the pose at 0..1
     "pawL2": (0.64, 32, False, lambda u: slap(u, -1, 150, 4, 0.1)),  # low, all along the floor
     "pawR2": (0.62, 32, False, lambda u: slap(u, -1, 98, 29, 0.5)),  # with the tail curled in
     "paws": (0.68, 40, False, slam),
-    "pawSpin": (0.68, 36, False, lambda u: slap(u, -1, 122, 16, 1.9)),  # the right button: the tail as well, flung up highest
-    "pawSpin2": (0.68, 36, False, lambda u: slap(u, -1, 138, 9, 1.6)),  # further round
+    "pawSpin": (0.68, 36, False, lambda u: slap(u, 1, 122, 16, 1.9)),  # the right button: always round the other way, with the tail flung up highest
+    "pawSpin2": (0.68, 36, False, lambda u: slap(u, 1, 138, 9, 1.6)),  # further round
     "settle": (0.5, 16, False, lambda u: mix(STAND, UPRIGHT, keys(u, (0, 0.0), (0.6, 1.1), (1, 1.0)))),
     "groom": (2.2, 60, False, preen),
     "lie": (0.9, 24, False, lambda u: mix(UPRIGHT, ASLEEP, keys(u, (0, 0.0), (0.7, 1.05), (1, 1.0)))),

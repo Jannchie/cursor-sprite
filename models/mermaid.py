@@ -22,7 +22,7 @@ import sculpt
 from figure import Parts, Skeleton, Solid, cut, ease, frame, keys, normal, smooth, swell, turn, twitch, wave, with_bone, write
 from sculpt import SIGHT, UP, A, cast, curve, ell, rod, smin, unit
 
-SIZE = 0.8  # everything below is drawn larger than it comes out
+SIZE = 0.6  # everything below is drawn larger than it comes out
 PEN = siren.PEN / SIZE  # but not the ink
 SPINE = [(0, 0.02, 0.15), (0, 0.17, 0.115), (0, 0.255, 0.155), (0, 0.29, 0.225)]
 FLUKE = A(0, 0.302, 0.285)
