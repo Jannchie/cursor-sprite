@@ -3,6 +3,8 @@
   // on screen and what is wanted is kept, with its speed, and melts away like a spring
   // coming to rest. The new motion plays underneath from its first frame.
 
+  const SNAP = new Set(DATA.rig.snap) // bones that put on another face: halfway they would stick in the one there is
+
   class Blend {
     constructor() {
       this.shown = new Float32Array(LENGTH) // what was last on screen
@@ -27,6 +29,7 @@
       const fall = Math.exp(-pace * dt)
       for (let b = 0; b < BONES; b++) {
         if (which && which[b] !== part) continue
+        if (SNAP.has(b)) continue
         const o = b * 12, g = b * 9
         if (this.pending[b]) {
           this.pending[b] = 0

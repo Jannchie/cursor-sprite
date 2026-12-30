@@ -1955,6 +1955,8 @@
   // on screen and what is wanted is kept, with its speed, and melts away like a spring
   // coming to rest. The new motion plays underneath from its first frame.
 
+  const SNAP = new Set(DATA.rig.snap) // bones that put on another face: halfway they would stick in the one there is
+
   class Blend {
     constructor() {
       this.shown = new Float32Array(LENGTH) // what was last on screen
@@ -1979,6 +1981,7 @@
       const fall = Math.exp(-pace * dt)
       for (let b = 0; b < BONES; b++) {
         if (which && which[b] !== part) continue
+        if (SNAP.has(b)) continue
         const o = b * 12, g = b * 9
         if (this.pending[b]) {
           this.pending[b] = 0
@@ -4329,10 +4332,11 @@
       const feet = !legs || !Object.keys(legs).length ? [] : !('FL' in legs) && !('FR' in legs) ? ['HL', 'HR'] : ['HL', 'HR', 'FL', 'FR'] // without forelegs it goes on two, without any it hops
       const all = [root, hips, chest, head, jaw, muzzle, ...[eyes, ears, tail].map((v) => (Array.isArray(v) ? v : [NaN])).flat(2), ...feet.flatMap((n) => (legs?.[n]?.length === 3 ? legs[n] : [NaN])), ...['L', 'R'].flatMap((n) => arms?.[n] ?? []).flat()]
       if (!all.every((b) => Number.isInteger(b) && b >= 0 && b < bones) || eyes.length !== 2 || ![0, 2].includes(ears.length)) return ['"rig" must name root, hips, chest, head, jaw, muzzle, eyes[2], ears[2], tail[] and legs{HL,HR,FL,FR}[3], or legs{HL,HR}[3] and arms{L,R}[] for a biped, or neither for a body that hops']
-      const { dash = 'slide', knees = 'back', soft = [], solid } = file.rig, isBone = (b) => Number.isInteger(b) && b > 0 && b < bones
+      const { dash = 'slide', knees = 'back', soft = [], snap = [], solid } = file.rig, isBone = (b) => Number.isInteger(b) && b > 0 && b < bones
       if (!['slide', 'run', 'fours'].includes(dash)) return ['"rig.dash" must be "slide", "run" or "fours"']
       if (dash === 'fours' && !['L', 'R'].every((s) => arms?.[s]?.length === 3 && arms[s].every((j) => [j].flat().length === [arms[s][0]].flat().length))) return ['"rig.dash" fours needs arms of three joints: upper arm, lower arm, hand']
       if (!['front', 'back'].includes(knees)) return ['"rig.knees" must be "front" or "back"']
+      if (!Array.isArray(snap) || !snap.every(isBone)) return ['"rig.snap" must be a list of bones']
       const within = (v, lo, hi) => v === undefined || (v >= lo && v <= hi)
       if (!Array.isArray(soft) || soft.length > 24 || !soft.every((c) => isObject(c) && Array.isArray(c.bones) && c.bones.length && c.bones.every((b, i) => isBone(b) && (!i || body.parents[b] === c.bones[i - 1])) && isList(c.tip, 3) && within(c.pace, 4, 40) && within(c.wobble, 0.1, 2) && within(c.air, 0, 1) && within(c.most, 0, 90))) return ['"rig.soft" must be at most 24 { bones: each hanging on the one before, tip: [x, y, z], pace? 4 to 40, wobble? 0.1 to 2, air? 0 to 1, most? 0 to 90 degrees }']
       const isRod = (r) => isObject(r) && isBone(r.bone) && isList(r.from, 3) && isList(r.to, 3) && r.radius > 0 && r.radius < 0.5
