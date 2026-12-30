@@ -227,6 +227,7 @@
     const lately = {} // the way and the clip that came last for each blow
     let pounce = null, loft = 0 // on the way to one, and how high it is
     let chasing = false, hunt = false, leaping = false, gather = 0, ram = false, recoil = 0, rested = 0, again = 0, pause = 4, charge = 0, caught = 0
+    let towed = 0, beat = 0 // dragged: how fast it turns, and rounds of the clip a second
     let held = null, clung = 0 // what it has hold of the pointer with, and how firmly, up to 1
     let edge = null, scratch = 0, kick = 0
     let shy = !!modest, told = false, away = 0, peep = 0, side = 1, cover = null // told: the page says so itself; cover: what not to stand on
@@ -820,11 +821,18 @@
 
     /** Hang on to the pointer and be pulled along behind it, like a trailer. */
     function pull(dt) {
-      if (clip !== 'drag') { play('drag', 0.24); strike = ''; clung = 0 }
+      if (clip !== 'drag') { play('drag', 0.24); strike = ''; clung = towed = beat = 0 }
       enter('free')
       const [x, z] = beneath(PULLED), dx = x - cat.x, dz = z - cat.z
-      if (Math.hypot(dx, dz) > 0.05) cat.heading = wrap(cat.heading + wrap(Math.atan2(dz, dx) - cat.heading) * (1 - Math.exp(-26 * dt)))
-      phase = (phase + clamp(cling(dt, PULLED) / CLIPS.drag.stride, -6 * dt, 6 * dt) + 1) % 1
+      // It swings round like something with weight, and not at all while the pointer is right on it.
+      const off = wrap(Math.atan2(dz, dx) - cat.heading) * smooth(0.05, 0.5, Math.hypot(dx, dz) / PULLED.far), pull = 18, m = (towed - pull * off) * dt, fall = Math.exp(-pull * dt)
+      const turn = clamp(off + (m - off) * fall, -12 * dt, 12 * dt)
+      towed = clamp((towed - pull * m) * fall, -12, 12)
+      cat.heading = wrap(cat.heading + turn)
+      cling(dt, PULLED)
+      // It paddles by how fast the pointer goes, never backwards, and changes its pace gradually.
+      beat += (Math.min(2.6, Math.hypot(vx, vz) / CLIPS.drag.stride) - beat) * (1 - Math.exp(-7 * dt))
+      phase = (phase + beat * dt) % 1
     }
 
     // The early cat was baked to roll over its side and this one to roll over its head. Read it off the clip.
@@ -1181,7 +1189,7 @@
         root, view,
         get first() { return !cats.length || cats[0].m === m },
         leads: () => flock.leader === m,
-        aim(held) { m.locked = !!held; m.goal = null; return m.aim },
+        aim(held) { m.locked = !!held; m.goal = null; return held ? null : m.aim }, // while held it goes where the pointer goes, whoever is in the way
         goal(at) { m.goal = at },
         led: !!boss,
         /** What the one it follows is doing, if it can do so too. */

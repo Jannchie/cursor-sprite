@@ -2700,7 +2700,6 @@
     let seen = false, outside = false
     let hx = 0, hy = 0, px = 0, py = 0 // now, and one frame ago
     let mx = 0, my = 0 // what the cat goes by: the pointer, or in a crowd a point of its own near it
-    let dazed = false // along with the one it follows
     let fast = 0, peak = 0 // pointer speed in pixels a second, and its recent best
     let still = 0 // seconds since it last moved
     let vx = 0, vz = 0 // its velocity over the floor, smoothed, in units a second
@@ -2807,8 +2806,8 @@
     const lately = {} // the way and the clip that came last for each blow
     let pounce = null, loft = 0 // on the way to one, and how high it is
     let chasing = false, hunt = false, leaping = false, gather = 0, ram = false, recoil = 0, rested = 0, again = 0, pause = 4, charge = 0, caught = 0
-    let held = null, clung = 0 // what it has hold of the pointer with, and how firmly, up to 1
     let towed = 0, beat = 0 // dragged: how fast it turns, and rounds of the clip a second
+    let held = null, clung = 0 // what it has hold of the pointer with, and how firmly, up to 1
     let edge = null, scratch = 0, kick = 0
     let shy = !!modest, told = false, away = 0, peep = 0, side = 1, cover = null // told: the page says so itself; cover: what not to stand on
     let spell = 0, glad = false // see cheer()
@@ -2964,21 +2963,6 @@
 
       // --- being played with
       if (grabbed) { whirl = 0; swings = [] } // it holds on tight
-      if (stage?.led) { // it is dizzy when the one it follows is, whatever went on about itself
-        const lot = stage.daze()
-        whirl = 0
-        if (lot && !dazed) {
-          dazed = true
-          strike = ''
-          swings = []
-          if (lot.name === 'dizzy') { enter('dizzy'); return dizzy(dt) }
-          enter('free')
-          play('fall', 0.3)
-          mirrored = lot.mirrored
-          return
-        }
-        if (!lot) dazed = false
-      }
       if (Math.abs(whirl) > TAU * giddy) { // it spins and topples the way it was stirred; the clip goes anticlockwise
         const clockwise = whirl > 0
         whirl = 0
@@ -2989,7 +2973,7 @@
         mirrored = clockwise
         return
       }
-      if (!stage?.led && swings.length >= Math.max(4, 3.5 * giddy)) { swings = []; whirl = 0; strike = ''; enter('dizzy'); return dizzy(dt) }
+      if (swings.length >= Math.max(4, 3.5 * giddy)) { swings = []; whirl = 0; strike = ''; enter('dizzy'); return dizzy(dt) }
       if (swings.length >= 3 && now - swings[swings.length - 1] > 260) { swings = []; if (dist < R * 3) wish = 'purr' }
       if (sinceWheel < 1e8 && !grabbed) return roll(dt)
       if (clip === 'curl' && back && !grabbed && (!done() || Math.hypot(rolling.x, rolling.z) > 0.8)) return unrolling(dt)
@@ -3314,15 +3298,6 @@
     }
 
     function dizzy(dt) {
-      if (CLIPS.dizzy) {
-        feel.attention = 0
-        swings = []
-        whirl = rested = 0
-        strike = ''
-        play('dizzy', 0.25)
-        if (done()) { play(null, 0.35); enter('free') }
-        return
-      }
       cat.want.sway = since < 2.3 ? 1 : 0
       cat.want.plane = 0.4
       feel.swirl = since < 2.6 ? 1 : 0
@@ -3707,7 +3682,6 @@
       /** How many circles round it make it dizzy; shaking the pointer goes by it too. 0: it never is. */
       get dizzyAfter() { return giddy === Infinity ? 0 : giddy },
       set dizzyAfter(v) { giddy = v > 0 ? v : Infinity },
-      get daze() { return mode === 'dizzy' ? { name: 'dizzy' } : clip === 'fall' && !done() ? { name: 'fall', mirrored } : null },
       /** Whether it leaves paw prints, which fade in a few seconds. */
       get footprints() { return printing },
       set footprints(v) { printing = !!v },
@@ -3797,7 +3771,6 @@
         aim(held) { m.locked = !!held; m.goal = null; return held ? null : m.aim }, // while held it goes where the pointer goes, whoever is in the way
         goal(at) { m.goal = at },
         led: !!boss,
-        daze: () => boss?.daze,
         /** What the one it follows is doing, if it can do so too. */
         cue: () => {
           const act = boss?.act
@@ -4282,7 +4255,7 @@
     pawL: ['pawR', 'paws', 'stand'], pawR: ['pawL', 'paws', 'stand'], paws: ['pawL', 'stand'], groom: ['sit'], stretch: ['stand'], meow: ['sit'], purr: ['stand'],
     fall: ['stand'], curl: ['ball', 'stand'], ball: ['stand'], drag: ['walk', 'stand'],
   }
-  const NOT_IDLE = ['stand', 'sit', 'settle', 'sleep', 'lie', 'toSide', 'side', 'toBelly', 'belly', 'fall', 'curl', 'ball', 'drag', 'dizzy', 'hide', 'cry', 'cheer', 'wall', 'roof', 'walk', 'run']
+  const NOT_IDLE = ['stand', 'sit', 'settle', 'sleep', 'lie', 'toSide', 'side', 'toBelly', 'belly', 'fall', 'curl', 'ball', 'drag', 'hide', 'cry', 'cheer', 'wall', 'roof', 'walk', 'run']
 
   /** The clips of a file, and stand-ins for those it lacks, timed like Kimera's. */
   function castOf(clips) {
