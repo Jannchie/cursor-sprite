@@ -1,99 +1,104 @@
-@font-face { font-family: 'Berkeley Mono'; src: url('https://cdn.jannchie.com/fonts/variants/BerkeleyMono-Regular.woff2') format('woff2'); font-display: swap }
-
-:root, :root[data-scheme='light'] {
-  --ground: #a9c9bd;
-  --ink: #1d1b26;
-  --paper: #fffdf6; /* the edge the characters are cut out with */
+:root, :root[data-scheme] {
+  --neutral-chroma: 0;
   --bg: var(--ground);
   --surface: var(--ground);
-  --text: var(--ink);
-  --text-2: #33403c;
-  --text-3: #40504a;
-  --accent: var(--ink);
-  --fill: rgb(29 27 38 / 9%);
-  --fill-hover: rgb(29 27 38 / 14%);
-  --fill-active: rgb(29 27 38 / 19%);
-  --groove: rgb(29 27 38 / 18%);
+  --line: color-mix(in srgb, var(--text) 13%, transparent);
   --font-sans: 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', system-ui, sans-serif;
-  --font-mono: 'Berkeley Mono', ui-monospace, Consolas, 'HarmonyOS Sans SC', monospace;
 }
-body { background: var(--ground) radial-gradient(rgb(29 27 38 / 16%) 1px, transparent 1.5px) 0 0 / 40px 28px; overflow-x: hidden }
+:root[data-scheme='light'] { --ground: #f2f2f2; --text: #1b1b1b; --text-2: #575757; --text-3: #6b6b6b }
+:root[data-scheme='dark'] { --ground: #1d1d1d; --text: #ededed; --text-2: #adadad; --text-3: #969696 }
+/* The floor the characters walk on. */
+body { background: var(--ground) radial-gradient(color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1.5px) 0 0 / 40px 28px; color: var(--text); overflow-x: hidden }
 
 .page-one { max-width: 1120px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 48px) clamp(72px, 12vh, 128px); font-size: 16px; line-height: 1.7 }
-.page-one p { margin: 0 }
+.page-one p { margin: 0; text-wrap: pretty }
+.page-one :is(.langs a, .scheme, .cat, .plus, .leave, .colour, .shy input):focus-visible { outline: 2px solid var(--text); outline-offset: 2px }
 
-/* The first screen is floor for the characters. */
-.first { display: flex; flex-direction: column; align-items: flex-start; min-height: 88svh; padding-top: 20px }
+.first { display: flex; flex-direction: column; align-items: flex-start; min-height: 88svh; padding: 20px 0 32px }
+.bar { display: flex; align-items: center; gap: 12px; align-self: flex-end; margin: 0 -8px clamp(24px, 9vh, 96px) 0 }
+.langs { display: flex }
+.langs a, .scheme { height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer }
+.langs a { display: flex; align-items: center; text-decoration: none }
+.scheme { display: grid; place-items: center; width: 36px; padding: 0 }
+.langs a:hover, .scheme:hover { background: var(--fill); color: var(--text) }
+.langs a[aria-current] { color: var(--text); font-weight: 700 }
+/* The name is a sticker like the characters: dark, cut out with a white edge, by day and by night. */
 .page-one h1 { margin: 0 0 0 -.04em; font-size: clamp(52px, 11vw, 136px); font-weight: 700; line-height: 1; letter-spacing: -.035em; align-self: stretch }
-h1 svg { display: block; width: 100%; height: 1em; overflow: visible; fill: var(--ink); stroke: var(--paper); stroke-width: .13em; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 2px 0 rgb(29 27 38 / 14%)) }
-.page-one .lead { max-width: 26em; margin-top: clamp(20px, 3vh, 32px); font-size: clamp(17px, 1.5vw, 20px); line-height: 1.6; text-wrap: pretty }
-.langs { display: flex; gap: 4px; align-self: flex-end; margin: 0 -10px clamp(24px, 6vh, 64px) 0 }
-.langs button { height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--text-2); font: inherit; font-size: 15px; cursor: pointer }
-.langs button:hover { background: var(--fill) }
-.langs button[aria-pressed='true'] { color: var(--ink); font-weight: 700 }
-.langs button:focus-visible { outline: 2px solid var(--ink) }
+.page-one h1 span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+h1 svg { display: block; width: 100%; height: 1em; overflow: visible; fill: #1b1b1b; stroke: #fff; stroke-width: .13em; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 22%)) }
+.page-one .lead { max-width: 26em; margin-top: clamp(20px, 3vh, 32px); font-size: clamp(18px, 1.7vw, 22px); line-height: 1.55 }
 .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px }
-.links .btn { height: 44px; padding: 0 20px; border-radius: 12px; font-size: 16px }
+.links .btn { height: 44px; padding: 0 20px; border-radius: 10px; font-size: 16px }
+.page-one .play { max-width: 40em; margin-top: auto; padding-top: 48px; font-size: 15px; color: var(--text-2) }
 
-section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 20px 48px; padding: clamp(48px, 8vh, 80px) 0 }
+section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 24px 48px; padding: clamp(56px, 9vh, 96px) 0 }
 section > * { min-width: 0 }
+section.wide { grid-template-columns: minmax(0, 1fr) }
 .page-one h2 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; text-wrap: balance }
 :lang(ja) h2 { word-break: auto-phrase }
-.page-one h3 { margin: 28px 0 4px; font-size: 15px; font-weight: 500; color: var(--text-2) }
+:lang(ko) { word-break: keep-all }
 
-.code { --text: var(--paper); --text-2: rgb(255 253 246 / 72%); --text-3: rgb(255 253 246 / 60%); --fill: rgb(255 253 246 / 10%); --fill-hover: rgb(255 253 246 / 16%); --fill-active: rgb(255 253 246 / 22%); position: relative; margin: 0 0 12px; border-radius: 16px; background: var(--ink); color: var(--paper); font: 15px/1.75 var(--font-mono) }
-.code code { display: block; padding: 22px 60px 22px 24px; font: inherit; overflow-x: auto }
-.code > :last-child { position: absolute; top: 12px; right: 12px; color: var(--paper) }
-.more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.cat { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; cursor: pointer }
+.cat :is(canvas, img) { display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom; transition: translate .18s cubic-bezier(.2, .9, .3, 1.4) }
+.cat:hover:enabled :is(canvas, img) { translate: 0 -5px }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 36px 16px; margin: 12px 0 0; padding: 0; list-style: none }
+.shelf li { position: relative; text-align: center }
+.shelf .busy { opacity: .45 }
+.stand { position: relative; display: block; width: 116px; height: 132px; margin: 0 auto; padding: 0 8px 14px; box-sizing: border-box }
+/* The chosen one stands on the ring that marks where the pointer is. */
+.stand::before, .member::before { content: ''; position: absolute; inset: auto 0 0; height: 36px; border: 2px solid var(--text); border-radius: 50%; opacity: 0; transition: opacity .15s }
+.on .stand::before, .member.picked::before { opacity: 1 }
+.stand > * { position: relative }
+.name { display: block; margin-top: 10px; font-size: 15px; line-height: 1.4; color: var(--text-2) }
+.on .name { color: var(--text); font-weight: 700 }
+.by { font-size: 13px; color: var(--text-3) }
+.plus, .leave { position: absolute; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: pointer }
+.plus { top: 0; left: calc(50% + 42px) }
+.plus:hover:enabled { background: var(--fill-hover); color: var(--text) }
+.plus:disabled { opacity: .4; cursor: default }
 
-.examples { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 40px 20px; margin: 0; padding: 0; list-style: none }
-.examples li { display: flex; flex-direction: column; align-items: flex-start }
-.examples img { height: 150px; max-width: 100%; object-fit: contain; object-position: left bottom }
-.page-one .examples h3 { margin: 12px 0 0; font-size: 16px; color: var(--ink) }
-.by { font-size: 14px; color: var(--text-2) }
-.examples .more { margin-top: auto; padding-top: 10px }
-
-.cats { display: flex; flex-wrap: wrap; gap: 8px }
-.cat { padding: 0; border: 0; background: none; cursor: pointer }
-.cat canvas { display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom; transition: translate .18s cubic-bezier(.2, .9, .3, 1.4) }
-.cat:hover:enabled canvas { translate: 0 -5px }
-.cat:disabled { opacity: .35; cursor: default }
-.cat:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 12px }
-.member { position: relative; padding: 8px 8px 14px }
-.member .cat { position: relative; display: block; width: 96px; height: 116px }
-/* The picked one stands on the ring that marks where the pointer is. */
-.member::before { content: ''; position: absolute; inset: auto 4px 0; height: 34px; border: 3px solid var(--ink); border-radius: 50%; opacity: 0; transition: opacity .15s }
-.member.picked::before { opacity: 1 }
-.leave { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: var(--paper); cursor: pointer; opacity: 0 }
+.cast { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 24px; border-top: 1px solid var(--line) }
+.member { position: relative; padding: 6px 8px 10px }
+.member .cat { position: relative; width: 60px; height: 74px }
+.member::before { inset: auto 4px 0; height: 24px }
+.leave { top: -4px; right: -4px; width: 24px; height: 24px; background: var(--ground); opacity: 0 }
+.leave:hover { color: var(--text) }
 .member:hover .leave, .picked .leave, .leave:focus-visible { opacity: 1 }
-.more-cats { gap: 8px 14px }
-.more-cats .cat { width: 60px; height: 76px }
-.colours { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px }
-.colour { width: 32px; height: 32px; padding: 0; border: 3px solid var(--paper); border-radius: 50%; cursor: pointer }
-.colour[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--ink) }
-.own-colour { width: 8.5rem; margin-left: 4px }
 
-.settings { margin-top: 32px }
-.settings > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; min-height: 60px; padding: 10px 0; border-top: 1px solid var(--groove) }
+.moves { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px }
+.settings { margin-top: 24px }
+.settings > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; min-height: 60px; padding: 10px 0; border-top: 1px solid var(--line) }
+.colours { display: flex; flex-wrap: wrap; align-items: center; gap: 10px }
+.colour { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; cursor: pointer }
+.colour[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--text) }
+.own-colour { width: 8.5rem; margin-left: 4px }
 .size { display: grid; grid-template-columns: minmax(0, 260px) 3ch; gap: 16px; align-items: center; justify-content: end; flex: 1 1 200px }
 .num { font-variant-numeric: tabular-nums; text-align: right }
 .shy { display: flex; align-items: center; gap: 16px }
-.shy input { width: 180px; min-width: 0; height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--fill); color: inherit; font: inherit }
+.shy input { width: 180px; min-width: 0; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--fill); color: inherit; font: inherit; font-size: 15px }
 .shy input::placeholder { color: var(--text-3); opacity: 1 }
-.shy input:focus-visible { outline: 2px solid var(--ink) }
 
-.page-one .dropzone { min-height: 128px; border: 2px dashed rgb(29 27 38 / 35%); border-radius: 16px; color: var(--ink); font-size: 16px }
-.how { max-width: 38em; text-wrap: pretty }
-.page-one .own { margin: 20px 0 }
+.steps { display: grid; gap: 28px; margin: 0; padding: 0; list-style: none; counter-reset: step }
+.steps li { position: relative; padding-left: 36px; counter-increment: step }
+.steps li::before { content: counter(step); position: absolute; left: 0; color: var(--text-3); font-variant-numeric: tabular-nums }
+.steps p { max-width: 36em }
+.page-one .dropzone { min-height: 120px; border: 1.5px dashed color-mix(in srgb, var(--text) 32%, transparent); border-radius: 12px; color: var(--text); font-size: 15px }
+.page-one .note { max-width: 40em; margin: 36px 0 12px; font-size: 15px; color: var(--text-2) }
 .page-one .wrong { margin-top: 12px; color: var(--danger); white-space: pre-wrap; overflow-wrap: anywhere }
+.more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.code { position: relative; margin: 0 0 12px; border-radius: 12px; background: color-mix(in srgb, var(--text) 6%, var(--ground)); font: 15px/1.75 var(--font-mono) }
+.code code { display: block; padding: 20px 60px 20px 22px; font: inherit; overflow-x: auto }
+.code > :last-child { position: absolute; top: 10px; right: 10px }
 
 @media (max-width: 760px) {
   section { grid-template-columns: minmax(0, 1fr) }
+  .shelf { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 28px 8px }
+  .stand { width: 96px; height: 112px }
+  .plus { left: calc(50% + 28px) }
   .code { font-size: 13px }
-  .code code { padding: 18px }
-  .code > :last-child { top: auto; bottom: 10px; right: 10px }
   .shy { flex: 1 1 100% }
   .shy input { flex: 1 }
 }
+@media (hover: none) { .leave { opacity: 1 } }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
-@media (prefers-reduced-motion: reduce) { .cat canvas, .member::before { transition: none } }
+@media (prefers-reduced-motion: reduce) { .cat :is(canvas, img), .stand::before, .member::before { transition: none } }

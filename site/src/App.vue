@@ -1,20 +1,27 @@
 <script setup>
-import { RButton, RColorField, RDropzone, RSlider, RSwitch } from '@roku-ui/vue'
+import { RButton, RColorField, RDropzone, RSlider, RSwitch, useScheme } from '@roku-ui/vue'
 import { computed, onMounted, reactive, ref, shallowReactive, watch } from 'vue'
 import { another, breedOf, colorOf, COLORS, keysOf, kimera, MOST, ORIGINAL } from '../../desktop/shared/characters.js'
 import PROMPT from '../../docs/character-prompt.txt?raw'
 import { EXAMPLES } from './examples.js'
+import { PATHS } from './meta.js'
 import { portraits } from './portrait.js'
 import { lang, LANGS, speak, T } from './words.js'
 
+const { mode, scheme } = useScheme()
 const REPO = 'https://github.com/Jannchie/cursor-sprite'
-const readme = computed(() => (lang.value === 'en' ? `${REPO}#web-page` : `${REPO}/blob/main/README.${lang.value}.md`))
+const readme = computed(() => (['en', 'ko'].includes(lang.value) ? `${REPO}#web-page` : `${REPO}/blob/main/README.${lang.value}.md`))
 const CODE = '<script src="cursor-sprite.js"><\/script>\n<script>\n  CursorSprite.start({ size: 200 })\n<\/script>'
 
-const touch = matchMedia('(hover: none)').matches
+const touch = !import.meta.env.SSR && matchMedia('(hover: none)').matches
 const cats = reactive(Object.keys(T.value.names).map((id) => ({ id })))
 const nameOf = ({ id, title }) => T.value.names[id] || T.value.borrowed[id] || title
 const pictures = shallowReactive({})
+/** All there is to choose from: those that come with it, the examples, and what the visitor brought. */
+const shelf = computed(() => {
+  const own = cats.filter((c) => !EXAMPLES.some((e) => e.id === c.id)), n = Object.keys(T.value.names).length
+  return [...own.slice(0, n), ...EXAMPLES, ...own.slice(n)]
+})
 /** The coat of every cat on the page. */
 const cast = ref(['shorthair'])
 const picked = ref(0)
@@ -29,23 +36,30 @@ const members = computed(() => {
 })
 const size = ref(touch ? 150 : 260)
 const footprints = ref(false)
+const friends = ref(false)
 const shy = ref(true)
-const wrong = ref('')
+const moves = ref([])
+const nameOfMove = (m) => T.value.moves[m] || m
+const wrong = ref(''), lost = ref('') // with a file of the visitor's, and in fetching an example
 const busy = ref(false)
 const fetching = ref('')
-let flock = null, x = innerWidth * (touch ? 0.6 : 0.72), y = innerHeight * (touch ? 0.8 : 0.66)
+let flock = null
+let x = 0, y = 0
 
 const point = (clientX, clientY) => dispatchEvent(new PointerEvent('pointermove', { clientX, clientY, pointerType: 'mouse' }))
-addEventListener('pointermove', (e) => { x = e.clientX; y = e.clientY })
-// The cats take no notice of a finger; here a tap stands in for the pointer.
-addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') point(e.clientX, e.clientY) })
 
 function start() {
   const Cat = window.CursorSprite
   if (!Cat) return
   flock?.stop()
-  flock = Cat.start({ coats: [...cast.value], count: cast.value.length, size: size.value, footprints: footprints.value, shy: shy.value, force: touch })
+  flock = Cat.start({ coats: [...cast.value], count: cast.value.length, size: size.value, footprints: footprints.value, friends: friends.value, shy: shy.value, force: touch })
+  moves.value = flock.moves
   point(x, y)
+}
+/** Put this one on the page in place of all others. */
+function choose(id) {
+  picked.value = 0
+  if (cast.value.length !== 1 || breedOf(cast.value[0]) !== id) cast.value = [id]
 }
 function add(id) {
   if (cast.value.length >= MOST) return
@@ -57,16 +71,17 @@ function leave(i) {
   if (i < picked.value || picked.value === left.length) picked.value--
   cast.value = left
 }
-/** Pictures of the coats that have none, if the file of the cat has come by now. */
-const draw = () => Object.assign(pictures, portraits([...new Set([...cats.map((c) => c.id), ...cast.value])].filter((c) => window.CursorSprite.clan[breedOf(c)] && !pictures[c])))
+/** Pictures of the coats that are to be seen and have none, if the file of the cat has come by now. */
+const draw = () => Object.assign(pictures, portraits([...new Set([...shelf.value.filter((c) => !c.still).map((c) => c.id), ...(cast.value.length > 1 ? cast.value : [])])].filter((c) => window.CursorSprite.clan[breedOf(c)] && !pictures[c])))
 let later = 0, drawn = 0
 watch(cast, (list, was) => {
-  if (flock) flock.cast = [...list]
+  if (flock) { flock.cast = [...list]; moves.value = flock.moves }
   clearTimeout(drawn)
   drawn = setTimeout(draw, list.length === was.length ? 150 : 0) // a colour may still be on the move
 })
 watch(size, () => { clearTimeout(later); later = setTimeout(start, 150) })
 watch(footprints, (on) => { if (flock) flock.footprints = on })
+watch(friends, (on) => { if (flock) flock.friends = on })
 watch(shy, (on) => { if (flock) flock.shy = on })
 
 /** Put a picture on the canvas of its button. */
@@ -82,41 +97,52 @@ const vDraw = (canvas, { value }) => {
   g.drawImage(whole, 0, 0, canvas.width, canvas.height)
   canvas.drawn = value
 }
-async function take(files) {
+/** Take in model files; the first takes the place of those on the page, unless it is to come `beside` them. */
+async function take(files, beside = false) {
   wrong.value = ''
   busy.value = true
   await new Promise((done) => setTimeout(done, 50)) // let the page say so: a recipe keeps the page busy for a second
-  let again = false
+  let again = false, put = beside ? add : choose
   for (const f of files) {
     try {
       const id = await window.CursorSprite.load(f)
       delete pictures[id] // it may have come before, looking otherwise
-      if (!cats.some((c) => c.id === id)) cats.push({ id, title: window.CursorSprite.clan[id].title })
+      if (!cats.some((c) => c.id === id)) cats.push({ id, title: window.CursorSprite.clan[id].title, friends: window.CursorSprite.clan[id].friends })
       if (cast.value.includes(id)) again = true
-      else add(id)
+      if (!again || put === choose) put(id)
+      put = add
     } catch (e) { wrong.value += `${f.name}: ${e.message}\n` }
   }
   busy.value = false
   draw()
   if (again) start() // one that is there has come anew
 }
-/** Put an example on the page; its file is only fetched for that. */
-async function borrow({ id, file }) {
-  if (cats.some((c) => c.id === id)) return add(id)
+/** Put one from the shelf on the page; the file of an example is only fetched for that. */
+async function pick({ id, file }, beside = false) {
+  if (cats.some((c) => c.id === id)) return beside ? add(id) : choose(id)
   fetching.value = id
+  lost.value = ''
   try {
     const r = await fetch(file)
     if (!r.ok) throw new Error(r.status)
-    await take([new File([await r.blob()], `${id}.json`)])
-  } catch (e) { wrong.value = `${id}.json: ${e.message}` }
+    await take([new File([await r.blob()], `${id}.json`)], beside)
+  } catch (e) { lost.value = `${id}.json: ${e.message}` }
   fetching.value = ''
 }
-// A file may be dropped anywhere, not only on the area for it.
-addEventListener('dragover', (e) => e.preventDefault())
-addEventListener('drop', (e) => { if (e.defaultPrevented) return; e.preventDefault(); if (e.dataTransfer.files.length) take([...e.dataTransfer.files]) })
+const here = (c) => members.value.some((m) => m.id === c.id)
+const blocked = (c) => busy.value || !!fetching.value || (!c.still && !pictures[c.id])
+const source = computed(() => EXAMPLES.find((e) => e.id === members.value[picked.value].id))
 
 const script = (src) => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no })))
 onMounted(async () => {
+  x = innerWidth * (touch ? 0.6 : 0.72)
+  y = innerHeight * (touch ? 0.8 : 0.66)
+  addEventListener('pointermove', (e) => { x = e.clientX; y = e.clientY })
+  // The cats take no notice of a finger; here a tap stands in for the pointer.
+  addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') point(e.clientX, e.clientY) })
+  // A file may be dropped anywhere, not only on the area for it.
+  addEventListener('dragover', (e) => e.preventDefault())
+  addEventListener('drop', (e) => { if (e.defaultPrevented) return; e.preventDefault(); if (e.dataTransfer.files.length) take([...e.dataTransfer.files]) })
   await script('/cursor-sprite.js')
   await window.CursorSprite.ready
   start()
@@ -130,77 +156,81 @@ onMounted(async () => {
 <template>
   <main class="page-one">
     <header class="first">
-      <div class="langs" role="group" aria-label="Language">
-        <button v-for="(name, l) in LANGS" :key="l" type="button" :lang="l" :aria-pressed="lang === l" @click="speak(l)">{{ name }}</button>
+      <div class="bar">
+        <nav class="langs" aria-label="Language">
+          <a v-for="(name, l) in LANGS" :key="l" :href="PATHS[l]" :lang="l" :hreflang="l" :aria-current="lang === l ? 'page' : null" @click.exact.prevent="speak(l)">{{ name }}</a>
+        </nav>
+        <button class="scheme" type="button" :aria-label="T.dark" :aria-pressed="scheme === 'dark'" @click="mode = scheme === 'dark' ? 'light' : 'dark'">
+          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor" /></svg>
+        </button>
       </div>
-      <h1><svg aria-label="Cursor Sprite" role="img"><text y=".8em">Cursor Sprite</text></svg></h1>
-      <p class="lead">{{ T.lead }}<template v-if="touch"><br>{{ T.tap }}</template></p>
+      <h1><span>Cursor Sprite</span><svg aria-hidden="true"><text y=".8em">Cursor Sprite</text></svg></h1>
+      <p class="lead">{{ T.lead }}</p>
       <div class="links">
         <a class="btn btn--primary" :href="`${REPO}/releases/latest`">{{ T.get }}</a>
-        <a class="btn" href="#own">{{ T.make }}</a>
         <a class="btn" :href="REPO">GitHub</a>
       </div>
+      <p v-if="touch" class="play">{{ T.tap }}</p>
     </header>
+
+    <section class="wide" id="characters">
+      <h2>{{ T.cats }}</h2>
+      <ul class="shelf">
+        <li v-for="c in shelf" :key="c.id" :class="{ on: here(c), busy: fetching === c.id }">
+          <button class="cat" type="button" :aria-pressed="here(c)" :disabled="blocked(c)" @click="pick(c)">
+            <span class="stand"><img v-if="c.still" :src="c.still" alt="" loading="lazy"><canvas v-else v-draw="pictures[c.id]" aria-hidden="true" /></span>
+            <span class="name">{{ nameOf(c) }}</span>
+          </button>
+          <a v-if="c.by" class="by" :href="c.from">{{ c.by }}</a>
+          <button class="plus" type="button" :title="T.add" :aria-label="`${T.add} ${nameOf(c)}`" :disabled="blocked(c) || cast.length >= MOST" @click="pick(c, true)">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+          </button>
+        </li>
+      </ul>
+      <p v-if="lost" class="wrong" role="alert">{{ lost }}</p>
+      <div v-if="cast.length > 1" class="cast" role="group" :aria-label="T.cast">
+        <div v-for="(c, i) in members" :key="c.key" class="member" :class="{ picked: i === picked }">
+          <button class="cat" type="button" :aria-label="nameOf(c)" :aria-pressed="i === picked" @click="picked = i"><canvas v-draw="pictures[c.coat]" aria-hidden="true" /></button>
+          <button class="leave" type="button" :aria-label="T.remove(nameOf(c))" @click="leave(i)">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
+          </button>
+        </div>
+      </div>
+      <div v-if="moves.length" class="moves" role="group" :aria-label="T.actions">
+        <button v-for="m in moves" :key="m" class="btn btn--sm" type="button" @click="flock?.play(m)">{{ nameOfMove(m) }}</button>
+      </div>
+      <div class="settings">
+        <div v-if="members[picked].id === 'hachiware-kimera'"><span>{{ T.colour }}</span><span class="colours" role="group" :aria-label="T.colour">
+          <button v-for="c in COLOURS" :key="c" class="colour" type="button" :aria-label="c" :aria-pressed="colour === c" :style="{ background: c }" @click="colour = c" />
+          <RColorField v-model="colour" :label="T.colour" class="own-colour" />
+        </span></div>
+        <div v-if="source"><span>{{ T.file }}</span><a class="btn btn--sm" :href="source.file" download>{{ T.download }} {{ source.id }}.json</a></div>
+        <div v-if="members.some((m) => m.friends)"><span>{{ T.friends }}</span><RSwitch v-model="friends" :label="T.friends" /></div>
+        <div><span>{{ T.size }}</span><span class="size"><RSlider v-model="size" :label="T.size" :min="80" :max="360" :step="10" /><span class="num">{{ size }}</span></span></div>
+        <div><span>{{ T.footprints }}</span><RSwitch v-model="footprints" :label="T.footprints" /></div>
+        <div><span>{{ T.shy }}</span><span class="shy"><input type="password" autocomplete="off" :placeholder="T.tryShy" :aria-label="T.tryShy"><RSwitch v-model="shy" :label="T.shy" /></span></div>
+      </div>
+    </section>
 
     <section id="own">
       <h2>{{ T.own }}</h2>
       <div>
-        <p class="how">{{ T.how }}</p>
-        <p class="more own"><RButton :copy="PROMPT" :copied-label="T.copied">{{ T.prompt }}</RButton><a class="btn" :href="`${REPO}/blob/main/.claude/skills/make-character-model/SKILL.md`">make-character-model skill</a><a class="btn" :href="`${REPO}/blob/main/docs/model-format.md`">{{ T.format }}</a></p>
-        <RDropzone :label="T.load" accept=".json,.txt" multiple :disabled="busy" @files="take">{{ busy ? T.busy : T.load }}</RDropzone>
+        <ol class="steps">
+          <li><RButton :copy="PROMPT" :copied-label="T.copied">{{ T.prompt }}</RButton></li>
+          <li><p>{{ T.step }}</p></li>
+          <li><RDropzone :label="T.load" accept=".json,.txt" multiple :disabled="busy" @files="(files) => take(files)">{{ busy ? T.busy : T.load }}</RDropzone></li>
+        </ol>
         <p v-if="wrong" class="wrong" role="alert">{{ wrong }}</p>
+        <p class="note">{{ T.other }}</p>
+        <p class="more"><a class="btn" :href="`${REPO}/blob/main/.claude/skills/make-character-model/SKILL.md`">make-character-model</a><a class="btn" :href="`${REPO}/blob/main/docs/model-format.md`">{{ T.format }}</a></p>
       </div>
-    </section>
-
-    <section id="examples">
-      <h2>{{ T.examples }}</h2>
-      <ul class="examples">
-        <li v-for="e in EXAMPLES" :key="e.id">
-          <picture><source :srcset="e.still" media="(prefers-reduced-motion: reduce)"><img :src="e.picture" alt="" loading="lazy"></picture>
-          <h3>{{ T.borrowed[e.id] }}</h3>
-          <a v-if="e.by" class="by" :href="e.from">{{ e.by }}</a>
-          <div class="more">
-            <RButton size="sm" :disabled="busy || !!fetching || cast.length >= MOST" :aria-label="`${T.add} ${T.borrowed[e.id]}`" @click="borrow(e)">{{ fetching === e.id ? T.busy : T.add }}</RButton>
-            <a class="btn btn--sm" :href="e.file" download :aria-label="`${T.download} ${T.borrowed[e.id]}`">{{ T.download }}</a>
-          </div>
-        </li>
-      </ul>
     </section>
 
     <section>
       <h2>{{ T.web }}</h2>
       <div>
         <pre class="code"><code>{{ CODE }}</code><RButton :copy="CODE" :label="T.copy" :copied-label="T.copied" size="sm" /></pre>
-        <p class="more"><a class="btn" href="/cursor-sprite.js" download>cursor-sprite.js</a><a class="btn" :href="readme">{{ T.docs }}</a></p>
-      </div>
-    </section>
-
-    <section>
-      <h2>{{ T.cats }}</h2>
-      <div>
-        <div class="cats" role="group" :aria-label="T.cats">
-          <div v-for="(c, i) in members" :key="c.key" class="member" :class="{ picked: i === picked }">
-            <button class="cat" type="button" :aria-label="nameOf(c)" :aria-pressed="i === picked" @click="picked = i"><canvas v-draw="pictures[c.coat]" aria-hidden="true" /></button>
-            <button v-if="cast.length > 1" class="leave" type="button" :aria-label="T.remove(nameOf(c))" @click="leave(i)">
-              <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
-            </button>
-          </div>
-        </div>
-        <div v-if="members[picked].id === 'hachiware-kimera'" class="colours" role="group" :aria-label="T.colour">
-          <button v-for="c in COLOURS" :key="c" class="colour" type="button" :aria-label="c" :aria-pressed="colour === c" :style="{ background: c }" @click="colour = c" />
-          <RColorField v-model="colour" :label="T.colour" class="own-colour" />
-        </div>
-        <h3>{{ T.add }}</h3>
-        <div class="cats more-cats" role="group" :aria-label="T.add">
-          <button v-for="c in cats" :key="c.id" class="cat" type="button" :aria-label="nameOf(c)" :disabled="!pictures[c.id] || cast.length >= MOST" @click="add(c.id)">
-            <canvas v-draw="pictures[c.id]" aria-hidden="true" />
-          </button>
-        </div>
-        <div class="settings">
-          <div><span>{{ T.size }}</span><span class="size"><RSlider v-model="size" :label="T.size" :min="80" :max="360" :step="10" /><span class="num">{{ size }}</span></span></div>
-          <div><span>{{ T.footprints }}</span><RSwitch v-model="footprints" :label="T.footprints" /></div>
-          <div><span>{{ T.shy }}</span><span class="shy"><input type="password" autocomplete="off" :placeholder="T.tryShy" :aria-label="T.tryShy"><RSwitch v-model="shy" :label="T.shy" /></span></div>
-        </div>
+        <p class="more"><a class="btn" href="/cursor-sprite.js" download>{{ T.download }} cursor-sprite.js</a><a class="btn" :href="readme">{{ T.docs }}</a></p>
       </div>
     </section>
   </main>

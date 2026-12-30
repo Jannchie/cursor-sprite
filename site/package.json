@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && node prerender.mjs",
     "preview": "vite preview",
-    "deploy": "vite build && cd .. && wrangler deploy -c site/wrangler.jsonc"
+    "deploy": "pnpm run build && cd .. && wrangler deploy -c site/wrangler.jsonc"
   },
   "dependencies": {
     "@roku-ui/vue": "1.0.0-alpha.21",
