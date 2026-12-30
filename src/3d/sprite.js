@@ -121,6 +121,7 @@
     let seen = false, outside = false
     let hx = 0, hy = 0, px = 0, py = 0 // now, and one frame ago
     let mx = 0, my = 0 // what the cat goes by: the pointer, or in a crowd a point of its own near it
+    let dazed = false // along with the one it follows
     let fast = 0, peak = 0 // pointer speed in pixels a second, and its recent best
     let still = 0 // seconds since it last moved
     let vx = 0, vz = 0 // its velocity over the floor, smoothed, in units a second
@@ -384,6 +385,21 @@
 
       // --- being played with
       if (grabbed) { whirl = 0; swings = [] } // it holds on tight
+      if (stage?.led) { // it is dizzy when the one it follows is, whatever went on about itself
+        const lot = stage.daze()
+        whirl = 0
+        if (lot && !dazed) {
+          dazed = true
+          strike = ''
+          swings = []
+          if (lot.name === 'dizzy') { enter('dizzy'); return dizzy(dt) }
+          enter('free')
+          play('fall', 0.3)
+          mirrored = lot.mirrored
+          return
+        }
+        if (!lot) dazed = false
+      }
       if (Math.abs(whirl) > TAU * giddy) { // it spins and topples the way it was stirred; the clip goes anticlockwise
         const clockwise = whirl > 0
         whirl = 0
@@ -394,7 +410,7 @@
         mirrored = clockwise
         return
       }
-      if (swings.length >= Math.max(4, 3.5 * giddy)) { swings = []; whirl = 0; strike = ''; enter('dizzy'); return dizzy(dt) }
+      if (!stage?.led && swings.length >= Math.max(4, 3.5 * giddy)) { swings = []; whirl = 0; strike = ''; enter('dizzy'); return dizzy(dt) }
       if (swings.length >= 3 && now - swings[swings.length - 1] > 260) { swings = []; if (dist < R * 3) wish = 'purr' }
       if (sinceWheel < 1e8 && !grabbed) return roll(dt)
       if (clip === 'curl' && back && !grabbed && (!done() || Math.hypot(rolling.x, rolling.z) > 0.8)) return unrolling(dt)
@@ -1094,6 +1110,7 @@
       },
       /** The move it is making, for those that follow it: its name and how far it is, from 0 to 1. */
       get act() { return clip && !CLIPS[clip].loop && STYLE.moves.includes(clip) ? { name: clip, at: Math.min(1, time / length()) } : null },
+      get daze() { return mode === 'dizzy' ? { name: 'dizzy' } : clip === 'fall' && !done() ? { name: 'fall', mirrored } : null },
       /** Any coat of the same model. */
       get coat() { return worn },
       set coat(v) { if (coatOf(v)) view.wear((worn = v)) },
