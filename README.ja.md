@@ -71,6 +71,7 @@ CursorSprite.start({ coat: name })
 | <img src="docs/examples/faputa.webp" height="110" alt="ファプタ"> | ファプタ | 二足四腕、走行時は手も使用 | DimitriyArts の[モデル](https://sketchfab.com/3d-models/acadaa63eaa241ff81952352e3dca34b)を改変、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [faputa.json](https://cursor.jannchie.com/models/faputa.json) |
 | <img src="docs/examples/maa.webp" height="110" alt="マアアさん"> | マアアさん | 足なし、直立で滑走 | Hasksoft の[モデル](https://sketchfab.com/3d-models/maa-san-made-in-abyss-dd28e4eb4d6a4941beeb847e05d71664)を改変、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [maa.json](https://cursor.jannchie.com/models/maa.json) |
 | <img src="docs/examples/bunbot.webp" height="110" alt="Bunbot"> | Bunbot | 二足 | 非公式ファンモデル、個人利用のみ | [bunbot.json](https://cursor.jannchie.com/models/bunbot.json) |
+| <img src="docs/examples/siren.webp" height="110" alt="セイレーン"> | セイレーン | 足なし、待機中に踊り、小さな人魚 2 匹を連れてこられる | 非公式ファンモデル、個人利用のみ | [siren.json](https://cursor.jannchie.com/models/siren.json) |
 
 ## デスクトップ版
 
@@ -103,12 +104,13 @@ CursorSprite.start({ coat: name })
 | `footprints` | `false` | 歩いた跡に足跡を残す。数秒で消える |
 | `shy` | `true` | パスワード欄にフォーカスがある間、入力欄に背を向けて目を覆う。判定するのは入力欄の種類のみで、入力内容は読み取らない。別オリジンの iframe 内の欄は判定できない |
 | `hideCursor` | `false` | システムのポインターを隠し、点で置き換える |
-| `contextMenu` | `false` | ページの右クリックメニューを残す。無効時、右ボタンはもう一方の前足の操作に使う。入力欄のメニューは維持され、Shift + 右クリックでは常にメニューが開く |
+| `contextMenu` | `false` | ページの右クリックメニューを残す。無効時、右ボタンは専用の叩く動作に使う。入力欄のメニューは維持され、Shift + 右クリックでは常にメニューが開く |
+| `friends` | `false` | セイレーンの小さな人魚 2 匹など、キャラクターに付くお供を連れてくる。お供は後を追い、一緒に踊る。数には含まれず、群れでは `cat.friends` でいつでも切り替えられる |
 | `force` | `false` | タッチ端末や視差効果を減らす設定でも起動する |
 
 [`dist/cursor-sprite-classic.js`](dist/cursor-sprite-classic.js) は初期版の猫 `black`、`white`、`tuxedo` を収め、API は共通である。両方のファイルを読み込むと、すべての外見を一つの群れに混在させられる。
 
-`cat.play(name)` で動作を指定する：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` は頭上に読み込み表示を出す。ほかに見せたくない場面では `cat.lookAway(true)` で背を向けさせ、`cat.lookAway(false)` で戻す。
+左・中・右ボタンにはそれぞれ専用の叩く動作があり、軌道は毎回少し変わる。ホイールでは丸まって転がる。`cat.play(name)` で動作を指定し、`cat.moves` で一覧を得る：`left`、`middle`、`right`、`roll`、`dizzy`、`sleep`、`purr`、`fall`、および `groom` や `dance` などキャラクター独自の動作。`cat.loading(true)` は頭上に読み込み表示を出す。ほかに見せたくない場面では `cat.lookAway(true)` で背を向けさせ、`cat.lookAway(false)` で戻す。
 
 ## 外部リソース
 

@@ -71,6 +71,7 @@ CursorSprite.start({ coat: name })
 | <img src="docs/examples/faputa.webp" height="110" alt="法普塔"> | 法普塔 | 双足四臂，奔跑时手足并用 | 改自 DimitriyArts 的[模型](https://sketchfab.com/3d-models/acadaa63eaa241ff81952352e3dca34b)，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [faputa.json](https://cursor.jannchie.com/models/faputa.json) |
 | <img src="docs/examples/maa.webp" height="110" alt="麻啊啊桑"> | 麻啊啊桑 | 无足，直立滑行 | 改自 Hasksoft 的[模型](https://sketchfab.com/3d-models/maa-san-made-in-abyss-dd28e4eb4d6a4941beeb847e05d71664)，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [maa.json](https://cursor.jannchie.com/models/maa.json) |
 | <img src="docs/examples/bunbot.webp" height="110" alt="Bunbot"> | Bunbot | 双足 | 非官方同人模型，仅限个人使用 | [bunbot.json](https://cursor.jannchie.com/models/bunbot.json) |
+| <img src="docs/examples/siren.webp" height="110" alt="塞壬"> | 塞壬 | 无足，待机时跳舞，可带两只小人鱼 | 非官方同人模型，仅限个人使用 | [siren.json](https://cursor.jannchie.com/models/siren.json) |
 
 ## 桌面版
 
@@ -103,12 +104,13 @@ CursorSprite.start({ coat: name })
 | `footprints` | `false` | 走过时留下脚印，数秒后淡出 |
 | `shy` | `true` | 焦点位于密码框时背对输入框并捂住眼睛。仅判断输入框类型，不读取输入内容；无法识别跨域 iframe 中的密码框 |
 | `hideCursor` | `false` | 隐藏系统指针，以圆点代替 |
-| `contextMenu` | `false` | 保留页面的右键菜单。关闭时右键用于控制另一只前爪；输入框的菜单不受影响，Shift + 右键始终可打开菜单 |
+| `contextMenu` | `false` | 保留页面的右键菜单。关闭时右键触发专属的拍击动作；输入框的菜单不受影响，Shift + 右键始终可打开菜单 |
+| `friends` | `false` | 带上角色自带的跟班，例如塞壬的两只小人鱼。跟班会跟随并同步跳舞，不计入数量；群体运行中可通过 `cat.friends` 开关 |
 | `force` | `false` | 在触屏设备上或要求减少动态效果时仍然启动 |
 
 [`dist/cursor-sprite-classic.js`](dist/cursor-sprite-classic.js) 包含早期版本的猫 `black`、`white`、`tuxedo`，接口相同。同时加载两个文件后，所有外形均可混合成群。
 
-`cat.play(name)` 播放指定动作：`groom`、`stretch`、`meow`、`purr`、`fall`。`cat.loading(true)` 在角色头顶显示加载指示。其他需要保密的场合可调用 `cat.lookAway(true)` 使角色背过身，`cat.lookAway(false)` 恢复。
+鼠标左、中、右键各有一套拍击动作，轨迹每次略有不同；滚轮使角色团成球滚动。`cat.play(name)` 播放指定动作，`cat.moves` 列出可用动作：`left`、`middle`、`right`、`roll`、`dizzy`、`sleep`、`purr`、`fall`，以及角色自带的动作，如 `groom`、`dance`。`cat.loading(true)` 在角色头顶显示加载指示。其他需要保密的场合可调用 `cat.lookAway(true)` 使角色背过身，`cat.lookAway(false)` 恢复。
 
 ## 外部资源
 

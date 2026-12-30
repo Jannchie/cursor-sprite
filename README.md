@@ -71,6 +71,7 @@ Models to import as they are. [The demo page](https://cursor.jannchie.com/?lang=
 | <img src="docs/examples/faputa.webp" height="110" alt="Faputa"> | Faputa | Two legs and four arms; runs on all of them | Changed from [a model by DimitriyArts](https://sketchfab.com/3d-models/acadaa63eaa241ff81952352e3dca34b), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [faputa.json](https://cursor.jannchie.com/models/faputa.json) |
 | <img src="docs/examples/maa.webp" height="110" alt="Maaa-san"> | Maaa-san | No legs; glides upright | Changed from [a model by Hasksoft](https://sketchfab.com/3d-models/maa-san-made-in-abyss-dd28e4eb4d6a4941beeb847e05d71664), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [maa.json](https://cursor.jannchie.com/models/maa.json) |
 | <img src="docs/examples/bunbot.webp" height="110" alt="Bunbot"> | Bunbot | Two legs | Unofficial fan model, personal use only | [bunbot.json](https://cursor.jannchie.com/models/bunbot.json) |
+| <img src="docs/examples/siren.webp" height="110" alt="Siren"> | Siren | No legs; dances when idle, and can bring two small mermaids | Unofficial fan model, personal use only | [siren.json](https://cursor.jannchie.com/models/siren.json) |
 
 ## Desktop app
 
@@ -103,12 +104,13 @@ Copy [`dist/cursor-sprite.js`](dist/cursor-sprite.js) into the site and start it
 | `footprints` | `false` | Leave footprints that fade after a few seconds |
 | `shy` | `true` | While the focus is in a password field, turn its back on the field and cover its eyes. Only the kind of field is checked; what is typed is never read. Fields inside an iframe of another origin are not seen |
 | `hideCursor` | `false` | Replace the system pointer with a dot |
-| `contextMenu` | `false` | Keep the page's right-click menu. When off, the right button is the other paw; text fields keep their menu, and Shift + right-click always opens it |
+| `contextMenu` | `false` | Keep the page's right-click menu. When off, the right button has a blow of its own; text fields keep their menu, and Shift + right-click always opens it |
+| `friends` | `false` | Bring along those that belong to a character, such as the two mermaids of the siren. They follow it and dance with it, and are not counted; `cat.friends` can be changed at any time in a flock |
 | `force` | `false` | Start even on touch devices or with reduced motion |
 
 [`dist/cursor-sprite-classic.js`](dist/cursor-sprite-classic.js) holds the earlier cats, `black`, `white` and `tuxedo`, with the same API. When both files are loaded, all coats can share a flock.
 
-`cat.play(name)` requests a move: `groom`, `stretch`, `meow`, `purr` or `fall`. `cat.loading(true)` shows a spinner above the character. `cat.lookAway(true)` turns it away for anything else that is private, until `cat.lookAway(false)`.
+The left, middle and right buttons each have a blow of their own, with changing trajectories, and the wheel rolls the character up. `cat.play(name)` requests a move and `cat.moves` lists them: `left`, `middle`, `right`, `roll`, `dizzy`, `sleep`, `purr`, `fall`, and those of the character, such as `groom` or `dance`. `cat.loading(true)` shows a spinner above the character. `cat.lookAway(true)` turns it away for anything else that is private, until `cat.lookAway(false)`.
 
 ## External resources
 
