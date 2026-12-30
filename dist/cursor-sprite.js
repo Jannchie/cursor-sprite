@@ -3314,6 +3314,15 @@
     }
 
     function dizzy(dt) {
+      if (CLIPS.dizzy) {
+        feel.attention = 0
+        swings = []
+        whirl = rested = 0
+        strike = ''
+        play('dizzy', 0.25)
+        if (done()) { play(null, 0.35); enter('free') }
+        return
+      }
       cat.want.sway = since < 2.3 ? 1 : 0
       cat.want.plane = 0.4
       feel.swirl = since < 2.6 ? 1 : 0
@@ -3788,6 +3797,7 @@
         aim(held) { m.locked = !!held; m.goal = null; return held ? null : m.aim }, // while held it goes where the pointer goes, whoever is in the way
         goal(at) { m.goal = at },
         led: !!boss,
+        daze: () => boss?.daze,
         /** What the one it follows is doing, if it can do so too. */
         cue: () => {
           const act = boss?.act
@@ -4272,7 +4282,7 @@
     pawL: ['pawR', 'paws', 'stand'], pawR: ['pawL', 'paws', 'stand'], paws: ['pawL', 'stand'], groom: ['sit'], stretch: ['stand'], meow: ['sit'], purr: ['stand'],
     fall: ['stand'], curl: ['ball', 'stand'], ball: ['stand'], drag: ['walk', 'stand'],
   }
-  const NOT_IDLE = ['stand', 'sit', 'settle', 'sleep', 'lie', 'toSide', 'side', 'toBelly', 'belly', 'fall', 'curl', 'ball', 'drag', 'hide', 'cry', 'cheer', 'wall', 'roof', 'walk', 'run']
+  const NOT_IDLE = ['stand', 'sit', 'settle', 'sleep', 'lie', 'toSide', 'side', 'toBelly', 'belly', 'fall', 'curl', 'ball', 'drag', 'dizzy', 'hide', 'cry', 'cheer', 'wall', 'roof', 'walk', 'run']
 
   /** The clips of a file, and stand-ins for those it lacks, timed like Kimera's. */
   function castOf(clips) {

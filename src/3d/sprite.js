@@ -735,6 +735,15 @@
     }
 
     function dizzy(dt) {
+      if (CLIPS.dizzy) {
+        feel.attention = 0
+        swings = []
+        whirl = rested = 0
+        strike = ''
+        play('dizzy', 0.25)
+        if (done()) { play(null, 0.35); enter('free') }
+        return
+      }
       cat.want.sway = since < 2.3 ? 1 : 0
       cat.want.plane = 0.4
       feel.swirl = since < 2.6 ? 1 : 0
@@ -1209,6 +1218,7 @@
         aim(held) { m.locked = !!held; m.goal = null; return held ? null : m.aim }, // while held it goes where the pointer goes, whoever is in the way
         goal(at) { m.goal = at },
         led: !!boss,
+        daze: () => boss?.daze,
         /** What the one it follows is doing, if it can do so too. */
         cue: () => {
           const act = boss?.act

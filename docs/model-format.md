@@ -81,7 +81,7 @@ A model with a skeleton of its own needs `stand`; everything else is optional. F
 | `sleep`, `side`, `belly` | as loops, deeper and deeper asleep | `sit` |
 | `fall` | once, when it is dizzy | `stand` |
 | `groom`, `stretch`, `meow`, `purr` | once, when idle or asked for | left out when idle |
-| `hide`, `cry`, `cheer`, `wall`, `roof` | see [below](#loose-parts-shading-and-ways-in-and-out) | see there |
+| `dizzy`, `hide`, `cry`, `cheer`, `wall`, `roof` | see [below](#loose-parts-shading-and-ways-in-and-out) | see there |
 | any other name | once, when idle, if `style.moves` lists it | |
 
 Each clip has `count`, the number of samples, and `tracks`. It also has `seconds`, and `"loop": true` if it is a loop; `drag` has `stride` instead, and `ball` has `round`, the floor units covered in one round.
@@ -121,6 +121,7 @@ All three are optional.
 - A model with a skeleton of its own may have clips named after another one with `In` or `Out` at the end. `dragIn` is played once before `drag`, and `sitOut` after `sit` while the legs are already walking off.
 - `hide` is a loop for while a password is typed: the model has its back to the field, often facing the viewer, covers its eyes and keeps still. Without it, `sit` is shown.
 - `cry` is played once when the model is woken. Without it, the model jumps up with its fur on end.
+- `dizzy` is played once when the pointer is shaken near the model. Without it, the model reels about.
 - `cheer` is a loop shown now and then in place of `stand` while the model runs; it goes round once with every two steps.
 - `wall` and `roof` are loops for while the pointer is at a side or at the top of the window: leaning on a wall 0.42 before it, and reaching up to what is above it.
 - A clip may have `front`, a number from 0 to 1 for each of its samples: how far the model has turned to the viewer by then, whichever way it stood. At 1 it also takes its eyes off the pointer and looks at the viewer.

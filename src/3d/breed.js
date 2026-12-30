@@ -15,7 +15,7 @@
     pawL: ['pawR', 'paws', 'stand'], pawR: ['pawL', 'paws', 'stand'], paws: ['pawL', 'stand'], groom: ['sit'], stretch: ['stand'], meow: ['sit'], purr: ['stand'],
     fall: ['stand'], curl: ['ball', 'stand'], ball: ['stand'], drag: ['walk', 'stand'],
   }
-  const NOT_IDLE = ['stand', 'sit', 'settle', 'sleep', 'lie', 'toSide', 'side', 'toBelly', 'belly', 'fall', 'curl', 'ball', 'drag', 'hide', 'cry', 'cheer', 'wall', 'roof', 'walk', 'run']
+  const NOT_IDLE = ['stand', 'sit', 'settle', 'sleep', 'lie', 'toSide', 'side', 'toBelly', 'belly', 'fall', 'curl', 'ball', 'drag', 'dizzy', 'hide', 'cry', 'cheer', 'wall', 'roof', 'walk', 'run']
 
   /** The clips of a file, and stand-ins for those it lacks, timed like Kimera's. */
   function castOf(clips) {
