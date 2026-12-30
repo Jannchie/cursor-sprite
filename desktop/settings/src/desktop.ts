@@ -62,7 +62,7 @@ interface Desktop {
   setAutostart(on: boolean): Promise<void>
   checkUpdate(): Promise<void>
   installUpdate(): Promise<void>
-  openLink(name: 'model' | 'license'): Promise<void>
+  openLink(name: 'model' | 'license' | 'repo'): Promise<void>
   paint(colors: { symbol: string; background: string }): void
 }
 

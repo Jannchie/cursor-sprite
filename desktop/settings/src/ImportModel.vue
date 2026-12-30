@@ -29,7 +29,7 @@ async function take(file: File) {
     <div class="grid gap-4">
       <div class="flex items-center gap-4">
         <p class="text-text-2 flex-1 text-sm">{{ T.importHow }}</p>
-        <RButton :copy="prompt" :copied-label="T.copied">{{ T.copyPrompt }}</RButton>
+        <RButton icon="i-jannchie-copy" :copy="prompt" :copied-label="T.copied">{{ T.copyPrompt }}</RButton>
       </div>
       <RDropzone v-slot="{ over }" :label="T.choose" accept=".json" :disabled="busy" class="h-40 w-full" @files="files => take(files[0])" @rejected="problem = T.onlyJson">
         <span class="i-jannchie-upload" aria-hidden="true" />

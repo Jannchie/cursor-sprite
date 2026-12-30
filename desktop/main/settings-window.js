@@ -5,6 +5,7 @@ const file = (path) => fileURLToPath(new URL(path, import.meta.url))
 const TITLE_BAR = 40 // as in settings/src/App.vue
 const LINKS = {
   model: 'https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667',
+  repo: 'https://github.com/Jannchie/cursor-sprite',
   license: 'https://creativecommons.org/licenses/by/4.0/',
 }
 

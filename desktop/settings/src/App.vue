@@ -174,10 +174,12 @@ onMounted(async () => {
       <h2 class="section-title mb-2">{{ T.behaviour }}</h2>
       <div class="panel px-4 py-1">
         <div v-if="bringing" class="form-row">
+          <span class="i-jannchie-users row-icon" aria-hidden="true" />
           <p class="form-row__label">{{ T.friends }}</p>
           <RSwitch v-model="friends" :label="T.friends" />
         </div>
         <div class="form-row">
+          <span class="i-jannchie-cursor-resize-diagonal row-icon" aria-hidden="true" />
           <p class="form-row__label">{{ T.size }}</p>
           <div class="form-row__control w-72 flex items-center gap-3">
             <RSlider v-model="size" class="flex-1" :label="T.size" :min="LIMITS.size[0]" :max="LIMITS.size[1]" :step="10" :reset-to="DEFAULTS.size" :format="T.pixels" />
@@ -185,22 +187,26 @@ onMounted(async () => {
           </div>
         </div>
         <div class="form-row">
+          <span class="i-jannchie-bed row-icon" aria-hidden="true" />
           <p class="form-row__label">{{ T.sleep }}</p>
           <div class="form-row__control">
             <RSelect v-model="sleepAfter" :options="sleeps" :label="T.sleep" />
           </div>
         </div>
         <div class="form-row">
+          <span class="i-jannchie-tornado row-icon" aria-hidden="true" />
           <p class="form-row__label">{{ T.dizzy }}</p>
           <div class="form-row__control">
             <RSelect v-model="dizzyAfter" :options="circles" :label="T.dizzy" />
           </div>
         </div>
         <div class="form-row">
+          <span class="i-jannchie-footprint row-icon" aria-hidden="true" />
           <p class="form-row__label">{{ T.footprints }}</p>
           <RSwitch v-model="footprints" :label="T.footprints" />
         </div>
         <div class="form-row">
+          <span class="i-jannchie-eye-off row-icon" aria-hidden="true" />
           <div class="form-row__text">
             <p class="form-row__label">{{ T.shy }}</p>
             <p class="form-row__hint">{{ T.shyNote }}</p>
@@ -208,6 +214,7 @@ onMounted(async () => {
           <RSwitch v-model="shy" :label="T.shy" />
         </div>
         <div class="form-row">
+          <span class="i-jannchie-pause row-icon" aria-hidden="true" />
           <p class="form-row__label">{{ T.pause }}</p>
           <RSwitch v-model="paused" :label="T.pause" />
         </div>
@@ -218,27 +225,35 @@ onMounted(async () => {
       <h2 class="section-title mb-2">{{ T.app }}</h2>
       <div class="panel px-4 py-1">
         <div class="form-row">
+          <span class="i-jannchie-languages row-icon" aria-hidden="true" />
           <p class="form-row__label">{{ T.language }}</p>
           <div class="form-row__control">
             <RSelect v-model="language" :options="languages" :label="T.language" />
           </div>
         </div>
         <div class="form-row">
+          <span class="i-jannchie-power row-icon" aria-hidden="true" />
           <p class="form-row__label">{{ T.autostart }}</p>
           <RSwitch v-model="autostart" :label="T.autostart" :disabled="!state.packaged" />
         </div>
         <div class="form-row">
+          <span class="i-jannchie-info row-icon" aria-hidden="true" />
           <div class="form-row__text">
             <p class="form-row__label">{{ T.version }} <span class="num">{{ state.version }}</span></p>
             <p v-if="updateNote" class="form-row__hint num" role="status">{{ updateNote }}</p>
           </div>
-          <RButton v-if="state.update.state === 'ready'" variant="primary" @click="desktop.installUpdate()">{{ T.restart }}</RButton>
+          <RButton v-if="state.update.state === 'ready'" icon="i-jannchie-rotate" variant="primary" @click="desktop.installUpdate()">{{ T.restart }}</RButton>
           <RButton
-            v-else :loading="state.update.state === 'checking' || state.update.state === 'downloading'"
+            v-else icon="i-jannchie-refresh" :loading="state.update.state === 'checking' || state.update.state === 'downloading'"
             :disabled="!state.packaged" @click="desktop.checkUpdate()"
           >
             {{ T.check }}
           </RButton>
+        </div>
+        <div class="form-row">
+          <span class="i-jannchie-github row-icon" aria-hidden="true" />
+          <p class="form-row__label">GitHub</p>
+          <RButton icon="i-jannchie-external-link" label="GitHub" @click="desktop.openLink('repo')" />
         </div>
       </div>
     </section>
