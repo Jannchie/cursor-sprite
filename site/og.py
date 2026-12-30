@@ -1,4 +1,7 @@
-"""Draw the pictures for link previews, site/public/og/<language>.png, 1200 x 630: characters after the pointer.
+"""Draw the pictures for link previews: characters after the pointer.
+
+site/public/og/<language>.png, 1200 x 630, are for the website. docs/social-preview.png, 1280 x 640, is for the repository;
+GitHub takes it only by hand, under Settings > General > Social preview.
 
 uv run site/og.py
 
@@ -66,9 +69,16 @@ with sync_playwright() as p:
     page.evaluate(DRAW, CAST)
     out = ROOT / "site" / "public" / "og"
     out.mkdir(exist_ok=True)
-    for lang, line in LINES.items():
+
+    def shoot(file, lang, line, size=(1200, 630)):
         page.evaluate("([lang, line]) => { document.documentElement.lang = lang; document.querySelector('p').textContent = line }", [lang, line])
-        shot = Image.open(io.BytesIO(page.screenshot())).convert("RGB").resize((1200, 630), Image.LANCZOS)
-        shot.quantize(256, dither=Image.Dither.NONE).save(out / f"{lang}.png", optimize=True)
-        print(out / f"{lang}.png", (out / f"{lang}.png").stat().st_size // 1024, "KB")
+        shot = Image.open(io.BytesIO(page.screenshot())).convert("RGB").resize(size, Image.LANCZOS)
+        shot.quantize(256, dither=Image.Dither.NONE).save(file, optimize=True)
+        print(file, file.stat().st_size // 1024, "KB")
+
+    for lang, line in LINES.items():
+        shoot(out / f"{lang}.png", lang, line)
+    page.set_viewport_size(dict(width=1280, height=640))
+    page.add_style_tag(content="body { width: 1280px; height: 640px } body > :not(style) { translate: 40px 10px }")
+    shoot(ROOT / "docs" / "social-preview.png", "en", LINES["en"], (1280, 640))
     browser.close()
