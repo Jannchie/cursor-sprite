@@ -423,7 +423,7 @@
       if (solid(p + o * two) * solid(p - o * two) < 0.5) continue;
       vec2 bend = at(p + o * one).ba - at(p - o * one).ba;
       float turn = length(bend) * 2.0;
-      line = line || abs(far(at(p + o * two)) + far(at(p - o * two)) - 2.0 * d) > 0.05 || turn > 0.95;
+      line = line || far(at(p + o * two)) + far(at(p - o * two)) - 2.0 * d > 0.05 || turn > 0.95; // where one part ends in front of another, on one side only: on both, the line is twice as thick
       if (${PAINT}) line = line || abs(texelFetch(colour, p + o * one, 0).a - texelFetch(colour, p - o * one, 0).a) > 0.03;
       else lash = lash || (here < 0.85 && turn > 0.34);
     }
