@@ -29,10 +29,11 @@ export type Update =
   | { state: 'ready'; version: string }
   | { state: 'error'; message: string }
 
-/** 导入的猫；同名的再导入一次，stamp 会变 */
+/** 随应用附带的（有 shipped）和导入的模型；同名的再导入一次，stamp 会变 */
 export interface Model {
   name: string
   stamp: number
+  shipped?: { title: string; author: string; license: string }
 }
 
 export interface State {

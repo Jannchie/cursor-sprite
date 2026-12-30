@@ -13,6 +13,12 @@ files:
 extraResources:
   - from: ../dist/CREDITS.md
     to: CREDITS.md
+  # 随应用附带的角色，名单和 shared/characters.js 的 SHIPPED 一致
+  - from: ../models
+    to: models
+    filter: [anoko.json, ginger.json, faputa.json, maa.json, bunbot.json, siren.json]
+  - from: ../models/CREDITS.md
+    to: models/CREDITS.md
 # koffi 的预编译包自带，不用针对 Electron 重编
 npmRebuild: false
 electronLanguages: [zh-CN, en-US, ja, ko]

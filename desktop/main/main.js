@@ -17,7 +17,7 @@ let tray // kept, or it would be collected and vanish
 function run() {
   Menu.setApplicationMenu(null)
   const file = join(app.getPath('userData'), 'settings.json')
-  const models = createModels(join(app.getPath('userData'), 'models'))
+  const models = createModels(join(app.getPath('userData'), 'models'), app.isPackaged ? join(process.resourcesPath, 'models') : fileURLToPath(new URL('../../models', import.meta.url)))
   let cat = models.present(readSettings(file)), paused = false, writing = null
   /** What the overlay shows. The stamps tell it when a model came anew under the same name. */
   const shown = () => ({ ...cat, stamps: Object.fromEntries(cat.cats.map(ownName).filter(Boolean).map((name) => [name, models.stamp(name)])) })

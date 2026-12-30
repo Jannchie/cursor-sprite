@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { RButton, RColorField, RConfirmHost, RSelect, RSlider, RSwitch, useConfirm, useScheme } from '@roku-ui/vue'
+import { RButton, RColorField, RConfirmHost, RSelect, RSlider, RSwitch, useConfirm, useScheme, vTooltip } from '@roku-ui/vue'
 import { computed, onMounted, ref, watch } from 'vue'
-import { another, breedOf, colorOf, COLORS, DEFAULTS, keysOf, kimera, LIMITS, MOST, ORIGINAL, ownName } from '../../shared/characters.js'
+import { another, breedOf, colorOf, COLORS, DEFAULTS, keysOf, kimera, LIMITS, MOST, ORIGINAL, ownName, WITH_FRIENDS } from '../../shared/characters.js'
 import { LANGS } from '../../shared/words.js'
 import icon from '../../icon.png'
 import { type Cat, desktop, type Lang, type Look, type Model, type State } from './desktop'
@@ -18,7 +18,7 @@ const builtIn: Look[] = ['shorthair', 'hachiware-kimera', 'penguin', 'slime', 'w
 /** 能添加的 */
 const looks = computed<{ id: Look; name: string; model?: Model }[]>(() => [
   ...builtIn.map(id => ({ id, name: names.value[id] })),
-  ...state.value!.models.map(model => ({ id: `own:${model.name}` as const, name: owned[model.name]?.title ?? model.name, model })),
+  ...state.value!.models.map(model => ({ id: `own:${model.name}` as const, name: model.shipped ? names.value[model.name] : owned[model.name]?.title ?? model.name, model })),
 ])
 const broken = (model?: Model) => !!model && unusable.has(model.name)
 
@@ -46,11 +46,15 @@ function leave(i: number) {
 }
 
 const importing = ref(false)
-/** 选中的那只如果是导入的，它的作者和许可 */
+/** 选中的那只如果来自模型文件，它的作者和许可；网址太长，只留在悬停提示里 */
 const credit = computed(() => {
-  const own = owned[ownName(chosen.value.look)]
-  return own ? [own.author, own.license].filter(Boolean).join(', ') : ''
+  const by = chosen.value.model?.shipped ?? owned[ownName(chosen.value.look)]
+  const ours = by?.author === 'Cursor Sprite' // 自己做的不用署名
+  const full = by ? [!ours && by.author, by.license !== 'See README.md' && by.license].filter(Boolean).join(', ') : ''
+  return { full, short: full.replace(/,?\s*https?:\/\/[^\s;,]+/g, '') }
 })
+/** 改自别人模型的内置角色，许可要求署名 */
+const adapted = computed(() => ['white', 'black', 'tuxedo'].includes(chosen.value.look))
 async function remove(name: string, title: string) {
   if (await useConfirm().confirm({ title: T.value.removeAsk(title), message: (unusable.has(name) ? T.value.unusable : '') + T.value.removeNote, confirmLabel: T.value.delete, danger: true })) desktop.removeModel(name)
 }
@@ -76,7 +80,7 @@ const footprints = field('footprints')
 const shy = field('shy')
 const friends = field('friends')
 /** 桌面上有谁带着跟班 */
-const bringing = computed(() => state.value!.cat.cats.some(look => owned[ownName(look)]?.friends))
+const bringing = computed(() => cast.value.some(c => (c.model?.shipped ? WITH_FRIENDS.includes(c.model.name) : c.model && owned[c.model.name]?.friends)))
 const language = field('language')
 const languages = computed(() => [{ value: '' as const, label: T.value.system }, ...Object.entries(LANGS).map(([value, label]) => ({ value: value as Lang, label }))])
 
@@ -136,7 +140,11 @@ onMounted(async () => {
         />
       </div>
       <div class="mt-3 h-8 flex items-center gap-1">
-        <p class="min-w-0 truncate">{{ chosen.name }}<span class="text-text-3 ml-2 text-xs">{{ credit }}</span></p>
+        <p class="min-w-0 truncate">
+          {{ chosen.name }}
+          <span v-if="adapted" class="text-text-3 ml-2 text-xs">{{ T.basedOn }} <a class="hover:underline" href="#" @click.prevent="desktop.openLink('model')">Cute Little Kitty</a>, Diskette96, <a class="hover:underline" href="#" @click.prevent="desktop.openLink('license')">CC BY 4.0</a></span>
+          <span v-else-if="credit.short" class="text-text-3 ml-2 text-xs" v-tooltip="credit.full">{{ credit.short }}</span>
+        </p>
         <div v-if="breedOf(chosen.look) === 'hachiware-kimera'" class="ml-auto flex items-center gap-1" role="group" :aria-label="T.colour">
           <button
             v-for="(c, i) in COLORS" :key="c" type="button" class="tint" :aria-label="T.colours[i]" :aria-pressed="colorOf(chosen.look) === c"
@@ -157,12 +165,9 @@ onMounted(async () => {
       <div class="panel grid grid-cols-7 gap-1 p-2" role="group" :aria-label="T.add">
         <LookCard
           v-for="l in looks" :key="l.id + (l.model?.stamp ?? '')" :look="l.id" :name="l.name" :model="l.model" :disabled="full || broken(l.model)"
-          :drop="l.model && { label: T.remove(l.name), icon: 'i-jannchie-trash' }" @pick="add(l.id)" @drop="remove(l.model!.name, l.name)"
+          :drop="l.model && !l.model.shipped ? { label: T.remove(l.name), icon: 'i-jannchie-trash' } : undefined" @pick="add(l.id)" @drop="remove(l.model!.name, l.name)"
         />
       </div>
-      <p class="text-text-3 mt-2 text-xs">
-        {{ T.credit[0] }}<a class="text-link" href="#" @click.prevent="desktop.openLink('model')">Cute Little Kitty</a>{{ T.credit[1] }}<a class="text-link" href="#" @click.prevent="desktop.openLink('license')">CC BY 4.0</a>{{ T.credit[2] }}
-      </p>
     </section>
 
     <section class="section">

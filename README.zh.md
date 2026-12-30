@@ -77,7 +77,7 @@ CursorSprite.start({ coat: name })
 
 从 [Releases](https://github.com/Jannchie/cursor-sprite/releases/latest) 下载安装包，需要 64 位 Windows 10 或更高版本。安装包未经代码签名，首次运行时 SmartScreen 可能显示警告。
 
-角色在所有窗口之上活动，不拦截点击，也不抢占焦点。单击托盘图标可逐个添加角色（最多 12 个，可重复），并设置大小与开机启动。更新来自 GitHub Releases。
+角色在所有窗口之上活动，不拦截点击，也不抢占焦点。单击托盘图标可逐个添加角色（最多 12 个，可重复），并设置大小与开机启动。更新来自 GitHub Releases。0.2.1 起已内置全部示例角色，无需导入。界面有中文、日文、英文与韩文。
 
 ## 网页版
 

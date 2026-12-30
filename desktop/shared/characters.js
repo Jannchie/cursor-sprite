@@ -8,6 +8,10 @@ export const FILES = {
   white: 'cursor-sprite-classic.js', black: 'cursor-sprite-classic.js', tuxedo: 'cursor-sprite-classic.js',
 }
 
+/** Model files that come with the app, from models/ of the repository. To the rest of it they are like those people import. */
+export const SHIPPED = ['anoko', 'ginger', 'faputa', 'maa', 'bunbot', 'siren']
+export const WITH_FRIENDS = ['siren'] // of these, those that bring followers
+
 /** Colours Kimera is offered in, besides any other; '' is the one it was drawn in, which is ORIGINAL. */
 export const COLORS = ['', '#f0563a', '#7fb82e', '#fdbb1e', '#2ea3e6']
 export const ORIGINAL = '#74a2be'

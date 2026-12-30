@@ -77,7 +77,7 @@ Models to import as they are. [The demo page](https://cursor.jannchie.com/?lang=
 
 Download the installer from [Releases](https://github.com/Jannchie/cursor-sprite/releases/latest). It requires 64-bit Windows 10 or later. The installer is not code-signed, so SmartScreen may show a warning on first run.
 
-The characters walk over all windows without taking clicks or focus. Click the tray icon to choose who is out, up to 12 and any of them more than once, and to set the size and launch at startup. Updates come from GitHub Releases. The interface is in Chinese.
+The characters walk over all windows without taking clicks or focus. Click the tray icon to choose who is out, up to 12 and any of them more than once, and to set the size and launch at startup. Updates come from GitHub Releases. The [examples](#examples) are included from 0.2.1 on. The interface is in English, Chinese, Japanese and Korean.
 
 ## Web page
 

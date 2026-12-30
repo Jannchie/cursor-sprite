@@ -13,6 +13,14 @@ export const NAMES = {
   ko: { shorthair: '아메리칸 쇼트헤어', 'hachiware-kimera': '하치와레 키메라', penguin: '펭귄', slime: '슬라임', black: '검은 고양이', white: '흰 고양이', tuxedo: '턱시도 고양이' },
 }
 
+/** And those from the model files that come with it. */
+export const MODEL_NAMES = {
+  zh: { anoko: 'Anoko', ginger: '橘猫', faputa: '法普塔', maa: '麻啊啊桑', bunbot: 'Bunbot', siren: '塞壬' },
+  ja: { anoko: 'あのこ', ginger: '茶トラ', faputa: 'ファプタ', maa: 'マアアさん', bunbot: 'Bunbot', siren: 'セイレーン' },
+  en: { anoko: 'Anoko', ginger: 'Ginger', faputa: 'Faputa', maa: 'Maaa-san', bunbot: 'Bunbot', siren: 'Siren' },
+  ko: { anoko: 'Anoko', ginger: '치즈 고양이', faputa: '파푸타', maa: '마아 씨', bunbot: 'Bunbot', siren: '세이렌' },
+}
+
 export const WORDS = {
   zh: {
     settings: '设置', pause: '暂停', autostart: '开机启动', quit: '退出', language: '语言', system: '跟随系统',
@@ -20,7 +28,7 @@ export const WORDS = {
     latest: '已是最新版本', failed: (why) => `检查更新失败：${why}`, noteBody: '点此重启更新',
     here: '桌面上', add: '添加', import: '导入', drop: (n) => `移除 ${n}`, remove: (n) => `删除 ${n}`, removeAsk: (n) => `删除 ${n}？`,
     removeNote: '无法恢复。', unusable: '这个模型已损坏，用不了。', delete: '删除', ok: '确定', cancel: '取消', close: '关闭',
-    colour: '颜色', colours: ['原来的蓝', '红', '绿', '黄', '蓝'], otherColour: '其他颜色', credit: ['白猫、黑猫、黑白猫改自 Diskette96 的 ', '（', '）'],
+    colour: '颜色', colours: ['原来的蓝', '红', '绿', '黄', '蓝'], otherColour: '其他颜色', basedOn: '改自',
     behaviour: '行为', friends: '带上跟班', size: '大小', pixels: (n) => `${n} 像素`, sleep: '静止后睡觉', dizzy: '绕圈后头晕', never: '从不',
     seconds: (n) => `${n} 秒`, minutes: (n) => `${n} 分钟`, circles: (n) => `${n} 圈`, footprints: '脚印',
     shy: '输入密码时背过身', shyNote: '不读取输入内容', app: '应用', version: '版本',
@@ -34,7 +42,7 @@ export const WORDS = {
     latest: '最新バージョンです', failed: (why) => `アップデートを確認できませんでした：${why}`, noteBody: 'クリックして再起動',
     here: 'デスクトップ', add: '追加', import: '読み込む', drop: (n) => `${n}を外す`, remove: (n) => `${n}を削除`, removeAsk: (n) => `${n}を削除しますか？`,
     removeNote: '元に戻せません。', unusable: 'このモデルは壊れていて使えません。', delete: '削除', ok: 'OK', cancel: 'キャンセル', close: '閉じる',
-    colour: '色', colours: ['元の青', '赤', '緑', '黄', '青'], otherColour: 'その他の色', credit: ['白猫、黒猫、白黒の猫は Diskette96 の ', '（', '）を改変したものです'],
+    colour: '色', colours: ['元の青', '赤', '緑', '黄', '青'], otherColour: 'その他の色', basedOn: '改変元：',
     behaviour: '動作', friends: 'お供を連れてくる', size: '大きさ', pixels: (n) => `${n} ピクセル`, sleep: '静止後に眠る', dizzy: '周回で目を回す', never: 'なし',
     seconds: (n) => `${n} 秒`, minutes: (n) => `${n} 分`, circles: (n) => `${n} 周`, footprints: '足あと',
     shy: 'パスワード入力中は背を向ける', shyNote: '入力内容は読み取りません', app: 'アプリ', version: 'バージョン',
@@ -48,7 +56,7 @@ export const WORDS = {
     latest: 'Up to date', failed: (why) => `Could not check for updates: ${why}`, noteBody: 'Click to restart',
     here: 'On the desktop', add: 'Add', import: 'Import', drop: (n) => `Take ${n} off`, remove: (n) => `Delete ${n}`, removeAsk: (n) => `Delete ${n}?`,
     removeNote: 'This cannot be undone.', unusable: 'This model is damaged and cannot be used. ', delete: 'Delete', ok: 'OK', cancel: 'Cancel', close: 'Close',
-    colour: 'Colour', colours: ['Original blue', 'Red', 'Green', 'Yellow', 'Blue'], otherColour: 'Other colour', credit: ['White, Black and Tuxedo are based on ', ' by Diskette96 (', ')'],
+    colour: 'Colour', colours: ['Original blue', 'Red', 'Green', 'Yellow', 'Blue'], otherColour: 'Other colour', basedOn: 'Based on',
     behaviour: 'Behaviour', friends: 'Bring followers', size: 'Size', pixels: (n) => `${n} pixels`, sleep: 'Sleep after rest', dizzy: 'Dizzy after circling', never: 'Never',
     seconds: (n) => `${n} seconds`, minutes: (n) => (n === 1 ? '1 minute' : `${n} minutes`), circles: (n) => (n === 1 ? '1 circle' : `${n} circles`), footprints: 'Footprints',
     shy: 'Look away from passwords', shyNote: 'Never reads what is typed', app: 'App', version: 'Version',
@@ -62,7 +70,7 @@ export const WORDS = {
     latest: '최신 버전입니다', failed: (why) => `업데이트를 확인하지 못했습니다: ${why}`, noteBody: '클릭하여 다시 시작',
     here: '바탕 화면', add: '추가', import: '가져오기', drop: (n) => `${n} 내보내기`, remove: (n) => `${n} 삭제`, removeAsk: (n) => `${n}: 삭제할까요?`,
     removeNote: '되돌릴 수 없습니다.', unusable: '이 모델은 손상되어 사용할 수 없습니다. ', delete: '삭제', ok: '확인', cancel: '취소', close: '닫기',
-    colour: '색', colours: ['원래 파란색', '빨간색', '초록색', '노란색', '파란색'], otherColour: '다른 색', credit: ['흰 고양이, 검은 고양이, 턱시도 고양이는 Diskette96의 ', ' (', ')를 수정한 것입니다'],
+    colour: '색', colours: ['원래 파란색', '빨간색', '초록색', '노란색', '파란색'], otherColour: '다른 색', basedOn: '원작:',
     behaviour: '동작', friends: '꼬마 친구 데려오기', size: '크기', pixels: (n) => `${n}픽셀`, sleep: '멈춘 뒤 잠들기', dizzy: '빙빙 돌면 어지러움', never: '안 함',
     seconds: (n) => `${n}초`, minutes: (n) => `${n}분`, circles: (n) => `${n}바퀴`, footprints: '발자국',
     shy: '비밀번호 입력 중에는 등 돌리기', shyNote: '입력 내용은 읽지 않습니다', app: '앱', version: '버전',

@@ -11,7 +11,7 @@ pnpm run check  # 检查设置界面是否符合 Roku UI
 pnpm run build  # 安装包在 release/
 ```
 
-角色本身不在这里维护，每次运行和构建都从 `../dist/` 复制 `cursor-sprite.js` 和 `cursor-sprite-classic.js`。
+角色本身不在这里维护，每次运行和构建都从 `../dist/` 复制 `cursor-sprite.js` 和 `cursor-sprite-classic.js`。`../models/` 里的示例角色也随安装包附带，名单是 `shared/characters.js` 的 `SHIPPED`；用户导入过同一个模型的旧版时，用较新的那个。
 
 - `main/overlay.js`：角色所在的透明窗口，不接收点击，也不抢焦点。只有一个角色时窗口跟着它走，多个时铺满桌面
 - `main/win32.js`：读取光标、按键和滚轮，识别全屏程序
