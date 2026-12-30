@@ -134,10 +134,11 @@
     for (let b = 0; b < BONES; b++) rest.push(undo(BIND, b * 12))
     // The twin hangs from the twin of the parent, where the mirror puts it, and points the same way there.
     const across = (b, o) => [3, 7, 11, 1, 5, 9].reduce((sum, i) => sum + Math.abs(rest[b][i] * (i < 4 ? -1 : 1) - rest[o][i]), 0)
+    const cost = (b, o) => across(b, o) + (twin.includes(o) ? 2e-3 : 0) // of several in one place, each gets its own
     for (let b = 0; b < BONES; b++) {
       const p = DATA.parents[b]
       let best = b
-      for (let o = 0; o < BONES; o++) if (DATA.parents[o] === (p < 0 ? p : twin[p]) && across(b, o) < across(b, best) - 1e-3) best = o
+      for (let o = 0; o < BONES; o++) if (DATA.parents[o] === (p < 0 ? p : twin[p]) && cost(b, o) < cost(b, best) - 1e-3) best = o
       twin.push(best)
       turn.push(times(times(BIND.subarray(best * 12, best * 12 + 12), FLIP), rest[b]))
       back.push(p < 0 ? FLIP : undo(turn[p], 0))
@@ -2969,27 +2970,14 @@
         whirl = 0
         if (lot && !dazed) {
           dazed = true
-          strike = ''
-          swings = []
-          if (lot.name === 'dizzy') { enter('dizzy'); return dizzy(dt) }
-          enter('free')
-          play('fall', 0.3)
-          mirrored = lot.mirrored
-          return
+          if (lot.name === 'fall') return topple(lot.mirrored)
+          enter('dizzy')
+          return dizzy(dt)
         }
         if (!lot) dazed = false
       }
-      if (Math.abs(whirl) > TAU * giddy) { // it spins and topples the way it was stirred; the clip goes anticlockwise
-        const clockwise = whirl > 0
-        whirl = 0
-        swings = []
-        strike = ''
-        enter('free')
-        play('fall', 0.3)
-        mirrored = clockwise
-        return
-      }
-      if (!stage?.led && swings.length >= Math.max(4, 3.5 * giddy)) { swings = []; whirl = 0; strike = ''; enter('dizzy'); return dizzy(dt) }
+      if (Math.abs(whirl) > TAU * giddy) return topple(whirl > 0)
+      if (!stage?.led && swings.length >= Math.max(4, 3.5 * giddy)) { enter('dizzy'); return dizzy(dt) }
       if (swings.length >= 3 && now - swings[swings.length - 1] > 260) { swings = []; if (dist < R * 3) wish = 'purr' }
       if (sinceWheel < 1e8 && !grabbed) return roll(dt)
       if (clip === 'curl' && back && !grabbed && (!done() || Math.hypot(rolling.x, rolling.z) > 0.8)) return unrolling(dt)
@@ -3288,11 +3276,8 @@
     /** Woken: up in the air with every hair on end, then rather embarrassed. A model with a clip for it cries instead. */
     function startle(dt) {
       if (CLIPS.cry) {
-        feel.attention = 0
-        drift = rested = 0
-        play('cry', 0.3)
-        if (done()) { play(null, 0.35); enter('free') }
-        return
+        drift = 0
+        return react('cry')
       }
       if (clip) {
         play(null, 0.26)
@@ -3313,23 +3298,33 @@
       if (t > 1.7) enter('free')
     }
 
+    /** Play a clip once in place of what the engine would do, taking no notice of the pointer. */
+    function react(name) {
+      feel.attention = 0
+      rested = 0
+      play(name, 0.3)
+      if (done()) { play(null, 0.35); enter('free') }
+    }
+
+    /** It spins and topples the way it was stirred; the clip goes anticlockwise. */
+    function topple(clockwise) {
+      whirl = 0
+      swings = []
+      strike = ''
+      enter('free')
+      play('fall', 0.3)
+      mirrored = clockwise
+    }
+
     function dizzy(dt) {
-      if (CLIPS.dizzy) {
-        feel.attention = 0
-        swings = []
-        whirl = rested = 0
-        strike = ''
-        play('dizzy', 0.25)
-        if (done()) { play(null, 0.35); enter('free') }
-        return
-      }
+      whirl = 0
+      swings = []
+      strike = ''
+      if (CLIPS.dizzy) return react('dizzy')
       cat.want.sway = since < 2.3 ? 1 : 0
       cat.want.plane = 0.4
       feel.swirl = since < 2.6 ? 1 : 0
       feel.attention = 0
-      swings = []
-      whirl = 0
-      strike = ''
       const a = Math.PI / 2 + 1.1 * Math.sin(since * 2.9) // reeling about, towards the viewer
       if (since < 2.2 && Math.abs(cat.speed) < 2) go(dt, { x: cat.x + Math.cos(a) * 1.5, z: cat.z + Math.sin(a) * 1.5, slow: 0.75 })
       else hold(dt)
@@ -3402,10 +3397,8 @@
       held = how
       clung = Math.min(1, clung + dt * 5)
       const k = clung < 1 ? Math.max(1 - Math.exp(-22 * dt), clung ** 3) : 1
-      const [ax, az] = [(x - Math.cos(cat.heading) * how.far - cat.x) * k, (z - Math.sin(cat.heading) * how.far - cat.z) * k]
-      cat.x += ax
-      cat.z += az
-      return ax * Math.cos(cat.heading) + az * Math.sin(cat.heading)
+      cat.x += (x - Math.cos(cat.heading) * how.far - cat.x) * k
+      cat.z += (z - Math.sin(cat.heading) * how.far - cat.z) * k
     }
 
     /** Run along with a file in the mouth, or in its hands. */
@@ -3428,11 +3421,12 @@
       if (clip !== 'drag') { play('drag', 0.24); strike = ''; clung = towed = beat = 0 }
       enter('free')
       const [x, z] = beneath(PULLED), dx = x - cat.x, dz = z - cat.z
-      // It swings round like something with weight, and not at all while the pointer is right on it.
-      const off = wrap(Math.atan2(dz, dx) - cat.heading) * smooth(0.05, 0.5, Math.hypot(dx, dz) / PULLED.far), pull = 18, m = (towed - pull * off) * dt, fall = Math.exp(-pull * dt)
-      const turn = clamp(off + (m - off) * fall, -12 * dt, 12 * dt)
-      towed = clamp((towed - pull * m) * fall, -12, 12)
-      cat.heading = wrap(cat.heading + turn)
+      // It swings round like something with weight, and not at all while the pointer is right on it: a critically damped spring,
+      // solved exactly, since the small steps of Spring are felt here.
+      const off = wrap(Math.atan2(dz, dx) - cat.heading) * smooth(0.05, 0.5, Math.hypot(dx, dz) / PULLED.far)
+      const pace = 18, m = (towed - pace * off) * dt, fade = Math.exp(-pace * dt)
+      cat.heading = wrap(cat.heading + clamp(off + (m - off) * fade, -12 * dt, 12 * dt))
+      towed = clamp((towed - pace * m) * fade, -12, 12)
       cling(dt, PULLED)
       // It paddles by how fast the pointer goes, never backwards, and changes its pace gradually.
       beat += (Math.min(2.6, Math.hypot(vx, vz) / CLIPS.drag.stride) - beat) * (1 - Math.exp(-7 * dt))

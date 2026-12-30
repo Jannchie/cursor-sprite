@@ -109,10 +109,11 @@
     for (let b = 0; b < BONES; b++) rest.push(undo(BIND, b * 12))
     // The twin hangs from the twin of the parent, where the mirror puts it, and points the same way there.
     const across = (b, o) => [3, 7, 11, 1, 5, 9].reduce((sum, i) => sum + Math.abs(rest[b][i] * (i < 4 ? -1 : 1) - rest[o][i]), 0)
+    const cost = (b, o) => across(b, o) + (twin.includes(o) ? 2e-3 : 0) // of several in one place, each gets its own
     for (let b = 0; b < BONES; b++) {
       const p = DATA.parents[b]
       let best = b
-      for (let o = 0; o < BONES; o++) if (DATA.parents[o] === (p < 0 ? p : twin[p]) && across(b, o) < across(b, best) - 1e-3) best = o
+      for (let o = 0; o < BONES; o++) if (DATA.parents[o] === (p < 0 ? p : twin[p]) && cost(b, o) < cost(b, best) - 1e-3) best = o
       twin.push(best)
       turn.push(times(times(BIND.subarray(best * 12, best * 12 + 12), FLIP), rest[b]))
       back.push(p < 0 ? FLIP : undo(turn[p], 0))
