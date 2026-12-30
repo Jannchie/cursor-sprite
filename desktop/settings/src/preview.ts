@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import { FILES, isModelName, LARGEST } from '../../shared/characters.js'
 import { load as loadEngine } from '../../shared/load.js'
+import { T } from './lang'
 import { type Breed, desktop, type Model } from './desktop'
 
 interface Painter {
@@ -19,6 +20,8 @@ interface Painter {
   title?: string
   author?: string
   license?: string
+  /** 跟着它的几只 */
+  friends?: string[]
 }
 
 /** cursor-sprite.js 里画一只猫要用到的几样；clan 按品种分，各用各的骨骼 */
@@ -96,7 +99,7 @@ export async function preview(host: HTMLElement, breed: Breed, look: () => strin
 }
 
 /** 已经载入的导入的猫，按名字 */
-export const owned = reactive<Record<string, { stamp: number; title: string; author: string; license: string }>>({})
+export const owned = reactive<Record<string, { stamp: number; title: string; author: string; license: string; friends: boolean }>>({})
 /** 文件坏了、载入不了的 */
 export const unusable = reactive(new Set<string>())
 /** 让界面先画出来：载入一只要占住线程一秒左右 */
@@ -111,23 +114,23 @@ const inTurn = <T>(f: () => Promise<T>): Promise<T> => {
 }
 
 function note(kitty: Kitty, name: string, stamp: number) {
-  const { title = name, author = '', license = '' } = kitty.clan[name]
+  const { title = name, author = '', license = '', friends } = kitty.clan[name]
   unusable.delete(name)
-  owned[name] = { stamp, title, author, license }
+  owned[name] = { stamp, title, author, license, friends: !!friends }
 }
 
 /** 校验、保存并加上一个模型；不能用就抛错，message 可以直接显示 */
 export async function importModel(file: File) {
-  if (file.size > LARGEST) throw new Error('文件超过 8 MB')
+  if (file.size > LARGEST) throw new Error(T.value.tooBig)
   const text = await file.text()
-  if (!text.includes('{')) throw new Error('文件里没有 JSON') // 引擎会把它当成地址
+  if (!text.includes('{')) throw new Error(T.value.noJson) // 引擎会把它当成地址
   const kitty = await load(FILES.shorthair)
   await shown()
   await inTurn(async () => {
     const name = await kitty.load(text)
-    if (!isModelName(name)) throw new Error(`"${name}" 不能用作名字，请换一个`)
+    if (!isModelName(name)) throw new Error(T.value.badName(name))
     let stamp: number
-    try { stamp = await desktop.saveModel({ name, text }) } catch { throw new Error('没能保存到磁盘') }
+    try { stamp = await desktop.saveModel({ name, text }) } catch { throw new Error(T.value.notSaved) }
     note(kitty, name, stamp)
   })
 }

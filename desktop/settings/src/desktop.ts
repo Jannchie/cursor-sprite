@@ -3,6 +3,8 @@ export type Breed = keyof typeof import('../../shared/characters.js').FILES
 /** Hachiware Kimera 可以带颜色；own: 开头的是导入的模型 */
 export type Look = Breed | `hachiware-kimera#${string}` | `own:${string}`
 
+export type Lang = keyof typeof import('../../shared/words.js').LANGS
+
 export interface Cat {
   /** 桌面上的每一只，至少一只 */
   cats: Look[]
@@ -15,6 +17,10 @@ export interface Cat {
   footprints: boolean
   /** 输入密码时背过身去 */
   shy: boolean
+  /** 角色自带的跟班一起出来 */
+  friends: boolean
+  /** '' 是跟随系统 */
+  language: Lang | ''
 }
 
 export type Update =
@@ -31,6 +37,8 @@ export interface Model {
 
 export interface State {
   cat: Cat
+  /** 现在用的语言 */
+  lang: Lang
   models: Model[]
   paused: boolean
   autostart: boolean

@@ -8,10 +8,10 @@ const EVERY = 6 * 60 * 60 * 1000
 /**
  * Updates from the GitHub releases: looks after launch and every six hours, and downloads in the
  * background. Nothing restarts by itself; without a restart the update goes in when the app quits.
- * `onChange` is called with every new state:
+ * `words` gives those of the language in use; `onChange` is called with every new state:
  * off (not packaged), idle, checking, downloading, ready, latest or error.
  */
-export function createUpdates(onChange) {
+export function createUpdates(onChange, words) {
   let current = { state: app.isPackaged ? 'idle' : 'off' }, version = ''
   let quiet = true // nobody asked, so a failure is not worth telling
   const set = (next) => onChange((current = next))
@@ -27,7 +27,7 @@ export function createUpdates(onChange) {
   autoUpdater.on('update-downloaded', () => {
     set({ state: 'ready', version })
     if (!quiet) return
-    const note = new Notification({ title: `Cursor Sprite ${version} 已下载`, body: '点此重启生效，或在退出后自动安装' })
+    const note = new Notification({ title: `Cursor Sprite ${words().downloaded(version)}`, body: words().noteBody })
     note.on('click', install)
     note.show()
   })

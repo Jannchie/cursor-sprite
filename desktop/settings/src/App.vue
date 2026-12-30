@@ -2,27 +2,22 @@
 import { RButton, RColorField, RConfirmHost, RSelect, RSlider, RSwitch, useConfirm, useScheme } from '@roku-ui/vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { another, breedOf, colorOf, COLORS, DEFAULTS, keysOf, kimera, LIMITS, MOST, ORIGINAL, ownName } from '../../shared/characters.js'
+import { LANGS } from '../../shared/words.js'
 import icon from '../../icon.png'
-import { type Cat, desktop, type Look, type Model, type State } from './desktop'
+import { type Cat, desktop, type Lang, type Look, type Model, type State } from './desktop'
+import { lang, names, T } from './lang'
 import ImportModel from './ImportModel.vue'
 import LookCard from './LookCard.vue'
 import { owned, unusable } from './preview'
 
 const { scheme } = useScheme()
 const state = ref<State>()
+watch(() => state.value?.lang, (l) => { if (l) lang.value = l })
 
-const builtIn: { id: Look; name: string; model?: Model }[] = [
-  { id: 'shorthair', name: '美国短毛猫' },
-  { id: 'hachiware-kimera', name: 'Hachiware Kimera' },
-  { id: 'penguin', name: '企鹅' },
-  { id: 'slime', name: '史莱姆' },
-  { id: 'white', name: '白猫' },
-  { id: 'black', name: '黑猫' },
-  { id: 'tuxedo', name: '黑白猫' },
-]
+const builtIn: Look[] = ['shorthair', 'hachiware-kimera', 'penguin', 'slime', 'white', 'black', 'tuxedo']
 /** 能添加的 */
-const looks = computed(() => [
-  ...builtIn,
+const looks = computed<{ id: Look; name: string; model?: Model }[]>(() => [
+  ...builtIn.map(id => ({ id, name: names.value[id] })),
   ...state.value!.models.map(model => ({ id: `own:${model.name}` as const, name: owned[model.name]?.title ?? model.name, model })),
 ])
 const broken = (model?: Model) => !!model && unusable.has(model.name)
@@ -54,10 +49,10 @@ const importing = ref(false)
 /** 选中的那只如果是导入的，它的作者和许可 */
 const credit = computed(() => {
   const own = owned[ownName(chosen.value.look)]
-  return own ? [own.author, own.license].filter(Boolean).join('，') : ''
+  return own ? [own.author, own.license].filter(Boolean).join(', ') : ''
 })
 async function remove(name: string, title: string) {
-  if (await useConfirm().confirm({ title: `删除 ${title}？`, message: `${unusable.has(name) ? '这个模型已损坏，用不了。' : ''}模型文件会从这台电脑上删除，无法恢复。`, confirmLabel: '删除', danger: true })) desktop.removeModel(name)
+  if (await useConfirm().confirm({ title: T.value.removeAsk(title), message: (unusable.has(name) ? T.value.unusable : '') + T.value.removeNote, confirmLabel: T.value.delete, danger: true })) desktop.removeModel(name)
 }
 
 /** 先在页面上改，主进程随后送回来的是同样的值 */
@@ -65,7 +60,6 @@ function setCat(patch: Partial<Cat>) {
   Object.assign(state.value!.cat, patch)
   desktop.setCat(patch)
 }
-const colorNames = ['原来的蓝', '红', '绿', '黄', '蓝']
 const color = computed({
   get: () => colorOf(chosen.value.look) || ORIGINAL,
   set: v => setCat({ cats: state.value!.cat.cats.map((c, i) => (i === picked.value ? kimera(v) as Look : c)) }),
@@ -80,23 +74,28 @@ const dizzyAfter = field('dizzyAfter')
 
 const footprints = field('footprints')
 const shy = field('shy')
+const friends = field('friends')
+/** 桌面上有谁带着跟班 */
+const bringing = computed(() => state.value!.cat.cats.some(look => owned[ownName(look)]?.friends))
+const language = field('language')
+const languages = computed(() => [{ value: '' as const, label: T.value.system }, ...Object.entries(LANGS).map(([value, label]) => ({ value: value as Lang, label }))])
 
-const seconds = (v: number) => (v === 0 ? '从不' : v % 60 ? `${v} 秒` : `${v / 60} 分钟`)
+const seconds = (v: number) => (v === 0 ? T.value.never : v % 60 ? T.value.seconds(v) : T.value.minutes(v / 60))
 /** 常用的几个值，加上现在的值；0（从不）排最后 */
 const choices = (values: number[], now: number, label: (v: number) => string) =>
   [...new Set([...values, now])].sort((a, b) => (a || Infinity) - (b || Infinity)).map(value => ({ value, label: label(value) }))
 const sleeps = computed(() => choices([10, 20, 60, 300, 0], sleepAfter.value, seconds))
-const circles = computed(() => choices([1, 2, 3, 5, 10, 0], dizzyAfter.value, v => (v ? `${v} 圈` : '从不')))
+const circles = computed(() => choices([1, 2, 3, 5, 10, 0], dizzyAfter.value, v => (v ? T.value.circles(v) : T.value.never)))
 
 const paused = computed({ get: () => state.value!.paused, set: on => desktop.setPaused(on) })
 const autostart = computed({ get: () => state.value!.autostart, set: on => desktop.setAutostart(on) })
 
 const updateNote = computed(() => {
   const u = state.value!.update
-  if (u.state === 'latest') return '已是最新版本'
-  if (u.state === 'downloading') return `正在下载 ${u.version}，${u.percent}%`
-  if (u.state === 'ready') return `${u.version} 已下载`
-  if (u.state === 'error') return `检查更新失败：${u.message}`
+  if (u.state === 'latest') return T.value.latest
+  if (u.state === 'downloading') return `${T.value.downloading(u.version)} ${u.percent}%`
+  if (u.state === 'ready') return T.value.downloaded(u.version)
+  if (u.state === 'error') return T.value.failed(u.message)
   return ''
 })
 
@@ -127,108 +126,118 @@ onMounted(async () => {
   <main v-if="state" class="scroll">
     <section class="section">
       <div class="section-head mb-2">
-        <h2 class="section-title">桌面上</h2>
+        <h2 class="section-title">{{ T.here }}</h2>
         <span class="num text-text-3 text-xs">{{ cast.length }} / {{ MOST }}</span>
       </div>
-      <div class="panel grid grid-cols-7 gap-1 p-2" role="group" aria-label="桌面上">
+      <div class="panel grid grid-cols-7 gap-1 p-2" role="group" :aria-label="T.here">
         <LookCard
           v-for="(c, i) in cast" :key="c.key" :look="c.look" :name="c.name" :model="c.model" :chosen="i === picked"
-          :drop="cast.length > 1 ? { label: `移除 ${c.name}`, icon: 'i-jannchie-x' } : undefined" @pick="picked = i" @drop="leave(i)"
+          :drop="cast.length > 1 ? { label: T.drop(c.name), icon: 'i-jannchie-x' } : undefined" @pick="picked = i" @drop="leave(i)"
         />
       </div>
       <div class="mt-3 h-8 flex items-center gap-1">
         <p class="min-w-0 truncate">{{ chosen.name }}<span class="text-text-3 ml-2 text-xs">{{ credit }}</span></p>
-        <div v-if="breedOf(chosen.look) === 'hachiware-kimera'" class="ml-auto flex items-center gap-1" role="group" aria-label="颜色">
+        <div v-if="breedOf(chosen.look) === 'hachiware-kimera'" class="ml-auto flex items-center gap-1" role="group" :aria-label="T.colour">
           <button
-            v-for="(c, i) in COLORS" :key="c" type="button" class="tint" :aria-label="colorNames[i]" :aria-pressed="colorOf(chosen.look) === c"
+            v-for="(c, i) in COLORS" :key="c" type="button" class="tint" :aria-label="T.colours[i]" :aria-pressed="colorOf(chosen.look) === c"
             @click="color = c"
           >
             <span :style="{ background: c || ORIGINAL }" />
           </button>
-          <RColorField v-model="color" label="其他颜色" class="ml-2 w-32" />
+          <RColorField v-model="color" :label="T.otherColour" class="ml-2 w-32" />
         </div>
       </div>
     </section>
 
     <section class="section">
       <div class="section-head mb-2">
-        <h2 class="section-title">添加</h2>
-        <RButton icon="i-jannchie-import" size="sm" @click="importing = true">导入</RButton>
+        <h2 class="section-title">{{ T.add }}</h2>
+        <RButton icon="i-jannchie-import" size="sm" @click="importing = true">{{ T.import }}</RButton>
       </div>
-      <div class="panel grid grid-cols-7 gap-1 p-2" role="group" aria-label="添加">
+      <div class="panel grid grid-cols-7 gap-1 p-2" role="group" :aria-label="T.add">
         <LookCard
           v-for="l in looks" :key="l.id + (l.model?.stamp ?? '')" :look="l.id" :name="l.name" :model="l.model" :disabled="full || broken(l.model)"
-          :drop="l.model && { label: `删除 ${l.name}`, icon: 'i-jannchie-trash' }" @pick="add(l.id)" @drop="remove(l.model!.name, l.name)"
+          :drop="l.model && { label: T.remove(l.name), icon: 'i-jannchie-trash' }" @pick="add(l.id)" @drop="remove(l.model!.name, l.name)"
         />
       </div>
       <p class="text-text-3 mt-2 text-xs">
-        白猫、黑猫、黑白猫改自 Diskette96 的 <a class="text-link" href="#" @click.prevent="desktop.openLink('model')">Cute Little Kitty</a>（<a class="text-link" href="#" @click.prevent="desktop.openLink('license')">CC BY 4.0</a>）
+        {{ T.credit[0] }}<a class="text-link" href="#" @click.prevent="desktop.openLink('model')">Cute Little Kitty</a>{{ T.credit[1] }}<a class="text-link" href="#" @click.prevent="desktop.openLink('license')">CC BY 4.0</a>{{ T.credit[2] }}
       </p>
     </section>
 
     <section class="section">
-      <h2 class="section-title mb-2">行为</h2>
+      <h2 class="section-title mb-2">{{ T.behaviour }}</h2>
       <div class="panel px-4 py-1">
+        <div v-if="bringing" class="form-row">
+          <p class="form-row__label">{{ T.friends }}</p>
+          <RSwitch v-model="friends" :label="T.friends" />
+        </div>
         <div class="form-row">
-          <p class="form-row__label">大小</p>
+          <p class="form-row__label">{{ T.size }}</p>
           <div class="form-row__control w-72 flex items-center gap-3">
-            <RSlider v-model="size" class="flex-1" label="大小" :min="LIMITS.size[0]" :max="LIMITS.size[1]" :step="10" :reset-to="DEFAULTS.size" :format="v => `${v} 像素`" />
+            <RSlider v-model="size" class="flex-1" :label="T.size" :min="LIMITS.size[0]" :max="LIMITS.size[1]" :step="10" :reset-to="DEFAULTS.size" :format="T.pixels" />
             <span class="num w-10 text-right">{{ size }}</span>
           </div>
         </div>
         <div class="form-row">
-          <p class="form-row__label">指针静止多久后睡觉</p>
+          <p class="form-row__label">{{ T.sleep }}</p>
           <div class="form-row__control">
-            <RSelect v-model="sleepAfter" :options="sleeps" label="指针静止多久后睡觉" />
+            <RSelect v-model="sleepAfter" :options="sleeps" :label="T.sleep" />
           </div>
         </div>
         <div class="form-row">
-          <p class="form-row__label">绕多少圈后头晕</p>
+          <p class="form-row__label">{{ T.dizzy }}</p>
           <div class="form-row__control">
-            <RSelect v-model="dizzyAfter" :options="circles" label="绕多少圈后头晕" />
+            <RSelect v-model="dizzyAfter" :options="circles" :label="T.dizzy" />
           </div>
         </div>
         <div class="form-row">
-          <p class="form-row__label">脚印</p>
-          <RSwitch v-model="footprints" label="脚印" />
+          <p class="form-row__label">{{ T.footprints }}</p>
+          <RSwitch v-model="footprints" :label="T.footprints" />
         </div>
         <div class="form-row">
           <div class="form-row__text">
-            <p class="form-row__label">输入密码时背过身</p>
-            <p class="form-row__hint">只判断焦点是否在密码框，不读取输入内容。开启后浏览器可能会多占一些资源</p>
+            <p class="form-row__label">{{ T.shy }}</p>
+            <p class="form-row__hint">{{ T.shyNote }}</p>
           </div>
-          <RSwitch v-model="shy" label="输入密码时背过身" />
+          <RSwitch v-model="shy" :label="T.shy" />
         </div>
         <div class="form-row">
-          <p class="form-row__label">暂停</p>
-          <RSwitch v-model="paused" label="暂停" />
+          <p class="form-row__label">{{ T.pause }}</p>
+          <RSwitch v-model="paused" :label="T.pause" />
         </div>
       </div>
     </section>
 
     <section class="section">
-      <h2 class="section-title mb-2">应用</h2>
+      <h2 class="section-title mb-2">{{ T.app }}</h2>
       <div class="panel px-4 py-1">
         <div class="form-row">
-          <p class="form-row__label">开机启动</p>
-          <RSwitch v-model="autostart" label="开机启动" :disabled="!state.packaged" />
+          <p class="form-row__label">{{ T.language }}</p>
+          <div class="form-row__control">
+            <RSelect v-model="language" :options="languages" :label="T.language" />
+          </div>
+        </div>
+        <div class="form-row">
+          <p class="form-row__label">{{ T.autostart }}</p>
+          <RSwitch v-model="autostart" :label="T.autostart" :disabled="!state.packaged" />
         </div>
         <div class="form-row">
           <div class="form-row__text">
-            <p class="form-row__label">版本 <span class="num">{{ state.version }}</span></p>
+            <p class="form-row__label">{{ T.version }} <span class="num">{{ state.version }}</span></p>
             <p v-if="updateNote" class="form-row__hint num" role="status">{{ updateNote }}</p>
           </div>
-          <RButton v-if="state.update.state === 'ready'" variant="primary" @click="desktop.installUpdate()">重启并更新</RButton>
+          <RButton v-if="state.update.state === 'ready'" variant="primary" @click="desktop.installUpdate()">{{ T.restart }}</RButton>
           <RButton
             v-else :loading="state.update.state === 'checking' || state.update.state === 'downloading'"
             :disabled="!state.packaged" @click="desktop.checkUpdate()"
           >
-            检查更新
+            {{ T.check }}
           </RButton>
         </div>
       </div>
     </section>
   </main>
   <ImportModel v-model:open="importing" />
-  <RConfirmHost confirm-label="确定" cancel-label="取消" />
+  <RConfirmHost :confirm-label="T.ok" :cancel-label="T.cancel" />
 </template>

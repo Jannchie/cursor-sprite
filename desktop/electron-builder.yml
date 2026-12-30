@@ -15,7 +15,7 @@ extraResources:
     to: CREDITS.md
 # koffi 的预编译包自带，不用针对 Electron 重编
 npmRebuild: false
-electronLanguages: [zh-CN, en-US]
+electronLanguages: [zh-CN, en-US, ja, ko]
 win:
   target: nsis
   executableName: cursor-sprite

@@ -39,7 +39,6 @@ export function createSettingsWindow(state, actions) {
       resizable: false,
       maximizable: false,
       fullscreenable: false,
-      title: '设置',
       icon: file('../icon.png'),
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#111113' : '#f4f4f5',
       // The page draws the title bar; the system adds only its buttons, over it.

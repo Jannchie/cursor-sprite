@@ -1,4 +1,6 @@
 // What can be set about the cat. Used by the main process, the overlay and the settings window.
+import { LANGS } from './words.js'
+
 
 /** The file each breed is in. */
 export const FILES = {
@@ -34,8 +36,8 @@ const isLook = (look) => typeof look === 'string' && (Object.hasOwn(FILES, look)
 /** The files these cats need. Once loaded, any of them can start the breeds of all. */
 export const filesOf = (looks) => [...new Set(looks.map((look) => FILES[breedOf(look)] ?? 'cursor-sprite.js'))]
 
-/** `sleepAfter` is in seconds, `dizzyAfter` in circles round the cat; 0 for never; `shy` has it look away from password fields. */
-export const DEFAULTS = { cats: ['shorthair'], size: 200, sleepAfter: 20, dizzyAfter: 2, footprints: false, shy: false }
+/** `language` is one of LANGS in words.js, or '' for that of the system; `friends` has those come along that a character brings; `sleepAfter` is in seconds, `dizzyAfter` in circles round the cat; 0 for never; `shy` has it look away from password fields. */
+export const DEFAULTS = { cats: ['shorthair'], size: 200, sleepAfter: 20, dizzyAfter: 2, footprints: false, shy: false, friends: false, language: '' }
 export const LIMITS = { size: [80, 320], sleepAfter: [0, 3600], dizzyAfter: [0, 20] }
 export const MOST = 12 // cats at once
 
@@ -60,7 +62,8 @@ export function normalize(raw, base = DEFAULTS) {
   const out = { ...base }
   const cats = Array.isArray(raw?.cats) ? raw.cats.map(renamed).filter(isLook).slice(0, MOST) : []
   if (cats.length) out.cats = cats // there is always one
-  for (const key of ['footprints', 'shy']) if (typeof raw?.[key] === 'boolean') out[key] = raw[key]
+  for (const key of ['footprints', 'shy', 'friends']) if (typeof raw?.[key] === 'boolean') out[key] = raw[key]
+  if (raw?.language === '' || Object.hasOwn(LANGS, raw?.language)) out.language = raw.language
   for (const [key, [least, most]] of Object.entries(LIMITS)) {
     const v = raw?.[key]
     if (Number.isInteger(v) && v >= least && v <= most) out[key] = v

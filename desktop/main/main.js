@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, Menu, nativeImage, Tray } from 'electron'
 import { keep, MOST, normalize, ownName } from '../shared/characters.js'
+import { speaks, WORDS } from '../shared/words.js'
 import { createModels } from './models.js'
 import { createOverlay } from './overlay.js'
 import { readSettings, writeSettings } from './settings.js'
@@ -21,11 +22,13 @@ function run() {
   /** What the overlay shows. The stamps tell it when a model came anew under the same name. */
   const shown = () => ({ ...cat, stamps: Object.fromEntries(cat.cats.map(ownName).filter(Boolean).map((name) => [name, models.stamp(name)])) })
   const overlay = createOverlay(shown(), models.read, (look) => { if (cat.cats.includes(look)) actions.cat({ cats: keep(cat.cats, (c) => c !== look) }) })
-  const updates = createUpdates(changed)
+  const updates = createUpdates(changed, () => T())
   const autostart = () => app.isPackaged && app.getLoginItemSettings().openAtLogin
 
+  const lang = () => cat.language || speaks(app.getPreferredSystemLanguages())
+  const T = () => WORDS[lang()]
   const state = () => ({
-    cat, models: models.list(), paused, autostart: autostart(), packaged: app.isPackaged, version: app.getVersion(), update: updates.current,
+    cat, lang: lang(), models: models.list(), paused, autostart: autostart(), packaged: app.isPackaged, version: app.getVersion(), update: updates.current,
   })
   const save = () => { clearTimeout(writing); writing = null; writeSettings(file, cat) }
   const actions = {
@@ -63,23 +66,23 @@ function run() {
 
   function updateItem() {
     const u = updates.current
-    if (u.state === 'ready') return { label: `重启并更新到 ${u.version}`, click: actions.install }
-    if (u.state === 'downloading') return { label: `正在下载 ${u.version}`, enabled: false }
+    if (u.state === 'ready') return { label: T().restartTo(u.version), click: actions.install }
+    if (u.state === 'downloading') return { label: T().downloading(u.version), enabled: false }
     // How it went is shown in the window.
-    return { label: '检查更新', enabled: !['off', 'checking'].includes(u.state), click: () => { settings.open(); actions.check() } }
+    return { label: T().check, enabled: !['off', 'checking'].includes(u.state), click: () => { settings.open(); actions.check() } }
   }
   /** The tray and the window always show the same. */
   function changed() {
     const now = state()
     settings.send(now)
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: '设置', click: settings.open },
+      { label: T().settings, click: settings.open },
       { type: 'separator' },
-      { label: '暂停', type: 'checkbox', checked: now.paused, click: (item) => actions.paused(item.checked) },
-      { label: '开机启动', type: 'checkbox', checked: now.autostart, enabled: now.packaged, click: (item) => actions.autostart(item.checked) },
+      { label: T().pause, type: 'checkbox', checked: now.paused, click: (item) => actions.paused(item.checked) },
+      { label: T().autostart, type: 'checkbox', checked: now.autostart, enabled: now.packaged, click: (item) => actions.autostart(item.checked) },
       updateItem(),
       { type: 'separator' },
-      { label: '退出', click: () => app.quit() },
+      { label: T().quit, click: () => app.quit() },
     ]))
   }
   changed()
