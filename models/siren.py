@@ -48,6 +48,9 @@ TAIL_AT = [4 + 0.5 * i for i in range(8)] + [7.6, 8.0]
 BONES = [
     ("root", None, (0, 0, 0)), ("hips", "root", SPINE[3]), ("chest", "hips", SPINE[2]), ("head", "chest", SPINE[1]), ("jaw", "head", (0, -0.42, 0.70)),
     ("eyeL", "head", (0.19, -0.33, 0.84)), ("eyeR", "head", (-0.19, -0.33, 0.84)), ("lidL", "head", (0.19, -0.33, 0.90)), ("lidR", "head", (-0.19, -0.33, 0.90)),
+    # The parts of its expressions. No two on one side have the same place: that is how the engine finds the twin of a bone.
+    *((n + side, "head", (s * 0.19, -0.33, at)) for n, at in (("doze", 0.91), ("half", 0.92), ("whisk", 0.93), ("swirl", 0.94), ("tear", 0.95)) for side, s in (("L", 1), ("R", -1))), ("drop", "head", (0, -0.33, 0.80)),
+    *((n + side, p + side, (s * x, y, z)) for n, p, x, y, z in (("red", "eye", 0.19, -0.33, 0.84), ("spin", "swirl", 0.2124, -0.2680, 0.9500)) for side, s in (("L", 1), ("R", -1))),
     ("earL", "head", (0.22, 0.0, 1.05)), ("earR", "head", (-0.22, 0.0, 1.05)),
     *((n, p, at) for n, p, at in zip(TAIL, ["hips", *TAIL], [tuple(on_line(s)) for s in TAIL_AT])),
     *((n + side, p + side if p == "arm" else p, (s * at[0], *at[1:])) for side, s in (("L", 1), ("R", -1)) for n, p, at in (("arm", "chest", SHOULDER), ("hand", "arm", spread(WRIST)))),
@@ -215,6 +218,21 @@ STROKES = {
     -1: [[(-110, 310), (-122, 317), (-135, 322)], [(-143, 487), (-175, 473), (-200, 479)], [(-150, 510), (-175, 512), (-198, 524)]],
 }
 MOUTH = [(0, 470), (3, 487), (15, 495), (30, 492), (40, 480)]
+# Sad, traced from the drawing: the rim of each eye, the black of it and its pupil (middle, half axes), then brow and whiskers, the mouth and the tear.
+SAD_EYE = {
+    1: [(77, 442), (77, 419), (87, 404), (100, 392), (116, 383), (135, 378), (158, 376), (180, 379), (198, 386), (213, 397), (226, 409), (235, 426), (235, 448), (222, 459), (203, 465), (182, 468), (152, 469), (128, 468), (106, 464), (89, 456)],
+    -1: [(77, 441), (78, 421), (88, 407), (103, 396), (120, 388), (139, 381), (163, 380), (184, 384), (202, 389), (217, 399), (228, 412), (237, 428), (235, 448), (220, 458), (200, 464), (176, 466), (152, 465), (128, 464), (108, 460), (89, 454)],
+}
+SAD_STROKES = {
+    1: [[(80, 349), (85, 354), (90, 358)], [(172, 491), (184, 488), (196, 492), (208, 496), (223, 507)], [(176, 513), (184, 517), (193, 523), (202, 532), (211, 547)]],
+    -1: [[(88, 353), (95, 357), (101, 359)], [(184, 487), (199, 487), (220, 491), (233, 498), (246, 510)], [(182, 514), (195, 518), (211, 525), (221, 535), (230, 545)]],
+}
+SAD_CAP = [(0, 449), (24, 447), (46, 439), (62, 425), (72, 404), (74, 380), (73, 352), (74, 330)]
+SAD_IRIS, SAD_PUPIL = (143, 427, 52, 95), (140, 427, 16.5, 26)
+SAD_MOUTH = [(-23, 488), (-16, 493), (-9, 492), (-3, 487), (0, 476), (3, 487), (9, 493), (17, 494), (25, 489)]
+TEAR = [(-158, 480), (-157, 492), (-154, 500), (-146, 504), (-138, 501), (-134, 493), (-132, 481)]
+COIL = (180, 405, 50)  # the eye when it is dizzy: a disc on its outer side, with a spiral that turns
+WAVY = (84, 200, 416, 4.5, 3)  # an eye asleep: from where to where, how low, and how high and how many its waves are
 LIP = [(-12, 517), (0, 519), (12, 517)]
 
 
@@ -233,12 +251,73 @@ def face(parts):
         disc(*PUPIL[:2], oval(*PUPIL[2:]), 0.007, "#ffffff", gaze, 1)
         # Inside the head while the eye is open; its bone brings it forward.
         lid = with_bone("lid" + side)
-        disc(*MIDST, radius(EDGE, MIDST, way) + 17, lambda t: (0.015 - LID - 0.0165 * t ** 2.4)[..., None], WHITE, lid, 0, 7)
-        parts.sheet(np.stack([seen(s * (m := np.linspace(92, 230, 13)), 425 + 16 * (1 - ((m - 161) / 69) ** 2) + k * 5.5, 0.019 - LID) for k in (-1, 0, 1)]), INK, lid)
+        shell = lambda up, weights: disc(*MIDST, radius(EDGE, MIDST, way) + 17, lambda t: (up + 0.023 - LID - 0.0165 * t ** 4)[..., None], WHITE, weights, 0, 7)
+        shell(0, lid)
+        parts.sheet(np.stack([seen(s * (m := np.linspace(92, 230, 13)), 425 + 16 * (1 - ((m - 161) / 69) ** 2) + k * 5.5, 0.027 - LID) for k in (-1, 0, 1)]), INK, lid)
+        # Asleep, another comes before it, with a wavy line.
+        doze = with_bone("doze" + side)
+        shell(0.007, doze)
+        m = np.linspace(*WAVY[:2], 49)
+        parts.sheet(np.stack([seen(s * m, WAVY[2] - WAVY[3] * np.sin((m - m[0]) / (m[-1] - m[0]) * math.tau * WAVY[4]) + k * 6.5, 0.035 - LID) for k in (-1, 0, 1)]), INK, doze)
+        # Red eyes, with a smaller pupil: they lie on the black ring and go where that goes. A quarter of their bone's way is what they move.
+        rim = np.minimum(oval(*RING[2:]), radius(EDGE, RING[:2], way) - 2) - 7
+        glare = lambda p, side=side: {"red" + side: np.full(len(p), 0.25), "head": np.full(len(p), 0.75)}
+        disc(*RING[:2], rim, 0.0085 - LID, RED, glare, 1)
+        disc(*PUPIL[:2], oval(18, 30), 0.0105 - LID, BLACK, glare, 1)
+        disc(*PUPIL[:2], oval(12, 24), 0.0125 - LID, "#ffffff", glare, 1)
+
+        def ribbon(m, n, wide, lift, weights):
+            at = np.stack([m, n], axis=1).astype(float)
+            d = unit(np.gradient(at, axis=0))
+            parts.sheet(np.stack([seen(s * (m - k * wide * d[:, 1]), n + k * wide * d[:, 0], lift - LID) for k in (-1, 0, 1)]), INK, weights)
+
+        def stroke(line, lift, weights):
+            """A line of the pen, round at both ends."""
+            wide = PEN / PIXEL * 0.95
+            path = curve(line, 201)
+            path = np.concatenate([path[:1] + 0.7 * wide * unit(path[:1] - path[4:5]), path, path[-1:] + 0.7 * wide * unit(path[-1:] - path[-5:-4])])  # as measured, the middle of the line stops short of its ends
+            run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+            end = wide * (1 - np.cos(np.linspace(0, math.pi / 2, 6)))
+            at = np.concatenate([end, np.linspace(end[-1], run[-1] - end[-1], 19)[1:-1], run[-1] - end[::-1]])
+            thick = np.sqrt(np.clip(1 - np.clip(1 - np.minimum(at, run[-1] - at) / wide, 0, 1) ** 2, 1e-4, 1))
+            ribbon(np.interp(at, run, path[:, 0]), np.interp(at, run, path[:, 1]), wide * thick, lift, weights)
+
+        # Sad: another eye altogether, flat below and cut off above, over the usual one.
+        half = with_bone("half" + side)
+        rim = curve(SAD_EYE[s] + SAD_EYE[s][:1], 121)
+        edge = lambda at: radius(rim, at[:2], way)
+        disc(*MIDST, radius(EDGE, MIDST, way) + 11, 0.009 - LID, WHITE, half, 0, 6)
+        disc(*SAD_IRIS[:2], edge(SAD_IRIS), 0.011 - LID, INK, half, 1, 6)
+        disc(*SAD_IRIS[:2], edge(SAD_IRIS) - 7.5, 0.013 - LID, "#ffffff", half, 1, 6)
+        disc(*SAD_IRIS[:2], np.minimum(oval(*SAD_IRIS[2:]), edge(SAD_IRIS) - 4), 0.015 - LID, BLACK, half, 1, 6)
+        disc(*SAD_PUPIL[:2], oval(*SAD_PUPIL[2:]), 0.017 - LID, "#ffffff", half, 1)
+        for line in [*SAD_STROKES[s], *([SAD_MOUTH] if s > 0 else [])]:
+            stroke(line, 0.012, half)
+        m, n = curve(SAD_CAP, 41).T  # the point of the cap is broader
+        t = np.linspace(0, 1, 7)[:, None]
+        parts.sheet(seen(s * m * t, 330 + (n - 330) * 1.0 * np.ones_like(t), 0.010 - LID), BLACK, half)
+        # Dizzy.
+        swirl = with_bone("swirl" + side)
+        inside = lambda lift, colour, less, x=None: disc(*(x or MIDST), radius(EDGE, x or MIDST, way) - less, lift - LID, colour, swirl, 1)
+        inside(0.009, "#ffffff", 2)
+        rim = np.minimum(oval(COIL[2] + 9, COIL[2] + 9), radius(EDGE, COIL[:2], way) - 2)
+        disc(*COIL[:2], rim, 0.011 - LID, INK, swirl, 1)
+        disc(*COIL[:2], rim - 6, 0.0135 - LID, "#ffffff", swirl, 1)
+        a = np.linspace(0.4, 1.8 * math.tau, 90)
+        far_out = a / a[-1] * (COIL[2] - 9)
+        ribbon(COIL[0] + far_out * np.cos(a), COIL[1] + far_out * np.sin(a), 2.4, 0.016, with_bone("spin" + side))
+        # A drop that hangs from the eye, open where it does.
+        a = np.linspace(-0.15, math.pi + 0.15, 17)
+        x, y, wide, deep = 205, 462, 13, 25
+        m, n = x + wide * np.cos(a), y + deep * np.maximum(np.sin(a), -0.2)
+        parts.sheet(np.stack([seen(s * (x + (m - x) * k), y - 4 + (n - y + 4) * k, 0.010 - LID) for k in (0, 0.5, 1)]), "#ffffff", with_bone("tear" + side))
+        ribbon(m, n, 4.5, 0.014, with_bone("tear" + side))
+        if s < 0:
+            stroke([(-m, n) for m, n in TEAR], 0.014, with_bone("drop"))
         for line in [*STROKES[s], [(s * m, n) for m, n in MOUTH]]:
             m, n = curve(line, 13).T
             upright = 0 if m[0] == 0 else math.radians(1.2)
-            parts.stroke(seen(m + upright * (n - EYES), n - upright * m), body, of_body)
+            parts.stroke(seen(m + upright * (n - EYES), n - upright * m), body, with_bone("whisk" + side))
     parts.stroke(seen(*np.array(LIP, dtype=float).T), body, of_body)
 
 
@@ -345,12 +424,46 @@ BALLS = [(WRIST, 0.088), (WRIST + 0.065 * unit(WRIST - SHOULDER), 0.045)]
 SOLIDS = [("head", skull), ("chest", lambda p: smin(ell(p, (0, 0.00, 0.385), (0.328, 0.268, 0.235)), ell(p, (0, -0.17, 0.50), (0.23, 0.20, 0.23)), 0.08)), ("hips", lambda p: ell(p, (0, 0.18, 0.285), (0.312, 0.300, 0.280)))]
 
 
+ELBOW, PAW = A(0.325, -0.235, -0.125), A(0.130, -0.335, -0.14)  # where a folded arm begins and where its wrist is, from the middle of the neck
+
+
+def folded(W, side, s, k):
+    """Move an arm by the share k to where it lies folded before the chin, the back of the paw up."""
+    def basis(along, up):
+        z = -unit(along)
+        x = unit(np.cross(z, up))
+        return np.stack([x, np.cross(z, x), z], axis=1)
+    flip = A(s, 1, 1)
+    way, hangs = (PAW - ELBOW) * flip, (WRIST - SHOULDER) * flip
+    long = np.linalg.norm(way) / np.linalg.norm(hangs)
+    r = basis(way, A(0, 0, 1)) @ np.diag([1, 1, long]) @ basis(hangs, A(0, -1, 0)).T @ turn(0, -s * 75).T
+    neck = W["head"][:3, 3]
+    old = W["arm" + side].copy()
+    new = frame(r, neck + ELBOW * flip)
+    reach = np.linalg.inv(old) @ W["hand" + side]
+    W["arm" + side] = old + (new - old) * k
+    hand = frame(basis(way, A(0, 0, 1)) @ basis(hangs, A(0, -1, 0)).T @ turn(0, -s * 75).T, (new @ reach)[:3, 3])
+    W["hand" + side] = W["hand" + side] + (hand - W["hand" + side]) * k
+
+
+def middle(s):
+    """The middle of a dizzy eye, as the bone of its spiral sees it, and which way the face looks there."""
+    at = lambda m, n: seen(s * m, float(n))
+    d = unit(np.cross(at(COIL[0] + 20, COIL[1]) - at(COIL[0] - 20, COIL[1]), at(COIL[0], COIL[1] + 20) - at(COIL[0], COIL[1] - 20)))
+    return at(*COIL[:2]) + LID * SIGHT - SKELETON.home["spin" + ("L" if s > 0 else "R")][:3, 3], d if d[1] < 0 else -d
+
+
+CENTRE = {"L": middle(1), "R": middle(-1)}
+
+
 def pose(tip=0.0, lean=0.0, twist=0.0, about=0.42, lift=0.0, back=0.0, aside=0.0, hips=(0, 0, 0), chest=(0, 0, 0), head=(0, 0, 0),
-         left=(0, 0, 0), right=(0, 0, 0), curl=(0, 0, 0, 0, 0), sweep=(0, 0, 0, 0, 0), coil=(0, 0, 0, 0, 0), breath=0.0, sink=0.0, puff=0.0, cock=0.0, long=1.0, fin=1.0, shut=0.0, down=0.0, clear=0.0):
+         left=(0, 0, 0), right=(0, 0, 0), curl=(0, 0, 0, 0, 0), sweep=(0, 0, 0, 0, 0), coil=(0, 0, 0, 0, 0), breath=0.0, sink=0.0, puff=0.0, cock=0.0, long=1.0, fin=1.0, shut=0.0, doze=0.0, half=0.0, swirl=0.0, spin=0.0, red=0.0, drop=0.0, fold=0.0, down=0.0, clear=0.0):
     """
     World matrices of every bone. The whole is twisted, leant and tipped forward about a point `about` high, and moved.
     `left` and `right` are the paws: (forward, out, toes up). `cock` turns the paws outwards at the wrist, `long` stretches the arms, and `fin` is the size of the fluke. `curl` bends the joints of the tail up, `sweep` turns them to its left about the upright, and `coil`
     bends them to its left whichever way they point.
+    `half` puts on the eyes, whiskers and mouth of its grief, `red` colours the eyes, `swirl` puts dizzy ones over them, turned by `spin`, and `drop` is a tear below one eye.
+    `doze` puts the wavy eyes of its sleep over the shut ones, and `fold` lays its arms on the floor before the chin, whatever `left` and `right` say.
     `clear` keeps the paws out of the body.
     `down` lets it down or lifts it, by that share, until its lowest point is on the floor; `lift` comes on top.
     """
@@ -372,31 +485,43 @@ def pose(tip=0.0, lean=0.0, twist=0.0, about=0.42, lift=0.0, back=0.0, aside=0.0
     if sink or puff:  # the head goes down between the shoulders, and the chest comes forward under it
         W["head"] = frame(np.eye(3), -sink * W["chest"][:3, 2]) @ W["head"]
         W["chest"] = frame(np.eye(3), -puff * W["root"][:3, 1]) @ W["chest"]
-        for n in [n for n, p, _ in BONES if p == "head"]:
+        on_head = ["head"]
+        for n in [n for n, p, _ in BONES if p in on_head and not on_head.append(n)]:
             del W[n]
         SKELETON.hang(W, local)
     if clear:
         for side, s in (("L", 1), ("R", -1)):
             SKELETON.clear(W, "arm" + side, "hand" + side, [(spread(at) * A(s, 1, 1), r) for at, r in BALLS], SOLIDS, clear)
+    if fold:
+        for side, s in (("L", 1), ("R", -1)):
+            folded(W, side, s, fold)
     for side in "LR":
-        W["lid" + side] = W["lid" + side] @ frame(np.eye(3), -shut * LID * SIGHT)
+        for lid, k in (("lid", shut - 0.15 * doze), ("doze", doze), ("half", half), ("whisk", -half), ("swirl", swirl), ("tear", swirl), ("spin", swirl), ("red", 4 * red)):  # the plain line stays behind the wavy one
+            W[lid + side] = W[lid + side] @ frame(np.eye(3), -k * LID * SIGHT)
+    W["drop"] = W["drop"] @ frame(np.eye(3), -drop * LID * SIGHT)
+    for side, s in (("L", 1), ("R", -1)):  # about the middle of the disc, square to the face there
+        c, out = CENTRE[side]
+        k = math.radians(s * spin)
+        x = A([0, -out[2], out[1]], [out[2], 0, -out[0]], [-out[1], out[0], 0])
+        r = np.eye(3) + math.sin(k) * x + (1 - math.cos(k)) * x @ x
+        W["spin" + side] = W["spin" + side] @ frame(r, c - r @ c)
     if GROUND:
         SKELETON.ground(W, GROUND, lift, down)
     return W
 
 
 DEFAULT = dict(tip=0, lean=0, twist=0, about=0.42, lift=0, back=0, aside=0, hips=(0, 0, 0), chest=(0, 0, 0), head=(0, 0, 0), left=(0, 0, 0), right=(0, 0, 0),
-               curl=(0, 0, 0, 0, 0), sweep=(0, 0, 0, 0, 0), coil=(0, 0, 0, 0, 0), breath=0, sink=0, puff=0, cock=0, long=1, fin=1, shut=0, down=1.0, clear=0.0)
+               curl=(0, 0, 0, 0, 0), sweep=(0, 0, 0, 0, 0), coil=(0, 0, 0, 0, 0), breath=0, sink=0, puff=0, cock=0, long=1, fin=1, shut=0, doze=0, half=0, swirl=0, spin=0, red=0, drop=0, fold=0, down=1.0, clear=0.0)
 mix = functools.partial(figure.mix, rest=DEFAULT)
 plus = lambda a, *b: tuple(sum(v) for v in zip(a, *b))
 ripple = lambda u, size, n=1, late=0.13: tuple(size * (0.5 + 0.17 * i) * wave(u, n, -late * i) for i in range(5))  # runs down the tail
 
-STAND = dict(hips=(-52, 0, 0), chest=(30, 0, 0), head=(18, 0, 0), sink=0.03, puff=0.04, left=(-20, 14, 0), right=(-20, 14, 0), curl=(2, 8, 16, 18, 14), down=1.0)  # upright, on the far half of its tail
+STAND = dict(hips=(-52, 0, 0), chest=(30, 0, 0), head=(18, 0, 0), sink=0.03, puff=0.04, left=(-20, 14, 0), right=(-20, 14, 0), curl=(2, 8, 16, 18, 14), long=0.92, down=1.0)  # upright, on the far half of its tail
 LOW = dict(hips=(-2, 0, 0), chest=(8, 0, 0), head=(-6, 0, 0), sink=0.02, left=(-38, 20, 0), right=(-38, 20, 0), down=1.0)  # on its belly, the paws along its sides
 stood = lambda part, *by: plus(STAND[part], by)  # as it stands, turned a little further
 RAISED = dict(hips=(-41.7, -11.9, -36.3), chest=(4.2, -13.9, 28.2), head=(37.2, 2.9, -2.2), sink=0.053, puff=0.12, long=1.1, left=(-44.9, 119.5, -32.0), right=(-38.3, 119.8, -33.5), cock=7.0, curl=(-10.9, 0.4, -28.5, -29.3, -15.1), sweep=(30.5, -20.7, -29.0, -22.6, -24.3), fin=0.66, down=1.0)  # as in the drawing
-UPRIGHT = {**RAISED, "left": (-34, 13, 0), "right": (-34, 13, 0), "cock": 0, "long": 0.88}  # the arms hang by its sides
-ASLEEP = dict(hips=(16, 0, -50), chest=(30, 0, 50), head=(-36, 12, 0), sink=0.19, long=1.1, left=(46, -30, 20), right=(46, -30, 20), curl=(-26, -28, -24, -20, -8), coil=(50, 24, 24, 50, 44), shut=1.0, down=1.0)  # its chin on its paws, the tail round to one side
+UPRIGHT = {**RAISED, "left": (-34, 13, 0), "right": (-34, 13, 0), "cock": 0, "long": 0.74}  # the arms hang by its sides
+ASLEEP = dict(hips=(16, 0, -50), chest=(30, 0, 50), head=(-36, 12, 0), sink=0.19, long=1.1, left=(46, -30, 20), right=(46, -30, 20), curl=(-26, -28, -24, -20, -8), coil=(50, 24, 24, 50, 44), shut=1.0, doze=1.0, fold=1.0, down=1.0)  # its chin on its paws, the tail round to one side
 ROUND = dict(hips=(0, 0, 0), chest=(8, 0, 0), head=(12, 0, 0), left=(50, 6, 0), right=(50, 6, 0), curl=(18, 22, 22, 18, 10), shut=1.0, down=1.0)
 SWIM = dict(tip=20, hips=(4, 0, 0), chest=(4, 0, 0), head=(-26, 0, 0), left=(-62, 34, 0), right=(-62, 34, 0), curl=(-14, -22, -28, -28, -20), lift=0.16, down=0.0)
 
@@ -569,9 +694,15 @@ def pirouette(u):
 
 def rolled(k):
     """Asleep on its belly, k = 0, its side, 1, or its back, 2."""
-    side = {**ASLEEP, "lean": 82, "hips": (16, 0, 0), "chest": (10, 0, 0), "head": (10, 0, 0), "left": (56, 16, -10), "right": (70, 8, -10), "curl": (-14, -12, -12, -10, -8), "coil": (0, 0, 0, 0, 0)}
-    back = {**ASLEEP, "lean": 176, "hips": (-6, 0, 0), "chest": (0, 0, 0), "head": (12, 0, 0), "left": (16, 34, -10), "right": (16, 34, -10), "curl": (-20, -20, -18, -14, -10), "coil": (0, 0, 0, 0, 0)}
+    side = {**ASLEEP, "fold": 0.0, "lean": 82, "hips": (16, 0, 0), "chest": (10, 0, 0), "head": (10, 0, 0), "left": (56, 16, -10), "right": (70, 8, -10), "curl": (-14, -12, -12, -10, -8), "coil": (0, 0, 0, 0, 0)}
+    back = {**ASLEEP, "fold": 0.0, "lean": 176, "hips": (-6, 0, 0), "chest": (0, 0, 0), "head": (12, 0, 0), "left": (16, 34, -10), "right": (16, 34, -10), "curl": (-20, -20, -18, -14, -10), "coil": (0, 0, 0, 0, 0)}
     return mix(ASLEEP, side, k) if k <= 1 else mix(side, back, k - 1)
+
+
+def changed(u, name, start, end, wide=0.036):
+    """Other eyes from `start` to `end`. They change behind the lids, in a blink."""
+    blink = max(0.0, 1 - min(abs(u - start), abs(u - end)) / wide)
+    return {name: float(start <= u <= end), "shut": min(1.0, 2.4 * blink)}
 
 
 def topple(u):
@@ -579,15 +710,40 @@ def topple(u):
     reel = keys(u, (0, 0.0), (0.1, 1.0), (0.5, 1.0), (0.58, 0.0))
     down = keys(u, (0.5, 0.0), (0.62, 1.0), (0.86, 1.0), (1, 0.0))
     s, c = wave(u, 4.5), wave(u, 4.5, 0.25)
+    daze = dict(changed(u, "swirl", 0.06, 0.93), spin=360 * 5 * u, doze=0.0)
     up = {**STAND, "lean": 8 * reel * s, "tip": 5 * reel * c, "head": stood("head", 8 * reel * c, -12 * reel * s, 0), "sweep": ripple(u, 18 * reel, 4)}
-    return mix(up, {**rolled(2), "shut": 0.0, "left": (34 + 14 * wave(u, 6), 44, -26), "right": (34 - 14 * wave(u, 6), 44, -26), "curl": plus((-20, -20, -18, -14, -10), ripple(u, 14, 5))}, down)
+    return {**mix(up, {**rolled(2), "head": (45, 0, 0), "shut": 0.0, "doze": 0.0, "left": (34 + 14 * wave(u, 6), 44, -26), "right": (34 - 14 * wave(u, 6), 44, -26), "curl": plus((-20, -20, -18, -14, -10), ripple(u, 14, 5))}, down), **daze}
+
+
+def reel(u):
+    """Dizzy, but it stays up."""
+    k = keys(u, (0, 0.0), (0.1, 1.0), (0.8, 1.0), (1, 0.0))
+    s, c = wave(u, 4), wave(u, 4, 0.25)
+    return {**mix(STAND, {**UPRIGHT, "lean": 9 * s, "tip": 5 * c, "head": plus(UPRIGHT["head"], (7 * c, -10 * s, 0)), "left": (-20, 50 + 16 * s, 0), "right": (-20, 50 - 16 * s, 0), "sweep": plus(UPRIGHT["sweep"], ripple(u, 14, 4))}, k),
+            **changed(u, "swirl", 0.06, 0.92), "spin": 360 * 4 * u}
+
+
+def grieve(u):
+    """Sad: the lids and the whiskers hang, a tear wells up, and the shoulders go down with a long breath."""
+    k = keys(u, (0, 0.0), (0.12, 1.0), (0.88, 1.0), (1, 0.0))
+    s = keys(u, (0.12, 0.0), (0.34, 1.0), (0.55, -0.6), (0.72, 0.0))
+    return {**mix(sit(0), {**UPRIGHT, "breath": 0.03 * s, "head": plus(UPRIGHT["head"], (1 + 3 * s, 0, 0)), "left": (-34, 9 + 4 * s, 0), "right": (-34, 9 + 4 * s, 0)}, k),
+            **changed(u, "half", 0.06, 0.94), "drop": keys(u, (0.16, 0.0), (0.19, 1.0), (0.90, 1.0), (0.92, 0.0))}
+
+
+def crave(u):
+    """Its eyes go red and one paw goes to its mouth."""
+    k = keys(u, (0, 0.0), (0.14, 1.0), (0.86, 1.0), (1, 0.0))
+    s = wave(u, 5)
+    return {**mix(sit(0), {**UPRIGHT, "lean": 2 * s, "head": plus(UPRIGHT["head"], (2 * abs(s), 5, 3 * s)), "right": (128 + 4 * s, -26, 20), "left": (30, 24 + 5 * s, 0), "clear": 1.0, "long": 1.08}, k),
+            **changed(u, "red", 0.08, 0.93)}
 
 
 def hide(u):
     """Lies low with its head between its paws; now and then a shiver."""
     s = (twitch(u, 0.3) + twitch(u, 0.82)) * wave(u, 24)
     paw = (96, 30, 24)
-    return {**ASLEEP, "hips": (16, 0, 0), "coil": (0, 0, 0, 0, 0), "head": (24 + 2 * swell(u), 0, 4 * s), "chest": (18, 0, 0), "left": paw, "right": paw, "breath": 0.02 * swell(u), "curl": (0, 4, 8, 10, 8), "sweep": (0, 0, 4 * s, 8 * s, 10 * s)}
+    return {**ASLEEP, "fold": 0.0, "doze": 0.0, "hips": (16, 0, 0), "coil": (0, 0, 0, 0, 0), "head": (24 + 2 * swell(u), 0, 4 * s), "chest": (18, 0, 0), "left": paw, "right": paw, "breath": 0.02 * swell(u), "curl": (0, 4, 8, 10, 8), "sweep": (0, 0, 4 * s, 8 * s, 10 * s)}
 
 
 lying = lambda k, deep: lambda u: {**rolled(k), "breath": deep * swell(u)}
@@ -609,7 +765,7 @@ MOVES = {  # seconds, samples, whether it goes round, and the pose at 0..1
     "pawSpin2": (0.68, 36, False, lambda u: slap(u, 1, 138, 9, 1.6)),  # further round
     "settle": (0.5, 16, False, lambda u: mix(STAND, UPRIGHT, keys(u, (0, 0.0), (0.6, 1.1), (1, 1.0)))),
     "groom": (2.2, 60, False, preen),
-    "lie": (0.9, 24, False, lambda u: mix(UPRIGHT, ASLEEP, keys(u, (0, 0.0), (0.7, 1.05), (1, 1.0)))),
+    "lie": (0.9, 24, False, lambda u: {**mix(UPRIGHT, ASLEEP, keys(u, (0, 0.0), (0.7, 1.05), (1, 1.0))), **dict.fromkeys(("shut", "doze"), ease((u - 0.5) / 0.16))}),
     "toSide": (1.6, 36, False, lambda u: rolled(ease(u))),
     "side": (3.6, 16, True, lying(1, 0.022)),
     "toBelly": (1.6, 36, False, lambda u: rolled(1 + ease(u))),
@@ -620,6 +776,9 @@ MOVES = {  # seconds, samples, whether it goes round, and the pose at 0..1
     "dance": (DANCE, 132, False, dance),
     "flap": (1.6, 48, False, flap),
     "fall": (3.1, 84, False, topple),
+    "dizzy": (2.8, 72, False, reel),
+    "sad": (3.6, 64, False, grieve),
+    "crave": (3.0, 60, False, crave),
     "hide": (3.0, 48, True, hide),
     "curl": (0.28, 12, False, lambda u: mix(STAND, ROUND, ease(u))),
 }
@@ -636,7 +795,7 @@ if __name__ == "__main__":
     n = SKELETON.names.index
     parts = mesh()
     GROUND.update(SKELETON.touch(parts))
-    clips = SKELETON.record(pose, MOVES, TURNS, stride=2.8, round=2.9, strides={"walk": 1.1, "run": 4.6}, fronts={"dance": FRONTED})
+    clips = SKELETON.record(pose, MOVES, TURNS, stride=2.8, round=2.9, strides={"walk": 1.1, "run": 4.6}, fronts={"dance": FRONTED, "sad": lambda u: 0.85 * FRONTED(u)})
     write(
         ROOT / "models" / "siren.json", SKELETON, parts, clips, ["lidL", "lidR"], pose(shut=1),
         name="siren", title="Siren", author="Cursor Sprite", license="Unofficial fan model for personal use; the character belongs to its creator", head=n("head"),
@@ -644,6 +803,6 @@ if __name__ == "__main__":
                  tail=[n(b) for b in TAIL[::2]], legs={}, arms={s: [n("arm" + s), n("hand" + s)] for s in "LR"}),
         pivot=0.05, reach=0.05 - SPOT[1], top=[0, -0.05, 0.50], mouthpos=[0, -0.46, 0.68],
         ink=sculpt.rgb(INK), line=sculpt.rgb(INK), lash=sculpt.rgb(INK),
-        style=dict(tempo=0.95, puff=False, moves=["dance", "meow", "groom", "stretch", "flap"]), effects=dict(meow=dict(text="♪", colour=INNER, count=3), dance=dict(text="♪", colour="#e07a9a", count=4)), habit="dance",
+        style=dict(tempo=0.95, puff=False, moves=["dance", "meow", "sad", "groom", "crave", "stretch", "flap"]), effects=dict(meow=dict(text="♪", colour=INNER, count=3), dance=dict(text="♪", colour="#e07a9a", count=4)), habit="dance",
         **friends(), look=dict(face=False, axis=-0.1, capMiddle=0.9, mark=sculpt.rgb(BLACK), fur=sculpt.rgb(WHITE)),
     )
