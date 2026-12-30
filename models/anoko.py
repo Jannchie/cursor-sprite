@@ -21,13 +21,12 @@ import numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src" / "3d"))
 import sculpt  # noqa: E402
-from sculpt import LEG_X, ell, rgb, rod, smin  # noqa: E402
+from sculpt import LEG_X, SIGHT, UP, cast, ell, radius, rgb, rod, smin, unit  # noqa: E402
 
 WHITE, BEIGE, TAN, GREEN, INK = "#fefdfb", "#f1e4da", "#f6c594", "#7f9569", "#17161a"
 # Everything on the head was measured on a drawing of it from the front, as the camera sees it: x to the
 # side, v up the picture from the middle of the eyes, 0.0029 to a pixel. The crown is a little
 # higher than drawn, with the ears and the horn, or the head looks flat from the side.
-SIGHT, UP = np.array([0, 0.8192, -0.5736]), np.array([0, 0.5736, 0.8192])
 HEAD = {"Bone.002": 1.0}  # what moves with the head
 FACE = 0.69  # v = 0 of the drawing, measured from the floor
 
@@ -35,10 +34,6 @@ FACE = 0.69  # v = 0 of the drawing, measured from the floor
 def spot(x, v, y):
     """The point at depth y that shows at x, v."""
     return np.array([x, y, (v + FACE - UP[1] * y) / UP[2]])
-
-
-def unit(v):
-    return v / np.linalg.norm(v, axis=-1, keepdims=True)
 
 
 def outline(hub, rounds, ray):
@@ -129,13 +124,6 @@ def bends(line, off=0.001):
             keep.add(k)
             spans += [(i, k), (k, j)]
     return np.array(sorted(keep))
-
-
-def cast(field, p, way):
-    """Where points that move along `way` meet a surface."""
-    for _ in range(60):
-        p = p + 0.8 * field(p)[..., None] * way
-    return p
 
 
 class Chimera(sculpt.Body):
@@ -230,11 +218,6 @@ class Chimera(sculpt.Body):
         edge = sculpt.curve(EYE + EYE[:1], 121)
         way = np.linspace(0, math.tau, 49)
 
-        def reach(x, v):
-            """How far it is from a point to the edge of the eye, all round."""
-            d = edge[:-1] - [x, v]
-            return np.interp(way, np.arctan2(d[:, 1], d[:, 0]) % math.tau, np.hypot(*d.T), period=math.tau)
-
         def disc(s, x, v, r, lift, *rest, rings):
             t = np.linspace(0, 1, rings)[:, None]
             self.sheet(on_head(lift(t) if callable(lift) else lift)(s * (x + t * r * np.cos(way)), v + t * r * np.sin(way)), *rest, ahead=-SIGHT)
@@ -244,9 +227,9 @@ class Chimera(sculpt.Body):
             # it must neither slide out of the eye nor cut into it.
             gaze, lid = {f"Bone.004.{side}.001": 0.2, "Bone.002": 0.8}, {f"Bone.004.{side}.011": 1.0}
             x, v, rx, rv = IRIS
-            disc(s, 0.180, 0, reach(0.180, 0), 0.003, 1, WHITE, HEAD, rings=4)
+            disc(s, 0.180, 0, radius(edge, (0.180, 0), way), 0.003, 1, WHITE, HEAD, rings=4)
             oval = 1 / np.hypot(np.cos(way) / rx, np.sin(way) / rv)
-            disc(s, x, v, np.minimum(oval, reach(x, v) - 0.003), 0.012, 2, BEIGE, gaze, rings=3)
+            disc(s, x, v, np.minimum(oval, radius(edge, (x, v), way) - 0.003), 0.012, 2, BEIGE, gaze, rings=3)
             self.pen(CURLS[side], on_head(0.015), gaze, area=2, width=PEN * 0.9)
             # Slid forward by its bone, the lid covers all that and runs out into the fur.
             swell = lambda t: (0.030 * (1 - t ** 4) ** 2 - 0.002)[..., None]

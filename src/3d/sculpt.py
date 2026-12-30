@@ -481,6 +481,27 @@ def model(recipe, voxel=0.019, kind=Body):
     )
     return out
 
+# ---------------------------------------------------------------- what shows from the front
+
+SIGHT, UP = A(0, 0.8192, -0.5736), A(0, 0.5736, 0.8192)  # the way the camera looks, and up the picture
+
+
+def unit(v):
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+
+
+def cast(field, p, way):
+    """Where points that move along `way` meet a surface."""
+    for _ in range(60):
+        p = p + 0.8 * field(p)[..., None] * way
+    return p
+
+
+def radius(edge, hub, way):
+    """How far it is from a point to a closed line round it, in each direction."""
+    d = edge[:-1] - np.asarray(hub)
+    return np.interp(way, np.arctan2(d[:, 1], d[:, 0]) % math.tau, np.hypot(*d.T), period=math.tau)
+
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Sculpt a cat model from a recipe.")
