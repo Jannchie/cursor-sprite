@@ -26,6 +26,17 @@ win:
   target: nsis
   executableName: cursor-sprite
   icon: icon.png
+# 还没有开发者证书：只做临时签名，首次打开要手动放行
+mac:
+  target: dmg
+  category: public.app-category.entertainment
+  icon: icon.png
+  identity: '-'
+  hardenedRuntime: false
+  extendInfo:
+    LSUIElement: true
+dmg:
+  artifactName: cursor-sprite-${version}-${arch}.${ext}
 nsis:
   oneClick: false
   perMachine: false

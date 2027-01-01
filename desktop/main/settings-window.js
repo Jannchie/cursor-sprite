@@ -1,7 +1,8 @@
 import { fileURLToPath } from 'node:url'
-import { BrowserWindow, ipcMain, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeTheme, shell } from 'electron'
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url))
+const mac = process.platform === 'darwin'
 const TITLE_BAR = 40 // as in settings/src/App.vue
 const LINKS = {
   model: 'https://sketchfab.com/3d-models/4f9683c841424010aaeb36b069025667',
@@ -21,15 +22,20 @@ export function createSettingsWindow(state, actions) {
   ipcMain.on('settings:paint', (e, colors) => {
     const { symbol, background } = colors ?? {}
     if (!ours(e) || ![symbol, background].every((c) => /^#[0-9a-f]{6}$/.test(c))) return
-    window.setTitleBarOverlay({ symbolColor: symbol })
+    if (!mac) window.setTitleBarOverlay({ symbolColor: symbol })
     window.setBackgroundColor(background)
-    if (!window.isVisible()) window.show() // it is drawn, so nothing flashes
+    if (!window.isVisible()) show() // it is drawn, so nothing flashes
   })
+
+  function show() {
+    window.show()
+    if (mac) app.focus({ steal: true }) // one without an icon in the Dock stays behind otherwise
+  }
 
   function open() {
     if (window) {
       if (window.isMinimized()) window.restore()
-      window.show()
+      show()
       return window.focus()
     }
     window = new BrowserWindow({
@@ -44,7 +50,7 @@ export function createSettingsWindow(state, actions) {
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#111113' : '#f4f4f5',
       // The page draws the title bar; the system adds only its buttons, over it.
       titleBarStyle: 'hidden',
-      titleBarOverlay: { color: '#00000000', height: TITLE_BAR },
+      ...(mac ? { trafficLightPosition: { x: 14, y: 13 } } : { titleBarOverlay: { color: '#00000000', height: TITLE_BAR } }),
       webPreferences: { preload: file('settings-preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false },
     })
     window.on('closed', () => { window = null })

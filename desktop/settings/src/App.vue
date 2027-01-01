@@ -245,7 +245,7 @@ onMounted(async () => {
           <RButton v-if="state.update.state === 'ready'" icon="i-jannchie-rotate" variant="primary" @click="desktop.installUpdate()">{{ T.restart }}</RButton>
           <RButton
             v-else icon="i-jannchie-refresh" :loading="state.update.state === 'checking' || state.update.state === 'downloading'"
-            :disabled="!state.packaged" @click="desktop.checkUpdate()"
+            :disabled="state.update.state === 'off'" @click="desktop.checkUpdate()"
           >
             {{ T.check }}
           </RButton>

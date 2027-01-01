@@ -21,7 +21,7 @@ window.requestAnimationFrame = (f) => { tick = f; return 1 }
 window.cancelAnimationFrame = () => { tick = null }
 Object.defineProperty(window, 'innerWidth', { get: () => stage.width })
 Object.defineProperty(window, 'innerHeight', { get: () => stage.height })
-Object.defineProperty(window, 'devicePixelRatio', { get: () => stage.scale })
+Object.defineProperty(window, 'devicePixelRatio', { get: () => stage.ratio })
 
 const taken = {}
 /** Have the engine take in a cat of one's own. False if its file is gone or no good. */
@@ -45,7 +45,8 @@ const isCrowd = ({ cats, friends }) => cats.length > 1 || (friends && !!api.clan
 function enter(x, y, onFeet) {
   const { size, sleepAfter, dizzyAfter, footprints, friends } = worn
   cat?.stop()
-  stage = createStage(scene.monitors, monitorAt(scene.monitors, x, y).scale)
+  const { scale, ratio } = monitorAt(scene.monitors, x, y)
+  stage = createStage(scene.monitors, scale, ratio)
   document.body.style.width = `${stage.width}px`
   document.body.style.height = `${stage.height}px`
   const coats = worn.cats.map(coatOf)
@@ -66,6 +67,7 @@ function enter(x, y, onFeet) {
 function lookAway() {
   const field = scene.secret
   if (!field) return cat?.lookAway(false)
+  if (field.w === undefined) return cat?.lookAway(true) // macOS does not say where
   const [left, top] = stage.fromScreen(field.x, field.y)
   cat?.lookAway({ left, top, width: field.w / stage.scale, height: field.h / stage.scale })
 }
@@ -138,13 +140,14 @@ async function run() {
     feel(now)
 
     const [cx, cy] = stage.toScreen(cat.state.x, cat.state.y)
-    if (monitorAt(scene.monitors, cx, cy).scale !== stage.scale) { restart(); feel(now) }
+    const under = monitorAt(scene.monitors, cx, cy)
+    if (under.scale !== stage.scale || (under.ratio ?? under.scale) !== stage.ratio) { restart(); feel(now) }
 
     const rest = restFor(cat.cats || [cat.state], performance.now() - movedAt)
     if (rest) await wait(rest)
     await new Promise((ok) => nextFrame((t) => {
       tick?.(t)
-      const w = crowded || worn.footprints ? windowOver(stage, scene.monitors) : windowRound(stage, api.VIEW, api.unitOf(worn.size), cat.state.x, cat.state.y)
+      const w = crowded || worn.footprints ? windowOver(stage, scene.oneMonitor ? [under] : scene.monitors) : windowRound(stage, api.VIEW, api.unitOf(worn.size), cat.state.x, cat.state.y)
       document.body.style.transform = `translate(${-w.corner[0]}px,${-w.corner[1]}px)`
       rect = w.rect
       ok()

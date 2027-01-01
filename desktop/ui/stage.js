@@ -17,10 +17,12 @@ export function monitorAt(monitors, x, y) {
   return monitors.reduce((a, b) => (off(b) < off(a) ? b : a))
 }
 
-export function createStage(monitors, scale) {
+/** `ratio` is how many pixels go into a CSS pixel; only macOS has it differ from the scale. */
+export function createStage(monitors, scale, ratio = scale) {
   const b = bounds(monitors)
   return {
     scale,
+    ratio,
     width: b.w / scale,
     height: b.h / scale,
     fromScreen: (x, y) => [(x - b.x) / scale, (y - b.y) / scale],

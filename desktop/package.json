@@ -14,6 +14,7 @@
     "check": "roku check settings/src",
     "start": "pnpm run copy && pnpm run settings && electron .",
     "build": "pnpm run copy && pnpm run settings && electron-builder --win --publish never",
+    "build:mac": "pnpm run copy && pnpm run settings && electron-builder --mac --publish never",
     "test": "node --test"
   },
   "dependencies": {

@@ -14,8 +14,15 @@ if (!app.isPackaged) app.setPath('userData', `${app.getPath('userData')}-dev`)
 
 let tray // kept, or it would be collected and vanish
 
+const mac = process.platform === 'darwin'
+
+/** In the menu bar of macOS an icon is 18 points high, at twice the pixels. */
+const trayIcon = (icon) => (mac ? nativeImage.createFromBuffer(icon.resize({ width: 36, quality: 'best' }).toPNG(), { scaleFactor: 2 }) : icon.resize({ width: 32, quality: 'best' }))
+
 function run() {
-  Menu.setApplicationMenu(null)
+  // It is never seen on macOS either, but copy, paste and quit have their keys from it.
+  Menu.setApplicationMenu(mac ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null)
+  if (mac) app.dock.hide()
   const file = join(app.getPath('userData'), 'settings.json')
   const models = createModels(join(app.getPath('userData'), 'models'), app.isPackaged ? join(process.resourcesPath, 'models') : fileURLToPath(new URL('../../models', import.meta.url)))
   let cat = models.present(readSettings(file)), paused = false, writing = null
@@ -58,11 +65,12 @@ function run() {
   const settings = createSettingsWindow(state, actions)
   app.on('before-quit', () => { if (writing) save() })
   app.on('second-instance', settings.open)
+  if (mac) app.on('activate', settings.open) // opened once more
 
   const icon = nativeImage.createFromPath(fileURLToPath(new URL('../icon.png', import.meta.url)))
-  tray = new Tray(icon.resize({ width: 32, quality: 'best' }))
+  tray = new Tray(trayIcon(icon))
   tray.setToolTip('Cursor Sprite')
-  tray.on('click', settings.open)
+  if (!mac) tray.on('click', settings.open) // there a click opens the menu
 
   function updateItem() {
     const u = updates.current

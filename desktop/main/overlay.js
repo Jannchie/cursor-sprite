@@ -2,11 +2,10 @@
 // several. It never takes a click or the focus.
 import { fileURLToPath } from 'node:url'
 import { BrowserWindow, ipcMain, utilityProcess } from 'electron'
-import { createWheel, turnIn } from './wheel.js'
-import { ctrlDown, listenToMouse, monitors, place, pointer, pointerOverFullscreen, raise, rawInput } from './win32.js'
+import { attach, monitors, ONE_MONITOR, pointer, pointerOverFullscreen, SECRET_FIELD, WINDOW } from './system.js'
+import { createWheel } from './wheel.js'
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url))
-const WM_INPUT = 0x00ff
 const LOOK = 500 // ms between looks at what is fullscreen and which monitors there are
 
 /** `model` gives the text of a cat of one's own; `broken` hears of a look that could not be worn. */
@@ -16,28 +15,21 @@ export function createOverlay(cat, model, broken) {
     frame: false,
     transparent: true,
     hasShadow: false,
-    thickFrame: false,
     resizable: true, // or Electron holds it at the size it starts with; it has no edges to drag
     focusable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    type: 'toolbar', // not listed by Alt+Tab
     title: 'Cursor Sprite',
+    ...WINDOW,
     webPreferences: { preload: file('preload.cjs'), backgroundThrottling: false, spellcheck: false },
   })
   window.setIgnoreMouseEvents(true)
-  const hwnd = Number(window.getNativeWindowHandle().readBigUInt64LE())
 
   let paused = false, covered = 0
-  let scene = { hidden: false, monitors: monitors(), cat, secret: null }
+  let scene = { hidden: false, monitors: monitors(), oneMonitor: ONE_MONITOR, cat, secret: null }
   let watcher = null // finds out whether a password is being typed
   const wheel = createWheel()
-  window.hookWindowMessage(WM_INPUT, (_, input) => {
-    const raw = !scene.hidden && rawInput(input.readBigInt64LE())
-    const turn = raw ? turnIn(raw) : 0
-    if (turn) wheel.add(turn, ctrlDown())
-  })
-  listenToMouse(hwnd)
+  const { place, raise } = attach(window, wheel, () => !scene.hidden)
 
   function show(next) {
     const changed = JSON.stringify(next) !== JSON.stringify(scene)
@@ -54,7 +46,7 @@ export function createOverlay(cat, model, broken) {
       watcher = null
       return show({ ...scene, secret: null })
     }
-    const mine = watcher = utilityProcess.fork(file('secret-field.js'), [], { serviceName: 'Password field watcher' })
+    const mine = watcher = utilityProcess.fork(file(SECRET_FIELD), [], { serviceName: 'Password field watcher' })
     mine.on('message', (secret) => { if (mine === watcher) show({ ...scene, secret }) })
     mine.on('exit', (code) => {
       if (mine !== watcher) return
@@ -71,7 +63,7 @@ export function createOverlay(cat, model, broken) {
     show(next)
     watch()
     if (scene.hidden) window.hide()
-    else if (window.isVisible()) raise(hwnd)
+    else if (window.isVisible()) raise()
   }
 
   ipcMain.handle('scene', () => scene)
@@ -80,7 +72,7 @@ export function createOverlay(cat, model, broken) {
   // One call a frame: the window goes to where the cats are, and the pointer comes back.
   ipcMain.handle('frame', (_, rect) => {
     if (rect && !scene.hidden) {
-      place(hwnd, rect)
+      place(rect)
       if (!window.isVisible()) window.showInactive()
     }
     const now = pointer(), turned = wheel.take()

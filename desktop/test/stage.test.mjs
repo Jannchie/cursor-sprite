@@ -62,3 +62,14 @@ test('the window round a cat shows the stage on whole pixels at any scale', () =
     assert.ok(rect.every(Number.isInteger))
   }
 })
+
+test('on macOS the desktop is in points, whatever pixels a monitor has', () => {
+  const retina = { x: 0, y: 0, w: 1512, h: 982, scale: 1, ratio: 2 }, beside = { x: 1512, y: 0, w: 1920, h: 1080, scale: 1, ratio: 1 }
+  const stage = createStage([retina, beside], retina.scale, retina.ratio)
+  assert.equal(stage.ratio, 2)
+  assert.deepEqual(stage.fromScreen(1600, 40), [1600, 40])
+  // Several cats keep to the monitor they are on.
+  const { rect, corner } = windowOver(stage, [beside])
+  assert.deepEqual(rect, [1512, 0, 1920, 1079])
+  assert.deepEqual(corner, [1512, 0])
+})

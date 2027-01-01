@@ -1,6 +1,7 @@
 // The few things Electron cannot tell: mouse buttons outside its own windows, what is fullscreen,
 // the wheel, and a window move in physical pixels. No hooks, so nothing here can slow the pointer down.
 import koffi from 'koffi'
+import { turnIn } from './wheel.js'
 
 const user32 = koffi.load('user32.dll')
 const shcore = koffi.load('shcore.dll')
@@ -26,6 +27,14 @@ koffi.struct('RAWINPUTDEVICE', { usUsagePage: 'ushort', usUsage: 'ushort', dwFla
 const RegisterRawInputDevices = user32.func('int __stdcall RegisterRawInputDevices(RAWINPUTDEVICE *devices, uint n, uint size)')
 const GetRawInputData = user32.func('uint __stdcall GetRawInputData(intptr input, uint command, _Out_ uint8 *data, _Inout_ uint *size, uint header)')
 
+export const WINDOW = {
+  thickFrame: false,
+  type: 'toolbar', // not listed by Alt+Tab
+}
+export const SECRET_FIELD = 'secret-field.js'
+export const ONE_MONITOR = false
+
+const WM_INPUT = 0x00ff
 const TOPMOST = -1, NOSIZE = 1, NOMOVE = 2, NOACTIVATE = 0x10
 const [LEFT, RIGHT, MIDDLE] = [1, 2, 4] // virtual keys, and by luck also the bits of MouseEvent.buttons
 
@@ -36,19 +45,31 @@ function cursor() {
 }
 
 /** Have a window told of the mouse wherever the pointer is, by WM_INPUT. It takes nothing from the window under it. */
-export function listenToMouse(hwnd) {
+function listenToMouse(hwnd) {
   const MOUSE = { usUsagePage: 1, usUsage: 2, dwFlags: 0x100 /* also in the background */, hwndTarget: hwnd }
   if (!RegisterRawInputDevices([MOUSE], 1, koffi.sizeof('RAWINPUTDEVICE'))) console.error('no raw input: the cat will not see the wheel')
 }
 
 const raw = Buffer.alloc(64), size = [0]
 /** The RAWINPUT a WM_INPUT is about, or null. The buffer is used again by the next call. */
-export function rawInput(handle) {
+function rawInput(handle) {
   size[0] = raw.length
   return GetRawInputData(handle, 0x10000003, raw, size, 24) >>> 0 === 0xffffffff ? null : raw
 }
 
-export const ctrlDown = () => GetAsyncKeyState(0x11) < 0
+const ctrlDown = () => GetAsyncKeyState(0x11) < 0
+
+/** Make a window the one the cats are in. `wheel` is told of every turn while `awake()`. */
+export function attach(window, wheel, awake) {
+  const hwnd = Number(window.getNativeWindowHandle().readBigUInt64LE())
+  window.hookWindowMessage(WM_INPUT, (_, input) => {
+    const raw = awake() && rawInput(input.readBigInt64LE())
+    const turn = raw ? turnIn(raw) : 0
+    if (turn) wheel.add(turn, ctrlDown())
+  })
+  listenToMouse(hwnd)
+  return { place: (rect) => place(hwnd, rect), raise: () => raise(hwnd) }
+}
 
 /** Where the pointer is and which buttons are down; `tapped` are those pressed since the last reading. */
 export function pointer() {
@@ -64,14 +85,14 @@ export function pointer() {
   return { ...at, buttons, tapped }
 }
 
-export function place(hwnd, [x, y, w, h]) {
+function place(hwnd, [x, y, w, h]) {
   const r = {}
   GetWindowRect(hwnd, r) // asked each time, as Windows itself resizes it on the way to another monitor
   if (r.left === x && r.top === y && r.right === x + w && r.bottom === y + h) return
   SetWindowPos(hwnd, TOPMOST, x, y, w, h, NOACTIVATE)
 }
 
-export function raise(hwnd) {
+function raise(hwnd) {
   SetWindowPos(hwnd, TOPMOST, 0, 0, 0, 0, NOMOVE | NOSIZE | NOACTIVATE)
 }
 
